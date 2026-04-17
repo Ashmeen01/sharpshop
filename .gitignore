@@ -1,0 +1,14 @@
+# Root ignore for monorepo
+.env
+**/__pycache__/
+**/node_modules/
+**/dist/
+**/venv/
+**/.venv/
+**/db.sqlite3
+**/media/
+**/staticfiles/
+.vscode/
+.idea/
+*.log
+rmdir

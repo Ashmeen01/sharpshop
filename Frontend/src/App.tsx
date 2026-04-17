@@ -1,0 +1,116 @@
+import { Toaster } from "@/components/ui/toaster";
+import { Toaster as Sonner } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { ThemeProvider } from "@/contexts/ThemeContext";
+import { AuthProvider } from "@/hooks/useAuth";
+import { CartProvider } from "@/contexts/CartContext";
+import { PageTransition } from "@/components/layout/PageTransition";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+
+// Pages
+import Index from "./pages/Index";
+import SignIn from "./pages/SignIn";
+import SignUp from "./pages/SignUp";
+import Category from "./pages/Category";
+import Product from "./pages/Product";
+import Cart from "./pages/Cart";
+import Checkout from "./pages/Checkout";
+import Shops from "./pages/Shops";
+import SubShop from "./pages/SubShop";
+import Deals from "./pages/Deals";
+import Search from "./pages/Search";
+import Pricing from "./pages/Pricing";
+import Help from "./pages/Help";
+import Contact from "./pages/Contact";
+import Terms from "./pages/Terms";
+import Privacy from "./pages/Privacy";
+import NotFound from "./pages/NotFound";
+import MyOrders from "./pages/MyOrders";
+
+// Vendor Dashboard
+import DashboardLayout from "./pages/dashboard/DashboardLayout";
+import Overview from "./pages/dashboard/Overview";
+import Products from "./pages/dashboard/Products";
+import Orders from "./pages/dashboard/Orders";
+import Expenses from "./pages/dashboard/Expenses";
+import Reports from "./pages/dashboard/Reports";
+import Settings from "./pages/dashboard/Settings";
+
+// Admin Dashboard (Legacy/Reference)
+import AdminShops from "./pages/admin/AdminShops";
+import AdminUsers from "./pages/admin/AdminUsers";
+import AdminAnalytics from "./pages/admin/AdminAnalytics";
+import AdminSettings from "./pages/admin/AdminSettings";
+import AdminPayments from "./pages/admin/AdminPayments";
+
+const queryClient = new QueryClient();
+
+const App = () => (
+  <QueryClientProvider client={queryClient}>
+    <ThemeProvider>
+      <AuthProvider>
+        <CartProvider>
+          <TooltipProvider>
+            <Toaster />
+            <Sonner />
+            <BrowserRouter>
+              <ErrorBoundary>
+                <PageTransition>
+                  <Routes>
+                    {/* Public Routes */}
+                    <Route path="/" element={<Index />} />
+                    <Route path="/signin" element={<SignIn />} />
+                    <Route path="/signup" element={<SignUp />} />
+                    <Route path="/category/:slug" element={<Category />} />
+                    <Route path="/product/:id" element={<Product />} />
+                    <Route path="/cart" element={<Cart />} />
+                    <Route path="/checkout" element={<Checkout />} />
+                    <Route path="/shops" element={<Shops />} />
+                    <Route path="/deals" element={<Deals />} />
+                    <Route path="/search" element={<Search />} />
+                    <Route path="/pricing" element={<Pricing />} />
+                    <Route path="/help" element={<Help />} />
+                    <Route path="/contact" element={<Contact />} />
+                    <Route path="/terms" element={<Terms />} />
+                    <Route path="/privacy" element={<Privacy />} />
+                    <Route path="/shop/:shopId" element={<SubShop />} />
+                    <Route path="/my-orders" element={<MyOrders />} />
+
+                    {/* Unified Dashboard Routes */}
+                    <Route path="/dashboard" element={<DashboardLayout />}>
+                      <Route index element={<Overview />} />
+                      <Route path="products" element={<Products />} />
+                      <Route path="orders" element={<Orders />} />
+                      <Route path="expenses" element={<Expenses />} />
+                      <Route path="reports" element={<Reports />} />
+                      <Route path="settings" element={<Settings />} />
+                      <Route path="vendors" element={<AdminShops />} />
+                      <Route path="users" element={<AdminUsers />} />
+                      <Route path="analytics" element={<AdminAnalytics />} />
+                      <Route path="subscriptions" element={<AdminPayments />} />
+                    </Route>
+
+                    {/* Admin Specific Routes (Unified) */}
+                    <Route path="/admin" element={<DashboardLayout />}>
+                      <Route index element={<Overview />} />
+                      <Route path="shops" element={<AdminShops />} />
+                      <Route path="users" element={<AdminUsers />} />
+                      <Route path="settings" element={<AdminSettings />} />
+                    </Route>
+
+                    {/* Catch-all */}
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </PageTransition>
+              </ErrorBoundary>
+            </BrowserRouter>
+          </TooltipProvider>
+        </CartProvider>
+      </AuthProvider>
+    </ThemeProvider>
+  </QueryClientProvider>
+);
+
+export default App;
