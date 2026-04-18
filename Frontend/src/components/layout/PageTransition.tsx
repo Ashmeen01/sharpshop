@@ -10,7 +10,7 @@ type TransitionStyle =
   | 'zoom-in';
 
 function getTransitionStyle(pathname: string): TransitionStyle {
-  if (pathname.startsWith('/admin'))     return 'slide-left';
+  if (pathname.startsWith('/master-admin')) return 'slide-left';
   if (pathname.startsWith('/dashboard')) return 'slide-right';
   if (pathname === '/signin' || pathname === '/signup') return 'fade-scale';
   if (pathname.startsWith('/product'))   return 'zoom-in';
@@ -39,7 +39,14 @@ export function PageTransition({ children }: PageTransitionProps) {
     getTransitionStyle(location.pathname)
   );
 
+  const isDashboard = location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/master-admin');
+
   useEffect(() => {
+    if (isDashboard) {
+      setDisplayLocation(location);
+      return;
+    }
+
     if (location.pathname !== displayLocation.pathname) {
       // Fade out briefly, then swap content and fade in
       setIsVisible(false);
@@ -50,7 +57,11 @@ export function PageTransition({ children }: PageTransitionProps) {
       }, 120);
       return () => clearTimeout(timer);
     }
-  }, [location, displayLocation]);
+  }, [location, displayLocation, isDashboard]);
+
+  if (isDashboard) {
+    return <>{children}</>;
+  }
 
   return (
     <div

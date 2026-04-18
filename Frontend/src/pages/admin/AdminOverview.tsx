@@ -40,9 +40,11 @@ export default function AdminOverview() {
   return (
     <div className="space-y-6">
       {/* Welcome */}
-      <div>
-        <h2 className="text-2xl font-bold">Platform Overview</h2>
-        <p className="text-muted-foreground">Manage all shops, products, orders, and users on SharpShop.</p>
+      {/* Header Removed */}
+      <div className="flex justify-center">
+        <Button variant="link" className="text-primary font-normal uppercase tracking-widest text-xs underline decoration-2 underline-offset-4">
+          Platform Summary Report
+        </Button>
       </div>
 
       {/* Stats */}
@@ -73,7 +75,7 @@ export default function AdminOverview() {
               <CardTitle>Recent Shops</CardTitle>
               <CardDescription>Newly registered shops</CardDescription>
             </div>
-            <Link to="/admin/shops">
+            <Link to="/master-admin/shops">
               <Button variant="ghost" size="sm">
                 View All <ArrowRight className="h-4 w-4 ml-1" />
               </Button>
@@ -94,7 +96,7 @@ export default function AdminOverview() {
                   <TableRow key={shop.id}>
                     <TableCell>
                       <div>
-                        <p className="font-medium">{shop.name}</p>
+                        <p className="text-primary">{shop.name}</p>
                         <p className="text-xs text-muted-foreground">{shop.owner}</p>
                       </div>
                     </TableCell>
@@ -123,7 +125,7 @@ export default function AdminOverview() {
               <CardTitle>Recent Orders</CardTitle>
               <CardDescription>Latest platform orders</CardDescription>
             </div>
-            <Link to="/admin/orders">
+            <Link to="/master-admin/orders">
               <Button variant="ghost" size="sm">
                 View All <ArrowRight className="h-4 w-4 ml-1" />
               </Button>
@@ -142,7 +144,7 @@ export default function AdminOverview() {
               <TableBody>
                 {recentOrders.map((order) => (
                   <TableRow key={order.id}>
-                    <TableCell className="font-medium">{order.id}</TableCell>
+                    <TableCell className="text-primary">{order.id}</TableCell>
                     <TableCell>{order.shop}</TableCell>
                     <TableCell>₦{order.amount.toLocaleString()}</TableCell>
                     <TableCell>
@@ -167,25 +169,25 @@ export default function AdminOverview() {
           <CardTitle>Quick Actions</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Link to="/admin/shops">
+          <Link to="/master-admin/shops">
             <Button variant="outline">
               <Store className="h-4 w-4 mr-2" />
               Manage Shops
             </Button>
           </Link>
-          <Link to="/admin/products">
+          <Link to="/master-admin/products">
             <Button variant="outline">
               <Package className="h-4 w-4 mr-2" />
               View Products
             </Button>
           </Link>
-          <Link to="/admin/users">
+          <Link to="/master-admin/users">
             <Button variant="outline">
               <Users className="h-4 w-4 mr-2" />
               Manage Users
             </Button>
           </Link>
-          <Link to="/admin/analytics">
+          <Link to="/master-admin/analytics">
             <Button variant="outline">
               <TrendingUp className="h-4 w-4 mr-2" />
               View Analytics

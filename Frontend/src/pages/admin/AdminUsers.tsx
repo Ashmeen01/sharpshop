@@ -1,185 +1,312 @@
-import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Search, MoreHorizontal, Eye, Ban, Mail, Pencil, CheckCircle } from 'lucide-react';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
+import { Search, Eye, Ban, Mail, Pencil, CheckCircle, Plus, ShieldAlert, User as UserIcon, ShieldCheck, Store } from 'lucide-react';
+import { apiCall } from '@/lib/api';
 import { toast } from 'sonner';
-
-const initialUsers = [
-  { id: '1', name: 'John Doe', email: 'john@email.com', phone: '+234 801 234 5678', role: 'Vendor', shop: 'TechZone Store', plan: 'Premium', status: 'Active', joined: '2024-01-15' },
-  { id: '2', name: 'Sarah Smith', email: 'sarah@email.com', phone: '+234 802 345 6789', role: 'Vendor', shop: 'Fashion Hub', plan: 'Free', status: 'Active', joined: '2024-01-18' },
-  { id: '3', name: 'Mike Brown', email: 'mike@email.com', phone: '+234 803 456 7890', role: 'Vendor', shop: 'Home Essentials', plan: 'Premium', status: 'Active', joined: '2024-01-10' },
-  { id: '4', name: 'Ada Nwosu', email: 'ada@email.com', phone: '+234 804 567 8901', role: 'Vendor', shop: 'GadgetWorld', plan: 'Free', status: 'Pending', joined: '2024-01-20' },
-  { id: '5', name: 'Grace Eze', email: 'grace@email.com', phone: '+234 805 678 9012', role: 'Vendor', shop: 'Beauty Glow', plan: 'Premium', status: 'Active', joined: '2024-01-05' },
-  { id: '6', name: 'Admin User', email: 'admin@sharpshop.com', phone: '+234 803 593 2192', role: 'Admin', shop: '-', plan: '-', status: 'Active', joined: '2024-01-01' },
-];
-
-type UserType = typeof initialUsers[0];
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 
 export default function AdminUsers() {
-  const [users, setUsers] = useState(initialUsers);
+  const [users, setUsers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewUser, setViewUser] = useState<UserType | null>(null);
-  const [editUser, setEditUser] = useState<UserType | null>(null);
-  const [suspendUser, setSuspendUser] = useState<UserType | null>(null);
-  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', role: '' });
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  const [newUser, setNewUser] = useState({
+    email: '',
+    full_name: '',
+    phone_number: '',
+    password: '',
+    is_staff: false,
+    is_vendor: false
+  });
+
+  const [editUser, setEditUser] = useState({
+    full_name: '',
+    email: '',
+    phone_number: '',
+    is_staff: false,
+    is_vendor: false,
+    is_active: true
+  });
+
+  const fetchUsers = async () => {
+    setLoading(true);
+    try {
+      const data = await apiCall('/auth/admin/users/', 'GET');
+      setUsers(Array.isArray(data) ? data : []);
+    } catch (error) {
+      toast.error('Failed to fetch users');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiCall('/auth/admin/users/', 'POST', newUser);
+      toast.success('User created successfully');
+      setIsAddOpen(false);
+      fetchUsers();
+      setNewUser({
+        email: '',
+        full_name: '',
+        phone_number: '',
+        password: '',
+        is_staff: false,
+        is_vendor: false
+      });
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to create user');
+    }
+  };
+
+  const handleEditClick = (user: any) => {
+    setSelectedUser(user);
+    setEditUser({
+      full_name: user.full_name || '',
+      email: user.email || '',
+      phone_number: user.phone_number || '',
+      is_staff: user.is_staff,
+      is_vendor: user.is_vendor,
+      is_active: user.is_active
+    });
+    setIsEditOpen(true);
+  };
+
+  const handleUpdateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiCall(`/auth/admin/users/${selectedUser.id}/`, 'PATCH', editUser);
+      toast.success('User updated successfully');
+      setIsEditOpen(false);
+      fetchUsers();
+    } catch (error) {
+      toast.error('Failed to update user');
+    }
+  };
+
+  const handleToggleActive = async (user: any) => {
+    try {
+      await apiCall(`/auth/admin/users/${user.id}/`, 'PATCH', { is_active: !user.is_active });
+      toast.success(`User ${user.is_active ? 'disabled' : 'enabled'} successfully`);
+      fetchUsers();
+    } catch (error) {
+      toast.error('Failed to update user status');
+    }
+  };
 
   const filteredUsers = users.filter(u =>
-    u.name.toLowerCase().includes(searchQuery.toLowerCase()) || u.email.toLowerCase().includes(searchQuery.toLowerCase())
+    u.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    u.email?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const openEdit = (u: UserType) => {
-    setEditForm({ name: u.name, email: u.email, phone: u.phone, role: u.role });
-    setEditUser(u);
-  };
-
-  const handleEditSave = () => {
-    if (!editUser) return;
-    setUsers(prev => prev.map(u => u.id === editUser.id ? { ...u, ...editForm } : u));
-    setEditUser(null);
-    toast.success('User updated');
-  };
-
-  const handleSuspend = () => {
-    if (!suspendUser) return;
-    const newStatus = suspendUser.status === 'Active' ? 'Suspended' : 'Active';
-    setUsers(prev => prev.map(u => u.id === suspendUser.id ? { ...u, status: newStatus } : u));
-    setSuspendUser(null);
-    toast.success(`User ${newStatus === 'Active' ? 'activated' : 'suspended'}`);
-  };
+  const totalPages = Math.ceil(filteredUsers.length / itemsPerPage);
+  const paginatedUsers = filteredUsers.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold">Users Management</h2>
-        <p className="text-muted-foreground">Manage all platform users and vendors.</p>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{users.length}</p><p className="text-sm text-muted-foreground">Total Users</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{users.filter(u => u.role === 'Vendor').length}</p><p className="text-sm text-muted-foreground">Vendors</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{users.filter(u => u.plan === 'Premium').length}</p><p className="text-sm text-muted-foreground">Premium Users</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{users.filter(u => u.status === 'Active').length}</p><p className="text-sm text-muted-foreground">Active</p></CardContent></Card>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input 
+            value={searchQuery} 
+            onChange={(e) => setSearchQuery(e.target.value)} 
+            className="pl-9" 
+            placeholder="Search users..." 
+          />
+        </div>
+        <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+          <DialogTrigger asChild>
+            <Button>
+              <Plus className="h-4 w-4 mr-2" />
+              Add New User
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create New User Account</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleCreateUser} className="space-y-4 pt-4">
+              <div className="space-y-2">
+                <Label>Full Name</Label>
+                <Input required value={newUser.full_name} onChange={e => setNewUser({...newUser, full_name: e.target.value})} />
+              </div>
+              <div className="space-y-2">
+                <Label>Email Address</Label>
+                <Input type="email" required value={newUser.email} onChange={e => setNewUser({...newUser, email: e.target.value})} />
+              </div>
+              <div className="space-y-2">
+                <Label>Phone Number</Label>
+                <Input required value={newUser.phone_number} onChange={e => setNewUser({...newUser, phone_number: e.target.value})} />
+              </div>
+              <div className="space-y-2">
+                <Label>Password</Label>
+                <Input type="password" required value={newUser.password} onChange={e => setNewUser({...newUser, password: e.target.value})} />
+              </div>
+              <div className="flex flex-col gap-3 pt-2">
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" id="add_staff" checked={newUser.is_staff} onChange={e => setNewUser({...newUser, is_staff: e.target.checked})} />
+                  <Label htmlFor="add_staff">Grant Admin Access</Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" id="add_vendor" checked={newUser.is_vendor} onChange={e => setNewUser({...newUser, is_vendor: e.target.checked})} />
+                  <Label htmlFor="add_vendor">Register as Vendor</Label>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>Cancel</Button>
+                <Button type="submit">Create User</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
 
       <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div><CardTitle>All Users</CardTitle><CardDescription>Platform users and their accounts</CardDescription></div>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
-            </div>
+        <CardContent className="pt-6">
+          <div className="flex justify-center mb-6">
+            <span className="text-xs font-bold tracking-widest text-primary uppercase border-b-2 border-primary pb-1">
+              User Directory
+            </span>
           </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>User</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Shop</TableHead>
-                <TableHead>Plan</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Joined</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredUsers.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell>
-                    <div><p className="font-medium">{user.name}</p><p className="text-xs text-muted-foreground">{user.email}</p></div>
-                  </TableCell>
-                  <TableCell><Badge variant={user.role === 'Admin' ? 'default' : 'secondary'}>{user.role}</Badge></TableCell>
-                  <TableCell>{user.shop}</TableCell>
-                  <TableCell>{user.plan !== '-' ? <Badge variant={user.plan === 'Premium' ? 'default' : 'outline'}>{user.plan}</Badge> : '-'}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={user.status === 'Active' ? 'border-green-500 text-green-500' : user.status === 'Pending' ? 'border-yellow-500 text-yellow-500' : 'border-red-500 text-red-500'}>
-                      {user.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{user.joined}</TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setViewUser(user)}><Eye className="h-4 w-4 mr-2" />View Profile</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => openEdit(user)}><Pencil className="h-4 w-4 mr-2" />Edit User</DropdownMenuItem>
-                        <DropdownMenuItem><Mail className="h-4 w-4 mr-2" />Send Email</DropdownMenuItem>
-                        {user.role !== 'Admin' && (
-                          <DropdownMenuItem className={user.status === 'Active' ? 'text-destructive' : 'text-green-500'} onClick={() => setSuspendUser(user)}>
-                            {user.status === 'Active' ? <><Ban className="h-4 w-4 mr-2" />Suspend</> : <><CheckCircle className="h-4 w-4 mr-2" />Activate</>}
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
+
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>User Identity</TableHead>
+                  <TableHead>Role Type</TableHead>
+                  <TableHead>Entity Status</TableHead>
+                  <TableHead>Member Since</TableHead>
+                  <TableHead>Account Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow><TableCell colSpan={6} className="text-center py-10">Loading users...</TableCell></TableRow>
+                ) : paginatedUsers.length === 0 ? (
+                  <TableRow><TableCell colSpan={6} className="text-center py-10">No users found.</TableCell></TableRow>
+                ) : (
+                  paginatedUsers.map((user) => (
+                    <TableRow key={user.id} className="group">
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="font-bold text-primary">{user.full_name}</span>
+                          <span className="text-xs text-muted-foreground">{user.email}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1">
+                          {user.is_staff && (
+                            <Badge variant="default" className="text-[10px] w-fit bg-red-500">
+                              <ShieldAlert className="h-3 w-3 mr-1" /> Staff
+                            </Badge>
+                          )}
+                          <Badge variant={user.is_vendor ? "secondary" : "outline"} className="text-[10px] w-fit">
+                            {user.is_vendor ? <Store className="h-3 w-3 mr-1" /> : <UserIcon className="h-3 w-3 mr-1" />}
+                            {user.is_vendor ? 'Vendor' : 'Customer'}
+                          </Badge>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-xs font-bold text-slate-500">
+                          {user.is_vendor ? (user.shop_name || 'No Shop Assigned') : 'Public User'}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {user.date_joined ? new Date(user.date_joined).toLocaleDateString() : 'N/A'}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={user.is_active ? 'border-green-500 text-green-500 bg-green-50' : 'border-red-500 text-red-500 bg-red-50'}>
+                          {user.is_active ? 'Active' : 'Banned'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8"
+                            onClick={() => handleToggleActive(user)}
+                          >
+                            {user.is_active ? <Ban className="h-4 w-4 text-destructive" /> : <CheckCircle className="h-4 w-4 text-green-500" />}
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditClick(user)}><Pencil className="h-4 w-4" /></Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
 
-      {/* View Profile */}
-      <Dialog open={!!viewUser} onOpenChange={() => setViewUser(null)}>
+      {/* Edit User Dialog */}
+      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>User Profile</DialogTitle></DialogHeader>
-          {viewUser && (
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <div><p className="text-muted-foreground">Name</p><p className="font-medium">{viewUser.name}</p></div>
-              <div><p className="text-muted-foreground">Email</p><p className="font-medium">{viewUser.email}</p></div>
-              <div><p className="text-muted-foreground">Phone</p><p className="font-medium">{viewUser.phone}</p></div>
-              <div><p className="text-muted-foreground">Role</p><Badge variant={viewUser.role === 'Admin' ? 'default' : 'secondary'}>{viewUser.role}</Badge></div>
-              <div><p className="text-muted-foreground">Shop</p><p className="font-medium">{viewUser.shop}</p></div>
-              <div><p className="text-muted-foreground">Plan</p><p className="font-medium">{viewUser.plan}</p></div>
-              <div><p className="text-muted-foreground">Status</p><Badge variant="outline">{viewUser.status}</Badge></div>
-              <div><p className="text-muted-foreground">Joined</p><p className="font-medium">{viewUser.joined}</p></div>
+          <DialogHeader>
+            <DialogTitle>Modify User Privileges</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleUpdateUser} className="space-y-4 pt-4">
+            <div className="space-y-2">
+              <Label>Full Name</Label>
+              <Input value={editUser.full_name} onChange={e => setEditUser({...editUser, full_name: e.target.value})} />
             </div>
-          )}
+            <div className="space-y-2">
+              <Label>Email</Label>
+              <Input type="email" value={editUser.email} onChange={e => setEditUser({...editUser, email: e.target.value})} />
+            </div>
+            <div className="space-y-4 pt-2 border-t">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-bold">Vendor Status</p>
+                  <p className="text-[10px] text-muted-foreground">Grants access to vendor dashboard tools</p>
+                </div>
+                <input type="checkbox" checked={editUser.is_vendor} onChange={e => setEditUser({...editUser, is_vendor: e.target.checked})} />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-bold">Staff Privileges</p>
+                  <p className="text-[10px] text-muted-foreground">Full platform administrative access</p>
+                </div>
+                <input type="checkbox" checked={editUser.is_staff} onChange={e => setEditUser({...editUser, is_staff: e.target.checked})} />
+              </div>
+            </div>
+            <DialogFooter className="pt-4">
+              <Button type="button" variant="outline" onClick={() => setIsEditOpen(false)}>Cancel</Button>
+              <Button type="submit">Update Identity</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
-
-      {/* Edit User */}
-      <Dialog open={!!editUser} onOpenChange={() => setEditUser(null)}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Edit User</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1"><Label>Name</Label><Input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} /></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1"><Label>Email</Label><Input value={editForm.email} onChange={e => setEditForm(p => ({ ...p, email: e.target.value }))} /></div>
-              <div className="space-y-1"><Label>Phone</Label><Input value={editForm.phone} onChange={e => setEditForm(p => ({ ...p, phone: e.target.value }))} /></div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditUser(null)}>Cancel</Button>
-            <Button onClick={handleEditSave}>Save</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Suspend/Activate Confirm */}
-      <AlertDialog open={!!suspendUser} onOpenChange={() => setSuspendUser(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{suspendUser?.status === 'Active' ? 'Suspend' : 'Activate'} User</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to {suspendUser?.status === 'Active' ? 'suspend' : 'activate'} "{suspendUser?.name}"?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleSuspend}>Confirm</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

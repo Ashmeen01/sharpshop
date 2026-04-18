@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Package,
@@ -17,6 +17,11 @@ import {
   Users,
   Settings as SettingsIcon,
   ShieldCheck,
+  Search,
+  Maximize2,
+  RefreshCw,
+  MessageSquare,
+  AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -27,6 +32,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Input } from '@/components/ui/input';
 import { apiCall } from '@/lib/api';
 
 // Vendor Locking Components
@@ -34,33 +41,82 @@ import SubscriptionSelect from './SubscriptionSelect';
 import PendingVerification from './PendingVerification';
 import ShopSetupForm from './ShopSetupForm';
 
-const menuItems = [
-  { icon: LayoutDashboard, label: 'Overview', path: '/dashboard', roles: ['admin', 'vendor'] },
-  { icon: Package, label: 'Products', path: '/dashboard/products', roles: ['vendor'] },
-  { icon: ShoppingCart, label: 'Orders', path: '/dashboard/orders', roles: ['admin', 'vendor'] },
-  { icon: Users, label: 'Vendors', path: '/dashboard/vendors', roles: ['admin'] },
-  { icon: DollarSign, label: 'Expenses', path: '/dashboard/expenses', roles: ['vendor'] },
-  { icon: BarChart3, label: 'Reports', path: '/dashboard/reports', roles: ['admin', 'vendor'] },
-  { icon: ShieldCheck, label: 'Subscriptions', path: '/dashboard/subscriptions', roles: ['admin'] },
-  { icon: SettingsIcon, label: 'Settings', path: '/dashboard/settings', roles: ['admin', 'vendor'] },
+interface MenuItem {
+  icon: any;
+  label: string;
+  path: string;
+  roles: string[];
+  children?: { label: string; path: string; roles: string [] }[];
+}
+
+interface MenuGroup {
+  title: string;
+  items: MenuItem[];
+}
+
+const menuGroups: MenuGroup[] = [
+  {
+    title: 'NAVIGATION',
+    items: [
+      { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard', roles: ['admin', 'vendor'] },
+      { icon: ShoppingCart, label: 'Orders', path: '/dashboard/orders', roles: ['admin', 'vendor'] },
+      { 
+        icon: Package, 
+        label: 'Products', 
+        path: '/dashboard/products', 
+        roles: ['admin', 'vendor'],
+        children: [
+          { label: 'Product List', path: '/dashboard/products', roles: ['admin', 'vendor'] },
+          { label: 'Categories', path: '/dashboard/categories', roles: ['admin', 'vendor'] }
+        ]
+      },
+      { 
+        icon: Users, 
+        label: 'Vendors', 
+        path: '/dashboard/vendors', 
+        roles: ['admin'],
+        children: [
+          { label: 'All Vendors', path: '/dashboard/vendors', roles: ['admin'] },
+          { label: 'Shops', path: '/dashboard/shops', roles: ['admin'] }
+        ]
+      },
+      { icon: Users, label: 'Users', path: '/dashboard/users', roles: ['admin'] },
+      { icon: MessageSquare, label: 'Chats', path: '/dashboard/chats', roles: ['admin', 'vendor'] },
+    ]
+  },
+  {
+    title: 'MANAGEMENT',
+    items: [
+      { icon: DollarSign, label: 'Expenses', path: '/dashboard/expenses', roles: ['vendor'] },
+      { icon: BarChart3, label: 'Reports', path: '/dashboard/reports', roles: ['admin', 'vendor'] },
+      { icon: ShieldCheck, label: 'Subscriptions', path: '/dashboard/subscriptions', roles: ['admin'] },
+      { icon: SettingsIcon, label: 'Settings', path: '/dashboard/settings', roles: ['admin', 'vendor'] },
+    ]
+  }
 ];
 
 export default function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [openMenus, setOpenMenus] = useState<string[]>([]);
   const location = useLocation();
+  const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const { user, signOut } = useAuth();
 
   // Status Check States
   const [vendorStatus, setVendorStatus] = useState<any>(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
+  const [errorStatus, setErrorStatus] = useState<string | null>(null);
 
   const fetchStatus = () => {
     setLoadingStatus(true);
+    setErrorStatus(null);
     apiCall('/vendors/dashboard/', 'GET')
       .then(data => setVendorStatus(data))
       .catch(err => {
         console.error("Failed to load vendor status:", err);
+        setErrorStatus(err.message || "An error occurred while loading your profile.");
       })
       .finally(() => setLoadingStatus(false));
   };
@@ -69,213 +125,309 @@ export default function DashboardLayout() {
     fetchStatus();
   }, []);
 
-  // Strict Routing Interceptions based on Vendor Rules
+  const toggleMenu = (label: string) => {
+    setOpenMenus(prev => 
+      prev.includes(label) ? prev.filter(m => m !== label) : [...prev, label]
+    );
+  };
+
+  const toggleFullScreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen();
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen();
+    }
+  };
+
   if (loadingStatus) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-secondary/30">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50/50">
         <div className="flex flex-col items-center gap-4">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          <p className="text-sm font-bold text-muted-foreground tracking-widest uppercase">Securing Connection...</p>
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-sm font-black text-primary tracking-widest uppercase animate-pulse">Initializing Portal...</p>
         </div>
       </div>
     );
   }
 
-  // If vendorStatus is not available, maybe not a vendor or failed API
-  if (!vendorStatus) {
+  if (errorStatus || !vendorStatus) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-destructive/10">
-        <p className="text-destructive font-bold">Access Denied: You are not authorized to view the vendor dashboard.</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background p-6">
+        <div className="max-w-md w-full bg-white p-10 rounded-3xl shadow-2xl shadow-primary/5 border border-border text-center space-y-6">
+          <div className="w-20 h-20 bg-destructive/10 rounded-full flex items-center justify-center mx-auto">
+            <AlertCircle className="w-10 h-10 text-destructive" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-2xl font-black text-primary tracking-tight">Access Restricted</h2>
+            <p className="text-muted-foreground text-sm font-medium">
+              {errorStatus || "You are not authorized to view the vendor dashboard. Please contact support if you believe this is an error."}
+            </p>
+          </div>
+          <div className="pt-4 flex flex-col gap-2">
+            <Button className="w-full h-12 font-bold text-lg" onClick={fetchStatus}>
+              Retry Connection
+            </Button>
+            <Button variant="ghost" className="w-full font-bold" onClick={signOut}>
+              Sign Out & Logout
+            </Button>
+          </div>
+        </div>
       </div>
     );
   }
 
-  // Logic Rule #3: Subscription Selection
   if (!vendorStatus.has_subscription && vendorStatus.payment_status === 'none' && !vendorStatus.is_staff) {
     return <SubscriptionSelect onUpdate={fetchStatus} />;
   }
 
-  // Logic Rule #4: Verification Pending
   if (vendorStatus.payment_status === 'pending' || vendorStatus.payment_status === 'rejected') {
     return <PendingVerification onUpdate={fetchStatus} />;
   }
 
-  // Logic Rule #6: Shop Setup Form Execution
   if (vendorStatus.can_setup_shop && !vendorStatus.shop_exists && !vendorStatus.is_staff) {
     return <ShopSetupForm onUpdate={fetchStatus} />;
   }
 
-  // Logic Rule #7: Blocked Trial
   if (vendorStatus.trial_info?.is_blocked) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-6">
-        <div className="max-w-md w-full bg-card p-10 rounded-2xl shadow-xl border border-border text-center space-y-6 animate-in zoom-in-95 duration-300">
+        <div className="max-w-md w-full bg-white p-10 rounded-3xl shadow-2xl border border-border text-center space-y-6 animate-in zoom-in-95 duration-300">
           <div className="w-20 h-20 bg-destructive/10 rounded-full flex items-center justify-center mx-auto">
             <X className="w-10 h-10 text-destructive" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-2xl font-bold tracking-tight">Access Restricted</h2>
-            <p className="text-muted-foreground text-sm">
-              Welcome back! Your 30-day free trial has reached its limit. To continue accessing your dashboard and fulfilling sales, please select a subscription plan.
+            <h2 className="text-2xl font-black tracking-tight text-primary">Trial Expired</h2>
+            <p className="text-muted-foreground text-sm font-medium">
+              Your 30-day free trial has reached its limit. Please select a subscription plan to continue managing your shop.
             </p>
           </div>
           <SubscriptionSelect onUpdate={fetchStatus} />
-          <Button variant="ghost" className="w-full" onClick={signOut}>Sign Out</Button>
+          <Button variant="ghost" className="w-full font-bold" onClick={signOut}>Sign Out</Button>
         </div>
       </div>
     );
   }
 
-  const filteredMenu = menuItems.filter(item => 
-    item.roles.includes(user?.is_staff ? 'admin' : 'vendor')
-  );
-
   return (
-    <div className="min-h-screen bg-secondary/30 selection:bg-primary selection:text-primary-foreground">
-      {/* Mobile Header */}
-      <header className="lg:hidden sticky top-0 z-50 border-b border-border bg-background">
-        <div className="flex h-16 items-center justify-between px-4">
-          <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>
-            <Menu className="h-5 w-5" />
-          </Button>
-          <Link to="/dashboard" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-               <span className="text-primary-foreground font-bold">S</span>
-            </div>
-            <span className="font-bold">Dashboard</span>
-          </Link>
-          <Button variant="ghost" size="icon" onClick={toggleTheme}>
-            {theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
-          </Button>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#F8FAFC] selection:bg-primary selection:text-primary-foreground font-outfit">
+      {/* Mobile Sidebar Overlay */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+      )}
 
       <div className="flex">
-        {/* Sidebar Overlay */}
-        {sidebarOpen && (
-          <div
-            className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-
         {/* Sidebar */}
         <aside
-          className={`fixed lg:sticky top-0 left-0 z-50 lg:z-0 h-screen w-64 bg-card border-r border-border transform transition-transform duration-200 ${
-            sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-          }`}
+          className={`fixed lg:sticky top-0 left-0 z-50 h-screen bg-primary text-white transition-all duration-300 ease-in-out ${
+            sidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0 w-64'
+          } ${isSidebarCollapsed ? 'lg:w-20' : 'lg:w-64'}`}
         >
           <div className="flex flex-col h-full">
-            {/* Logo */}
-            <div className="flex items-center justify-between h-16 px-4 border-b border-border">
-              <Link to="/dashboard" className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-                  <span className="text-primary-foreground font-bold">S</span>
+            {/* Sidebar Logo Section */}
+            <div className="flex items-center gap-3 px-6 h-16 border-b border-white/10 shrink-0">
+              <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shrink-0">
+                <img src="/logo.png" alt="Logo" className="w-7 h-7 object-contain" onError={(e) => (e.currentTarget.style.display = 'none')} />
+                <span className="text-primary font-black text-xl">S</span>
+              </div>
+              {!isSidebarCollapsed && (
+                <div className="flex flex-col leading-tight">
+                  <span className="font-bold text-lg tracking-tight uppercase">SharpShop</span>
+                  <span className="text-[10px] text-white/50 font-medium">QUALITY MARKETPLACE</span>
                 </div>
-                <span className="font-bold">SharpShop</span>
-              </Link>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="lg:hidden"
-                onClick={() => setSidebarOpen(false)}
-              >
-                <X className="h-5 w-5" />
-              </Button>
+              )}
             </div>
 
-            {/* Navigation */}
-            <nav className="flex-1 p-4 space-y-1">
-              {filteredMenu.map(item => (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
-                    location.pathname === item.path
-                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20 scale-[1.02]'
-                      : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-                  }`}
-                >
-                  <item.icon className="h-5 w-5" />
-                  {item.label}
-                </Link>
-              ))}
+            {/* Navigation Groups */}
+            <nav className="flex-1 overflow-y-auto py-6 px-4 space-y-8 scrollbar-hide">
+              {menuGroups.map((group) => {
+                const isAdmin = user?.is_staff || user?.role === 'admin';
+                const filteredItems = group.items.filter(item => 
+                  item.roles.includes(isAdmin ? 'admin' : 'vendor')
+                );
+
+                if (filteredItems.length === 0) return null;
+
+                return (
+                  <div key={group.title} className="space-y-2">
+                    {!isSidebarCollapsed && (
+                      <h4 className="px-4 text-[11px] font-bold text-white/40 tracking-widest uppercase">
+                        {group.title}
+                      </h4>
+                    )}
+                    <div className="space-y-1">
+                      {filteredItems.map(item => {
+                        const hasChildren = item.children && item.children.length > 0;
+                        const isOpen = openMenus.includes(item.label);
+                        const isActive = location.pathname === item.path || (hasChildren && item.children?.some(c => location.pathname === c.path));
+
+                        return (
+                          <div key={item.path}>
+                            {hasChildren ? (
+                              <button
+                                onClick={() => {
+                                  if (isSidebarCollapsed) setIsSidebarCollapsed(false);
+                                  toggleMenu(item.label);
+                                }}
+                                className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 group ${
+                                  isActive
+                                    ? 'bg-white/10 text-white shadow-lg border-l-4 border-white'
+                                    : 'text-white/60 hover:bg-white/5 hover:text-white'
+                                }`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <item.icon className={`h-5 w-5 shrink-0 ${isActive ? 'text-white' : 'text-white/40 group-hover:text-white'}`} />
+                                  {!isSidebarCollapsed && <span>{item.label}</span>}
+                                </div>
+                                {!isSidebarCollapsed && (
+                                  <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                                )}
+                              </button>
+                            ) : (
+                              <Link
+                                to={item.path}
+                                onClick={() => setSidebarOpen(false)}
+                                className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 group ${
+                                  location.pathname === item.path
+                                    ? 'bg-white/10 text-white shadow-lg border-l-4 border-white'
+                                    : 'text-white/60 hover:bg-white/5 hover:text-white'
+                                }`}
+                              >
+                                <item.icon className={`h-5 w-5 shrink-0 ${location.pathname === item.path ? 'text-white' : 'text-white/40 group-hover:text-white'}`} />
+                                {!isSidebarCollapsed && <span>{item.label}</span>}
+                              </Link>
+                            )}
+
+                            {/* Submenu */}
+                            {hasChildren && isOpen && !isSidebarCollapsed && (
+                              <div className="ml-9 mt-1 space-y-1">
+                                {item.children?.filter(c => c.roles.includes(isAdmin ? 'admin' : 'vendor')).map(child => (
+                                  <Link
+                                    key={child.path}
+                                    to={child.path}
+                                    onClick={() => setSidebarOpen(false)}
+                                    className={`flex items-center px-4 py-2 rounded-lg text-sm transition-all duration-200 ${
+                                      location.pathname === child.path
+                                        ? 'text-white bg-white/5 font-medium'
+                                        : 'text-white/50 hover:text-white hover:bg-white/5'
+                                    }`}
+                                  >
+                                    {child.label}
+                                  </Link>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </nav>
 
-            {/* Footer */}
-            <div className="p-4 border-t border-border space-y-2">
-              <Link to="/shop/johnshop" className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors">
-                <Store className="h-5 w-5" />
-                My Shop Home
-              </Link>
-              <Link to="/" className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors">
-                <Store className="h-5 w-5" />
-                Master Shop
-              </Link>
-              <Button
-                variant="ghost"
-                className="w-full justify-start text-muted-foreground hover:text-foreground"
-                onClick={toggleTheme}
-              >
-                {theme === 'light' ? <Moon className="h-5 w-5 mr-3" /> : <Sun className="h-5 w-5 mr-3" />}
-                {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
-              </Button>
+            {/* Sidebar Footer */}
+            <div className="p-4 border-t border-white/10 bg-black/10">
+               <Button 
+                 variant="ghost" 
+                 className="w-full justify-start text-white/60 hover:text-white hover:bg-white/5 gap-3" 
+                 onClick={signOut}
+               >
+                 <LogOut className="h-5 w-5" />
+                 {!isSidebarCollapsed && <span>Sign Out</span>}
+               </Button>
             </div>
           </div>
         </aside>
 
-        {/* Main Content */}
-        <main className="flex-1 min-h-screen">
-          {/* Desktop Header */}
-          <header className="hidden lg:flex h-16 items-center justify-between px-8 border-b border-border bg-background">
-            <h1 className="text-lg font-semibold">
-              {menuItems.find(item => item.path === location.pathname)?.label || 'Dashboard'}
-            </h1>
+        {/* Main Content Area */}
+        <div className="flex-1 flex flex-col min-w-0">
+          {/* Header */}
+          <header className="h-16 bg-white border-b border-border flex items-center justify-between px-4 lg:px-8 sticky top-0 z-30 shadow-sm">
             <div className="flex items-center gap-4">
-              {vendorStatus.trial_info?.on_trial && (
-                <div className="hidden md:flex items-center gap-2 px-3 py-1 bg-primary/10 text-primary border border-primary/20 rounded-full text-xs font-bold animate-pulse">
-                  <BarChart3 className="w-3 h-3" />
-                  {vendorStatus.trial_info.days_left} Days Trial Left
-                </div>
-              )}
-              <Button variant="ghost" size="icon" onClick={toggleTheme} className="hover:bg-primary/10">
-                {theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+              <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)} className="lg:hidden">
+                <Menu className="h-5 w-5" />
               </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="gap-2 hover:bg-primary/10 transition-colors">
-                    <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-                      <span className="text-primary-foreground text-sm font-medium">
-                        {user?.full_name?.split(' ')?.map(n => n[0]).join('') || 'U'}
-                      </span>
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
+                className="hidden lg:flex"
+              >
+                <Menu className="h-5 w-5" />
+              </Button>
+              
+              {/* Search Bar */}
+              <div className="hidden md:flex relative w-64 lg:w-96">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                  placeholder="Search..." 
+                  className="pl-10 h-10 bg-[#F1F5F9] border-none focus-visible:ring-1 focus-visible:ring-primary/20"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 lg:gap-6">
+              {/* Utility Icons */}
+              <div className="hidden sm:flex items-center gap-1">
+                <Button variant="ghost" size="icon" onClick={toggleFullScreen} title="Fullscreen">
+                  <Maximize2 className="h-4 w-4" />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => window.location.reload()} title="Refresh">
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={toggleTheme}>
+                  {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                </Button>
+              </div>
+
+              {/* User Profile Section */}
+              <div className="flex items-center gap-3 pl-4 border-l border-border">
+                <div className="hidden lg:flex flex-col items-end leading-tight">
+                  <span className="font-bold text-sm text-foreground">{user?.full_name || 'User'}</span>
+                  <span className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">
+                    {user?.is_staff ? 'ADMIN' : 'VENDOR'}
+                  </span>
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="p-0 hover:bg-transparent h-auto">
+                      <Avatar className="h-10 w-10 border-2 border-primary/10 shadow-sm transition-transform hover:scale-105">
+                        <AvatarFallback className="bg-primary/5 text-primary font-bold">
+                          {user?.full_name?.split(' ')?.map(n => n[0]).join('') || 'U'}
+                        </AvatarFallback>
+                      </Avatar>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56 mt-2">
+                    <div className="flex items-center gap-2 p-3 border-b border-border lg:hidden">
+                       <div className="flex flex-col leading-tight">
+                         <span className="font-bold text-sm">{user?.full_name}</span>
+                         <span className="text-[10px] text-muted-foreground font-bold uppercase">{user?.is_staff ? 'ADMIN' : 'VENDOR'}</span>
+                       </div>
                     </div>
-                    <span className="font-semibold">{user?.full_name || 'User'}</span>
-                    <ChevronDown className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem asChild>
-                    <Link to="/dashboard/settings">Settings</Link>
-                  </DropdownMenuItem>
-                  {user?.is_vendor && (
                     <DropdownMenuItem asChild>
-                      <Link to={`/shop/${vendorStatus.shop_slug || '#'}`}>View Shop</Link>
+                      <Link to="/dashboard/settings" className="cursor-pointer py-2">Account Settings</Link>
                     </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={signOut}>
-                    <LogOut className="h-4 w-4 mr-2" />
-                    Sign Out
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    {user?.is_vendor && (
+                      <DropdownMenuItem asChild>
+                        <Link to={`/shop/${vendorStatus.shop_slug || '#'}`} className="cursor-pointer py-2">View Public Shop</Link>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem className="text-destructive focus:text-destructive cursor-pointer py-2" onClick={signOut}>
+                      <LogOut className="h-4 w-4 mr-2" />
+                      Sign Out
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
           </header>
 
-          <div className="p-4 lg:p-8">
-            <Outlet />
-          </div>
-        </main>
+          {/* Main Content Scroller */}
+          <main className="flex-1 overflow-y-auto p-4 lg:p-8 space-y-8 animate-in fade-in duration-500">
+             <Outlet />
+          </main>
+        </div>
       </div>
     </div>
   );

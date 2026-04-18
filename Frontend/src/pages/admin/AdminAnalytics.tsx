@@ -1,5 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp, TrendingDown, Users, Store, Package, ShoppingCart } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 const monthlyData = [
   { month: 'Jan', shops: 45, orders: 234, revenue: 2340000 },
@@ -36,9 +37,11 @@ export default function AdminAnalytics() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold">Analytics</h2>
-        <p className="text-muted-foreground">Platform performance and insights.</p>
+      {/* Header Removed */}
+      <div className="flex justify-center">
+        <Button variant="link" className="text-primary font-black uppercase tracking-widest text-xs underline decoration-2 underline-offset-4">
+          Detailed Analytics Report
+        </Button>
       </div>
 
       {/* Growth Stats */}

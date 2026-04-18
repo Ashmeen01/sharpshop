@@ -14,6 +14,7 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
     const [email, setEmail] = useState('');
     const [address, setAddress] = useState('');
     const [description, setDescription] = useState('');
+    const [logo, setLogo] = useState<File | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
@@ -22,14 +23,16 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
         setLoading(true);
         setError('');
         try {
-            await apiCall('/vendors/shop/create/', 'POST', {
-                shop_name: shopName,
-                slug: slug || undefined,
-                phone,
-                email,
-                address,
-                description
-            });
+            const formData = new FormData();
+            formData.append('shop_name', shopName);
+            if (slug) formData.append('slug', slug);
+            formData.append('phone', phone);
+            formData.append('email', email);
+            formData.append('address', address);
+            formData.append('description', description);
+            if (logo) formData.append('logo', logo);
+
+            await apiCall('/vendors/shop/create/', 'POST', formData);
             onUpdate(); // Reload to enter unlocked dashboard mode!
         } catch (err: any) {
             setError(err.message || 'Failed to create shop.');
@@ -92,6 +95,16 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
                                 <Label className="text-xs uppercase font-bold text-muted-foreground ml-1">Business Support Email</Label>
                                 <Input type="email" placeholder="contact@shop.com" value={email} onChange={(e) => setEmail(e.target.value)} className="bg-background"/>
                             </div>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label className="text-xs uppercase font-bold text-muted-foreground ml-1">Shop Logo</Label>
+                            <Input 
+                                type="file" 
+                                accept="image/*" 
+                                onChange={(e) => setLogo(e.target.files?.[0] || null)} 
+                                className="bg-background cursor-pointer"
+                            />
                         </div>
 
                         <div className="space-y-2">

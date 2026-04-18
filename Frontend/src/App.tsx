@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { AuthProvider } from "@/hooks/useAuth";
 import { CartProvider } from "@/contexts/CartContext";
@@ -37,9 +37,12 @@ import Orders from "./pages/dashboard/Orders";
 import Expenses from "./pages/dashboard/Expenses";
 import Reports from "./pages/dashboard/Reports";
 import Settings from "./pages/dashboard/Settings";
+import Chats from "./pages/dashboard/Chats";
+import Categories from "./pages/dashboard/Categories";
 
 // Admin Dashboard (Legacy/Reference)
 import AdminShops from "./pages/admin/AdminShops";
+import AdminVendors from "./pages/admin/AdminVendors";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminAnalytics from "./pages/admin/AdminAnalytics";
 import AdminSettings from "./pages/admin/AdminSettings";
@@ -82,23 +85,31 @@ const App = () => (
                     <Route path="/dashboard" element={<DashboardLayout />}>
                       <Route index element={<Overview />} />
                       <Route path="products" element={<Products />} />
+                      <Route path="categories" element={<Categories />} />
                       <Route path="orders" element={<Orders />} />
                       <Route path="expenses" element={<Expenses />} />
                       <Route path="reports" element={<Reports />} />
                       <Route path="settings" element={<Settings />} />
-                      <Route path="vendors" element={<AdminShops />} />
+                      <Route path="chats" element={<Chats />} />
+                      <Route path="vendors" element={<AdminVendors />} />
+                      <Route path="shops" element={<AdminShops />} />
                       <Route path="users" element={<AdminUsers />} />
                       <Route path="analytics" element={<AdminAnalytics />} />
                       <Route path="subscriptions" element={<AdminPayments />} />
                     </Route>
 
                     {/* Admin Specific Routes (Unified) */}
-                    <Route path="/admin" element={<DashboardLayout />}>
+                    <Route path="/master-admin" element={<DashboardLayout />}>
                       <Route index element={<Overview />} />
+                      <Route path="products" element={<Products />} />
+                      <Route path="categories" element={<Categories />} />
                       <Route path="shops" element={<AdminShops />} />
                       <Route path="users" element={<AdminUsers />} />
                       <Route path="settings" element={<AdminSettings />} />
                     </Route>
+
+                    {/* Redirects */}
+                    <Route path="/admin/*" element={<Navigate to="/master-admin" replace />} />
 
                     {/* Catch-all */}
                     <Route path="*" element={<NotFound />} />

@@ -4,11 +4,18 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Search, MoreHorizontal, Eye, Ban, CheckCircle, Pencil, Trash2, Star } from 'lucide-react';
+import { Search, Eye, Ban, CheckCircle, Pencil, Trash2, Star } from 'lucide-react';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import { toast } from 'sonner';
 
 const initialProducts = [
@@ -18,6 +25,12 @@ const initialProducts = [
   { id: '4', name: 'Running Shoes Elite', shop: 'Sports Max', price: 28000, stock: 0, status: 'Out of Stock', featured: false, category: 'Sports', image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=100&h=100&fit=crop' },
   { id: '5', name: 'Organic Face Cream', shop: 'Beauty Glow', price: 15000, stock: 67, status: 'Active', featured: true, category: 'Beauty', image: 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?w=100&h=100&fit=crop' },
   { id: '6', name: 'Bluetooth Speaker Mini', shop: 'TechZone Store', price: 18000, stock: 34, status: 'Pending', featured: false, category: 'Electronics', image: 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=100&h=100&fit=crop' },
+  { id: '7', name: 'Mechanical Keyboard RGB', shop: 'GadgetWorld', price: 25000, stock: 15, status: 'Active', featured: false, category: 'Electronics', image: 'https://images.unsplash.com/photo-1511467687858-23d96c32e4ae?w=100&h=100&fit=crop' },
+  { id: '8', name: 'Designer Sunglasses', shop: 'Fashion Hub', price: 12000, stock: 20, status: 'Active', featured: false, category: 'Fashion', image: 'https://images.unsplash.com/photo-1511499767390-90342f16b127?w=100&h=100&fit=crop' },
+  { id: '9', name: 'Fitness Tracker', shop: 'Sports Max', price: 15000, stock: 50, status: 'Active', featured: true, category: 'Sports', image: 'https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?w=100&h=100&fit=crop' },
+  { id: '10', name: 'Luxury Perfume', shop: 'Beauty Glow', price: 45000, stock: 10, status: 'Active', featured: false, category: 'Beauty', image: 'https://images.unsplash.com/photo-1541643600914-78b084683601?w=100&h=100&fit=crop' },
+  { id: '11', name: 'Gaming Mouse Wireless', shop: 'TechZone Store', price: 22000, stock: 18, status: 'Active', featured: false, category: 'Electronics', image: 'https://images.unsplash.com/photo-1527664557558-a2b352fc3961?w=100&h=100&fit=crop' },
+  { id: '12', name: 'Denim Jacket', shop: 'Fashion Hub', price: 18000, stock: 25, status: 'Active', featured: false, category: 'Fashion', image: 'https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?w=100&h=100&fit=crop' },
 ];
 
 type Product = typeof initialProducts[0];
@@ -30,8 +43,17 @@ export default function AdminProducts() {
   const [deleteProduct, setDeleteProduct] = useState<Product | null>(null);
   const [editForm, setEditForm] = useState({ name: '', price: '', stock: '', category: '' });
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
   const filteredProducts = products.filter(p =>
     p.name.toLowerCase().includes(searchQuery.toLowerCase()) || p.shop.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+  const paginatedProducts = filteredProducts.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
   );
 
   const toggleFeatured = (id: string) => {
@@ -65,29 +87,25 @@ export default function AdminProducts() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold">Products Management</h2>
-        <p className="text-muted-foreground">View and moderate all products across shops.</p>
-      </div>
+      {/* Header Removed */}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{products.length}</p><p className="text-sm text-muted-foreground">Total Products</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{products.filter(p => p.status === 'Active').length}</p><p className="text-sm text-muted-foreground">Active</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{products.filter(p => p.featured).length}</p><p className="text-sm text-muted-foreground">Featured</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{products.filter(p => p.status === 'Pending').length}</p><p className="text-sm text-muted-foreground">Pending Review</p></CardContent></Card>
+      <div className="flex items-center justify-between gap-4">
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" placeholder="Search products..." />
+        </div>
       </div>
+      {/* Stats Cards Removed */}
 
       <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div><CardTitle>All Products</CardTitle><CardDescription>Moderate and manage product listings</CardDescription></div>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
-            </div>
-          </div>
+        <CardHeader className="hidden">
         </CardHeader>
         <CardContent>
+          <div className="flex justify-center mb-4">
+            <Button variant="link" className="text-primary font-normal uppercase tracking-widest text-xs underline decoration-2 underline-offset-4">
+              Product Report
+            </Button>
+          </div>
           <Table>
             <TableHeader>
               <TableRow>
@@ -101,12 +119,14 @@ export default function AdminProducts() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredProducts.map((product) => (
+              {paginatedProducts.map((product) => (
                 <TableRow key={product.id}>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <img src={product.image} alt="" className="w-8 h-8 rounded object-cover" />
-                      <span className="font-medium">{product.name}</span>
+                      <div className="w-10 h-10 rounded-lg overflow-hidden bg-muted border border-border shrink-0">
+                        <img src={product.image} alt="" className="w-full h-full object-cover" />
+                      </div>
+                      <span className="text-primary">{product.name}</span>
                     </div>
                   </TableCell>
                   <TableCell>{product.shop}</TableCell>
@@ -123,21 +143,59 @@ export default function AdminProducts() {
                     </button>
                   </TableCell>
                   <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setViewProduct(product)}><Eye className="h-4 w-4 mr-2" />View Details</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => openEdit(product)}><Pencil className="h-4 w-4 mr-2" />Edit Product</DropdownMenuItem>
-                        {product.status === 'Pending' && <DropdownMenuItem className="text-green-500" onClick={() => handleStatusChange(product.id, 'Active')}><CheckCircle className="h-4 w-4 mr-2" />Approve</DropdownMenuItem>}
-                        {product.status === 'Active' && <DropdownMenuItem className="text-yellow-500" onClick={() => handleStatusChange(product.id, 'Pending')}><Ban className="h-4 w-4 mr-2" />Suspend</DropdownMenuItem>}
-                        <DropdownMenuItem className="text-destructive" onClick={() => setDeleteProduct(product)}><Trash2 className="h-4 w-4 mr-2" />Remove Product</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="icon" onClick={() => setViewProduct(product)}><Eye className="h-4 w-4" /></Button>
+                      <Button variant="ghost" size="icon" onClick={() => openEdit(product)}><Pencil className="h-4 w-4" /></Button>
+                      {product.status === 'Pending' && <Button variant="ghost" size="icon" className="text-green-500 hover:text-green-600" onClick={() => handleStatusChange(product.id, 'Active')}><CheckCircle className="h-4 w-4" /></Button>}
+                      {product.status === 'Active' && <Button variant="ghost" size="icon" className="text-yellow-500 hover:text-yellow-600" onClick={() => handleStatusChange(product.id, 'Pending')}><Ban className="h-4 w-4" /></Button>}
+                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => setDeleteProduct(product)}><Trash2 className="h-4 w-4" /></Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
+            <TableFooter>
+              <TableRow className="bg-muted/50">
+                <TableCell className="text-primary uppercase">Summary</TableCell>
+                <TableCell>{products.length} Products</TableCell>
+                <TableCell colSpan={1} />
+                <TableCell className="text-primary text-lg">{products.reduce((sum, p) => sum + p.stock, 0)} Units</TableCell>
+                <TableCell colSpan={3} />
+              </TableRow>
+            </TableFooter>
           </Table>
+
+          {totalPages > 1 && (
+            <div className="mt-4">
+              <Pagination>
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious 
+                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                      className={currentPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                    />
+                  </PaginationItem>
+                  {[...Array(totalPages)].map((_, i) => (
+                    <PaginationItem key={i}>
+                      <PaginationLink 
+                        onClick={() => setCurrentPage(i + 1)}
+                        isActive={currentPage === i + 1}
+                        className="cursor-pointer"
+                      >
+                        {i + 1}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ))}
+                  <PaginationItem>
+                    <PaginationNext 
+                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                      className={currentPage === totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </div>
+          )}
         </CardContent>
       </Card>
 

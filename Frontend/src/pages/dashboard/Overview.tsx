@@ -11,14 +11,37 @@ import {
   BarChart3,
   Wallet,
   Clock,
-  Users
+  Users,
+  MessageSquare,
+  Search,
+  Zap,
+  ShieldCheck,
+  AlertCircle,
+  ShieldAlert,
+  Store,
+  UserPlus,
+  ShieldCheck as VerifiedIcon
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { apiCall } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
+import { 
+  AreaChart, 
+  Area, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Legend
+} from 'recharts';
 
 interface DashboardStats {
   total_revenue: number;
@@ -28,6 +51,18 @@ interface DashboardStats {
   low_stock_products: any[];
   vendors?: any[];
 }
+
+const COLORS = ['#042D54', '#211', '#0ea5e9', '#f59e0b', '#10b981'];
+
+const mockChartData = [
+  { name: 'Mon', revenue: 4000 },
+  { name: 'Tue', revenue: 3000 },
+  { name: 'Wed', revenue: 2000 },
+  { name: 'Thu', revenue: 2780 },
+  { name: 'Fri', revenue: 1890 },
+  { name: 'Sat', revenue: 2390 },
+  { name: 'Sun', revenue: 3490 },
+];
 
 export default function Overview() {
   const navigate = useNavigate();
@@ -64,70 +99,52 @@ export default function Overview() {
     );
   }
 
+  const isStaff = vendorDashboardData?.is_staff;
+
   const statCards = [
     {
-      title: 'Total Revenue',
+      title: isStaff ? 'PLATFORM REVENUE' : 'REVENUE (DAILY)',
       value: `₦${stats?.total_revenue?.toLocaleString() || '0'}`,
       icon: DollarSign,
-      color: 'text-success',
-      bg: 'bg-success/10',
-    },
-    {
-      title: 'Orders',
-      value: stats?.total_orders || '0',
-      icon: ShoppingCart,
       color: 'text-primary',
       bg: 'bg-primary/10',
     },
     {
-      title: 'Products',
-      value: stats?.total_products || '0',
-      icon: Package,
-      color: 'text-warning',
-      bg: 'bg-warning/10',
+      title: isStaff ? 'TOTAL ORDERS' : 'ORDERS (DAILY)',
+      value: stats?.total_orders || '0',
+      icon: ShoppingCart,
+      color: 'text-blue-500',
+      bg: 'bg-blue-50',
     },
     {
-      title: 'Active Trial',
-      value: vendorDashboardData?.trial_info?.on_trial ? `${vendorDashboardData.trial_info.days_left} Days` : 'N/A',
-      icon: Clock,
-      color: 'text-info',
-      bg: 'bg-info/10',
-      hidden: !vendorDashboardData?.trial_info?.on_trial
+      title: 'PRODUCTS (TOTAL)',
+      value: stats?.total_products || '0',
+      icon: Package,
+      color: 'text-emerald-500',
+      bg: 'bg-emerald-50',
+    },
+    {
+      title: isStaff ? 'TOTAL VENDORS' : (vendorDashboardData?.subscription_type === 'Free Trial' ? 'TRIAL DAYS LEFT' : 'SUBSCRIPTION DAYS'),
+      value: isStaff ? (stats?.vendors?.length || '0') : `${vendorDashboardData?.days_remaining || 0} Days`,
+      icon: isStaff ? Users : Zap,
+      color: !isStaff && vendorDashboardData?.days_remaining <= 7 ? 'text-red-500' : 'text-orange-500',
+      bg: !isStaff && vendorDashboardData?.days_remaining <= 7 ? 'bg-red-50' : 'bg-orange-50',
     },
   ];
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Welcome back, {user?.full_name?.split(' ')?.[0] || 'User'}!</h2>
-          <p className="text-muted-foreground mt-1">Here's a premium look at your {user?.is_staff ? 'Master' : ''} Dashboard.</p>
-        </div>
-        {!user?.is_staff && vendorDashboardData?.trial_info?.on_trial && (
-          <div className="px-4 py-2 bg-gradient-to-r from-primary/20 to-primary/5 border border-primary/20 rounded-xl flex items-center gap-3 shadow-sm">
-            <span className="relative flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
-            </span>
-            <span className="text-sm font-bold text-primary italic">Free Trial: {vendorDashboardData.trial_info.days_left} days remaining</span>
-          </div>
-        )}
-      </div>
-
+    <div className="space-y-8 max-w-[1600px] mx-auto">
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {statCards.filter(s => !s.hidden).map((stat) => (
-          <Card key={stat.title} className="border-none shadow-md hover:shadow-xl transition-all duration-300 group overflow-hidden relative">
-            <div className="absolute top-0 right-0 w-24 h-24 -mr-8 -mt-8 bg-primary/5 rounded-full group-hover:scale-150 transition-transform duration-500" />
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <div className={`w-12 h-12 rounded-2xl ${stat.bg} flex items-center justify-center transition-transform group-hover:rotate-12`}>
-                  <stat.icon className={`h-6 w-6 ${stat.color}`} />
-                </div>
-              </div>
+        {statCards.map((stat) => (
+          <Card key={stat.title} className="border border-border/50 shadow-sm bg-white hover:shadow-md transition-all duration-300">
+            <CardContent className="p-6 flex items-center justify-between">
               <div className="space-y-1">
-                <p className="text-3xl font-extrabold tracking-tighter">{stat.value}</p>
-                <p className="text-sm font-medium text-muted-foreground uppercase tracking-widest">{stat.title}</p>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{stat.title}</p>
+                <p className="text-2xl font-black text-primary tracking-tight">{stat.value}</p>
+              </div>
+              <div className={`w-12 h-12 rounded-xl ${stat.bg} flex items-center justify-center`}>
+                <stat.icon className={`h-6 w-6 ${stat.color}`} />
               </div>
             </CardContent>
           </Card>
@@ -135,143 +152,216 @@ export default function Overview() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Recent Orders Table */}
-        <Card className="lg:col-span-2 border-none shadow-md overflow-hidden">
-          <CardHeader className="flex flex-row items-center justify-between border-b bg-muted/30 pb-4">
-            <CardTitle className="text-lg font-bold">Recent Orders</CardTitle>
-            <Button variant="ghost" size="sm" className="text-primary hover:bg-primary/5 font-bold" onClick={() => navigate('/dashboard/orders')}>
-              View All <ArrowUpRight className="ml-1 w-4 h-4" />
-            </Button>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b bg-muted/10">
-                    <th className="text-left py-4 px-6 font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Order ID</th>
-                    <th className="text-left py-4 px-6 font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Customer</th>
-                    <th className="text-left py-4 px-6 font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Amount</th>
-                    <th className="text-center py-4 px-6 font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stats?.recent_orders?.length === 0 ? (
-                    <tr><td colSpan={4} className="py-20 text-center text-muted-foreground italic">No orders yet.</td></tr>
-                  ) : (
-                    stats?.recent_orders?.map((order) => (
-                      <tr key={order.id} className="border-b last:border-0 hover:bg-muted/5 transition-colors">
-                        <td className="py-4 px-6 font-mono font-bold text-xs text-primary">#ORD-{order.id}</td>
-                        <td className="py-4 px-6 font-medium">{order.customer_name}</td>
-                        <td className="py-4 px-6 font-extrabold">₦{Number(order.total_amount).toLocaleString()}</td>
-                        <td className="py-4 px-6 text-center">
-                          <Badge variant="outline" className={`font-bold capitalize shadow-sm ${
-                            order.status === 'Delivered' ? 'bg-success/10 text-success border-success/20' : 
-                            order.status === 'Pending' ? 'bg-warning/10 text-warning border-warning/20' : 'bg-muted'
-                          }`}>
-                            {order.status}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+        {/* Main Area Chart */}
+        <Card className="lg:col-span-2 border border-border/50 shadow-sm bg-white">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-lg font-black text-primary">{isStaff ? 'Platform Growth Trends' : 'Store Revenue Trends'}</CardTitle>
+              <CardDescription>Visual performance representation.</CardDescription>
             </div>
+          </CardHeader>
+          <CardContent className="h-[350px] pt-4">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={mockChartData}>
+                <defs>
+                  <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.1}/>
+                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#64748B', fontSize: 12}} dy={10} />
+                <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748B', fontSize: 12}} tickFormatter={(value) => `₦${value/1000}k`} />
+                <Tooltip contentStyle={{borderRadius: '12px', border: 'none'}} />
+                <Area type="monotone" dataKey="revenue" stroke="hsl(var(--primary))" strokeWidth={3} fillOpacity={1} fill="url(#colorRevenue)" />
+              </AreaChart>
+            </ResponsiveContainer>
           </CardContent>
         </Card>
 
-        {/* Master Admin: Vendor Status List */}
-        {user?.is_staff && stats?.vendors && (
-          <Card className="lg:col-span-3 border-none shadow-md overflow-hidden mt-8">
-            <CardHeader className="bg-muted/30 border-b pb-4">
-              <CardTitle className="text-lg font-bold flex items-center gap-2">
-                <Users className="w-5 h-5 text-primary" /> Vendor Management
-              </CardTitle>
+        {/* ADMIN SIDEBAR PREVIEW - VENDORS & USERS */}
+        {isStaff ? (
+          <div className="space-y-6">
+             <Card className="border border-border/50 shadow-sm bg-white">
+               <CardHeader className="pb-2">
+                 <CardTitle className="text-sm font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                   <VerifiedIcon className="h-4 w-4" /> Vendor Status
+                 </CardTitle>
+               </CardHeader>
+               <CardContent className="space-y-4">
+                 <div className="grid grid-cols-2 gap-2">
+                   <div className="bg-slate-50 p-3 rounded-xl text-center">
+                     <p className="text-[10px] font-bold text-muted-foreground uppercase">Verified</p>
+                     <p className="text-xl font-black text-emerald-600">{stats?.vendors?.filter(v => v.is_verified).length || 0}</p>
+                   </div>
+                   <div className="bg-slate-50 p-3 rounded-xl text-center">
+                     <p className="text-[10px] font-bold text-muted-foreground uppercase">Pending</p>
+                     <p className="text-xl font-black text-amber-500">{stats?.vendors?.filter(v => !v.is_verified).length || 0}</p>
+                   </div>
+                 </div>
+                 <Button className="w-full font-bold h-10" onClick={() => navigate('/dashboard/vendors')}>
+                   Manage All Vendors
+                 </Button>
+               </CardContent>
+             </Card>
+
+             <Card className="border border-border/50 shadow-sm bg-white">
+               <CardHeader className="pb-2">
+                 <CardTitle className="text-sm font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                   <ShieldAlert className="h-4 w-4" /> Security Summary
+                 </CardTitle>
+               </CardHeader>
+               <CardContent className="space-y-3">
+                 <div className="flex justify-between items-center text-xs font-bold">
+                   <span className="text-muted-foreground">Admin Staff</span>
+                   <span className="bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-full">Active</span>
+                 </div>
+                 <div className="flex justify-between items-center text-xs font-bold">
+                   <span className="text-muted-foreground">User Management</span>
+                   <span className="text-primary cursor-pointer hover:underline" onClick={() => navigate('/dashboard/users')}>Manage Users</span>
+                 </div>
+               </CardContent>
+             </Card>
+          </div>
+        ) : (
+          <Card className="border border-border/50 shadow-sm bg-white overflow-hidden flex flex-col">
+            <CardHeader className="bg-slate-50/50 border-b border-border/50">
+              <CardTitle className="text-lg font-black text-primary">Subscription Status</CardTitle>
+              <CardDescription>Current plan details.</CardDescription>
             </CardHeader>
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b bg-muted/10">
-                      <th className="text-left py-4 px-6 font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Business Name</th>
-                      <th className="text-center py-4 px-6 font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Subscription</th>
-                      <th className="text-center py-4 px-6 font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Trial Status</th>
-                      <th className="text-center py-4 px-6 font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Verification</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {stats.vendors.map((v) => (
-                      <tr key={v.id} className="border-b last:border-0 hover:bg-muted/5 transition-colors">
-                        <td className="py-4 px-6 font-bold">{v.business_name}</td>
-                        <td className="py-4 px-6 text-center">
-                          <Badge variant={v.has_subscription ? 'default' : 'secondary'} className={v.has_subscription ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}>
-                            {v.has_subscription ? 'Active' : 'Inactive'}
-                          </Badge>
-                        </td>
-                        <td className="py-4 px-6 text-center">
-                          <Badge variant="outline" className={v.on_trial ? 'text-primary border-primary/20' : 'text-muted-foreground'}>
-                            {v.on_trial ? 'On Trial' : 'N/A'}
-                          </Badge>
-                        </td>
-                        <td className="py-4 px-6 text-center">
-                          <Badge className={v.is_verified ? 'bg-primary' : 'bg-warning text-warning-foreground'}>
-                            {v.is_verified ? 'Verified' : 'Pending'}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <CardContent className="p-6 flex-1 flex flex-col justify-center items-center text-center space-y-4">
+              <div className={`w-20 h-20 rounded-full flex items-center justify-center ${vendorDashboardData?.has_subscription ? 'bg-green-100' : 'bg-amber-100'}`}>
+                <Zap className={`h-10 w-10 ${vendorDashboardData?.has_subscription ? 'text-green-600' : 'text-amber-600'}`} />
+              </div>
+              <div>
+                <p className="text-xl font-black text-primary uppercase">{vendorDashboardData?.subscription_type || 'FREE TRIAL'}</p>
+                <p className="text-sm font-bold text-muted-foreground">{vendorDashboardData?.has_subscription ? 'Active Premium Plan' : 'Standard Access'}</p>
+              </div>
+              <div className="w-full bg-slate-50 rounded-2xl p-4 space-y-2">
+                <div className="flex justify-between text-xs font-bold uppercase tracking-wider">
+                  <span className="text-muted-foreground">Days Remaining</span>
+                  <span className={vendorDashboardData?.days_remaining <= 7 ? 'text-red-600' : 'text-primary'}>{vendorDashboardData?.days_remaining} / 30</span>
+                </div>
+                <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div className={`h-full ${vendorDashboardData?.days_remaining <= 7 ? 'bg-red-500' : 'bg-primary'}`} style={{ width: `${(vendorDashboardData?.days_remaining / 30) * 100}%` }} />
+                </div>
+              </div>
+              <Button className="w-full bg-primary font-black h-12 shadow-lg" onClick={() => navigate('/dashboard/subscriptions')}>Manage Plan</Button>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* RECENT ORDERS - FOR BOTH */}
+        <Card className="border border-border/50 shadow-sm bg-white overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 bg-slate-50/50">
+            <CardTitle className="text-lg font-black text-primary">{isStaff ? 'Latest Platform Orders' : 'Recent Sales'}</CardTitle>
+            <Button variant="link" size="sm" className="text-primary font-bold" onClick={() => navigate('/dashboard/orders')}>
+              View All Orders
+            </Button>
+          </CardHeader>
+          <CardContent className="p-4">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50/50">
+                  <TableHead className="font-bold text-slate-500 uppercase text-[10px]">Customer</TableHead>
+                  <TableHead className="font-bold text-slate-500 uppercase text-[10px]">Amount</TableHead>
+                  <TableHead className="text-center font-bold text-slate-500 uppercase text-[10px]">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {stats?.recent_orders?.length === 0 ? (
+                  <TableRow><TableCell colSpan={3} className="py-20 text-center text-muted-foreground italic border-0">No recent activity.</TableCell></TableRow>
+                ) : (
+                  stats?.recent_orders?.map((order) => (
+                    <TableRow key={order.id} className="hover:bg-slate-50/30 transition-colors">
+                      <TableCell className="font-bold text-primary">{order.customer_name}</TableCell>
+                      <TableCell className="font-black">₦{Number(order.total_amount).toLocaleString()}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge className={`font-bold capitalize ${order.status === 'Delivered' ? 'bg-emerald-500' : order.status === 'Pending' ? 'bg-amber-500' : 'bg-slate-400'}`}>
+                          {order.status}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        {/* ADMIN VENDOR LIST OR VENDOR CHAT */}
+        {isStaff ? (
+          <Card className="border border-border/50 shadow-sm bg-white overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 bg-slate-50/50">
+              <CardTitle className="text-lg font-black text-primary">Vendor Management</CardTitle>
+              <Button variant="link" size="sm" className="text-primary font-bold" onClick={() => navigate('/dashboard/vendors')}>
+                Manage Vendors
+              </Button>
+            </CardHeader>
+            <CardContent className="p-4">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50/50">
+                    <TableHead className="font-bold text-slate-500 uppercase text-[10px]">Business Name</TableHead>
+                    <TableHead className="font-bold text-slate-500 uppercase text-[10px]">Plan</TableHead>
+                    <TableHead className="text-center font-bold text-slate-500 uppercase text-[10px]">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {stats?.vendors?.slice(0, 5).map((vendor) => (
+                    <TableRow key={vendor.id} className="hover:bg-slate-50/30">
+                      <TableCell className="font-bold text-primary">{vendor.business_name}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-[10px] uppercase font-bold">
+                          {vendor.subscription_type === 'Free Trial' || !vendor.has_subscription ? 'FREE' : 'PAID'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge className={`font-bold ${vendor.is_verified ? 'bg-blue-500' : 'bg-amber-500'}`}>
+                          {vendor.is_verified ? 'Verified' : 'Pending'}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="border border-border/50 shadow-sm bg-white overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 bg-slate-50/50">
+              <CardTitle className="text-lg font-black text-primary">Customer Support Chat</CardTitle>
+              <Button variant="ghost" size="icon" className="text-primary">
+                <MessageSquare className="w-5 h-5" />
+              </Button>
+            </CardHeader>
+            <CardContent className="p-6">
+              <div className="space-y-6">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="flex items-start gap-4 p-3 rounded-2xl hover:bg-slate-50 transition-colors cursor-pointer group">
+                    <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center shrink-0 border border-border">
+                      <Users className="w-6 h-6 text-slate-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="font-bold text-primary">Customer #{1024 + i}</p>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">12m ago</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground truncate font-medium">
+                        Hello, I would like to inquire about my order #ORD-00{i}...
+                      </p>
+                    </div>
+                  </div>
+                ))}
+                <Button className="w-full bg-primary hover:bg-primary/90 font-black h-12" onClick={() => navigate('/dashboard/chats')}>
+                  GO TO CHAT CENTER
+                </Button>
               </div>
             </CardContent>
           </Card>
         )}
-
-        {/* Sidebar Widgets */}
-        <div className="space-y-6">
-          <Card className="border-none shadow-md">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-warning" /> Low Stock Alerts
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 pt-2">
-              {stats?.low_stock_products?.length === 0 ? (
-                <p className="text-xs text-muted-foreground italic px-1 text-center py-6">Inventory is well stocked.</p>
-              ) : (
-                stats?.low_stock_products?.map((product) => (
-                  <div key={product.id} className="flex items-center justify-between p-3 rounded-xl bg-orange-50 dark:bg-orange-950/20 border border-orange-100 dark:border-orange-900/30">
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold truncate">{product.name}</p>
-                      <p className="text-[10px] text-orange-600 dark:text-orange-400 font-bold uppercase tracking-widest">{product.product_code}</p>
-                    </div>
-                    <Badge variant="destructive" className="h-6 px-2 text-[10px] font-bold rounded-lg shadow-sm">
-                      {product.stock_quantity} Left
-                    </Badge>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-primary to-primary/80 border-none text-primary-foreground shadow-xl overflow-hidden relative">
-            <div className="absolute inset-0 bg-white/10 opacity-20 pointer-events-none"></div>
-            <CardContent className="p-8 text-center space-y-4">
-              <div className="h-12 w-12 bg-white/20 rounded-2xl flex items-center justify-center mx-auto shadow-inner translate-y-[-4px]">
-                <BarChart3 className="h-6 w-6" />
-              </div>
-              <div className="space-y-2">
-                <p className="font-extrabold text-xl tracking-tight">Need deep analysis?</p>
-                <p className="text-xs text-primary-foreground/80 leading-relaxed">
-                  Export full reports to view branch-wise performance and identify seasonal trends.
-                </p>
-              </div>
-              <Button size="sm" variant="secondary" className="w-full font-bold shadow-lg" onClick={() => navigate('/dashboard/reports')}>
-                Go to Reports
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
+from rest_framework import status
 from django.utils import timezone
 from datetime import timedelta
 from django.db.models import Sum, Count
@@ -8,6 +9,12 @@ from .nigeria_states import NIGERIA_STATES
 from marketplace.models import Product
 from orders.models import Order
 from .models import Vendor, VendorShop
+from subscriptions.models import VendorSubscription
+
+
+# ─────────────────────────────────────────────
+#  PUBLIC UTILITIES
+# ─────────────────────────────────────────────
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
@@ -16,116 +23,137 @@ def get_states(request):
     states = list(NIGERIA_STATES.keys())
     return Response(states)
 
+
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def get_lgas(request):
-    """Return a list of LGAs for a selected state under `state` query parameter."""
-    state = request.query_params.get('state')
-    if not state:
+    """Return a list of LGAs for a selected state."""
+    state_name = request.query_params.get('state')
+    if not state_name or state_name not in NIGERIA_STATES:
         return Response([])
-    
-    lgas = NIGERIA_STATES.get(state, [])
-    return Response(lgas)
+    return Response(NIGERIA_STATES[state_name])
+
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def vendor_dashboard(request):
     """Return current dashboard status for a vendor"""
     user = request.user
-    
-    # Staff/Admin logic
+
     if user.is_staff:
         return Response({
             'is_staff': True,
-            'has_subscription': True, # Admin always has access
+            'has_subscription': True,
+            'subscription_type': 'ADMIN',
             'can_setup_shop': True,
-            'shop_exists': False, # Admin doesn't necessarily have a shop
+            'shop_exists': False,
             'trial_info': {'on_trial': False, 'is_blocked': False}
         })
 
+    # Auto-create profile if missing for vendors
+    if user.is_vendor and not hasattr(user, 'vendor_profile'):
+        Vendor.objects.create(
+            user=user,
+            full_name=user.full_name or "Vendor",
+            business_name=f"{user.full_name or 'My'} Business",
+            phone=user.phone_number or "000",
+            state="Lagos",
+            local_government="Ikeja",
+            address="Update your address"
+        )
+
     if hasattr(user, 'vendor_profile'):
         vendor = user.vendor_profile
-        
-        # Trial Logic
-        trial_days_left = 0
-        is_blocked = False
+        days_left = 0
         on_trial = False
-        
-        if vendor.free_trial_claimed and vendor.free_trial_start_date:
-            expiry_date = vendor.free_trial_start_date + timedelta(days=30)
-            remaining = (expiry_date - timezone.now()).days
-            trial_days_left = max(0, remaining)
-            on_trial = trial_days_left > 0
-            
-            # Block if trial ended and no valid payment confirmed
-            if trial_days_left <= 0 and not vendor.has_subscription:
-                is_blocked = True
+        is_blocked = False
+        current_plan = vendor.subscription_type or "None"
 
-        # Get active sub or pending sub if available to determine status
-        from subscriptions.models import VendorSubscription
-        pending_sub = VendorSubscription.objects.filter(vendor=vendor, payment_status='pending').first()
+        active_sub = VendorSubscription.objects.filter(vendor=vendor, is_active=True).order_by('-end_date').first()
         
+        if active_sub:
+            remaining = (active_sub.end_date - timezone.now()).days
+            days_left = max(0, remaining)
+            current_plan = active_sub.plan.name if active_sub.plan else "Paid"
+            if days_left == 0:
+                is_blocked = True
+        elif vendor.free_trial_claimed and vendor.free_trial_start_date:
+            expiry_date = vendor.free_trial_start_date + timedelta(days=30)
+            remaining = (expiry_date - timezone.now()).total_seconds() / (24 * 3600)
+            days_left = max(0, int(remaining))
+            on_trial = days_left > 0
+            current_plan = "Free Trial"
+            if days_left == 0:
+                is_blocked = True
+        
+        has_shop = hasattr(vendor, 'shop')
+        shop_slug = vendor.shop.slug if has_shop else None
+        shop_is_active = vendor.shop.is_active if has_shop else False
+
         return Response({
-            'has_subscription': vendor.has_subscription,
-            'subscription_type': vendor.subscription_type,
+            'is_staff': False,
+            'is_verified': vendor.is_verified,
             'can_setup_shop': vendor.can_setup_shop,
-            'payment_status': pending_sub.payment_status if pending_sub else (
-                'confirmed' if vendor.has_subscription else 'none'
-            ),
-            'shop_exists': hasattr(vendor, 'shop'),
+            'has_subscription': vendor.has_subscription or (on_trial and days_left > 0),
+            'subscription_type': current_plan,
+            'payment_status': 'confirmed' if vendor.has_subscription else ('pending' if vendor.free_trial_claimed else 'none'),
+            'days_remaining': days_left,
+            'shop_exists': has_shop,
+            'shop_slug': shop_slug,
+            'shop_is_active': shop_is_active,
+            'subscription_warning': f"Your subscription expires in {days_left} days!" if 0 < days_left <= 7 else None,
             'trial_info': {
-                'claimed': vendor.free_trial_claimed,
-                'days_left': trial_days_left,
                 'on_trial': on_trial,
+                'claimed': vendor.free_trial_claimed,
                 'is_blocked': is_blocked
             }
         })
+    
     return Response({'error': 'Not a vendor'}, status=403)
+
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def claim_free_trial(request):
-    """Allows a new vendor to claim a 30-day free trial"""
+    """Claim 30-day free trial for a vendor"""
     user = request.user
     if not hasattr(user, 'vendor_profile'):
-        return Response({'error': 'Not a vendor'}, status=403)
-        
+        return Response({'error': 'Not a vendor profile found.'}, status=403)
+    
     vendor = user.vendor_profile
     if vendor.free_trial_claimed:
         return Response({'error': 'Free trial already claimed.'}, status=400)
-        
+    
     vendor.free_trial_claimed = True
     vendor.free_trial_start_date = timezone.now()
     vendor.can_setup_shop = True
-    vendor.has_subscription = True
+    vendor.subscription_type = "Free Trial"
     vendor.save()
     
-    return Response({
-        'message': '30-day free trial claimed successfully!',
-        'days_left': 30
-    })
+    return Response({'message': 'Free trial activated! You can now set up your shop.'})
+
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def dashboard_stats(request):
     """Retrieve statistics for the dashboard based on user role"""
     user = request.user
-    
+
     if user.is_staff:
-        # Global stats for Master Admin
         total_revenue = Order.objects.filter(status__in=['Confirmed', 'Delivered']).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
         total_orders = Order.objects.count()
         total_products = Product.objects.count()
         recent_orders = Order.objects.all().order_by('-created_at')[:5]
         low_stock_products = Product.objects.filter(stock_quantity__lt=10).order_by('stock_quantity')[:5]
+        vendors = Vendor.objects.all()
     elif hasattr(user, 'vendor_profile'):
-        # Vendor specific stats
         vendor = user.vendor_profile
         total_revenue = Order.objects.filter(vendor=vendor, status__in=['Confirmed', 'Delivered']).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
         total_orders = Order.objects.filter(vendor=vendor).count()
         total_products = Product.objects.filter(vendor=vendor).count()
         recent_orders = Order.objects.filter(vendor=vendor).order_by('-created_at')[:5]
         low_stock_products = Product.objects.filter(vendor=vendor, stock_quantity__lt=10).order_by('stock_quantity')[:5]
+        vendors = []
     else:
         return Response({'error': 'Unauthorized'}, status=403)
 
@@ -149,104 +177,341 @@ def dashboard_stats(request):
         'vendors': [{
             'id': v.id,
             'business_name': v.business_name,
+            'is_verified': v.is_verified,
             'has_subscription': v.has_subscription,
-            'on_trial': v.free_trial_claimed and (not v.has_subscription or v.free_trial_claimed), # Simplified for admin
-            'is_verified': v.is_verified
-        } for v in Vendor.objects.all()] if user.is_staff else None
+            'subscription_type': v.subscription_type
+        } for v in vendors]
     })
 
-@api_view(['POST'])
+
+@api_view(['POST', 'PUT', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def setup_shop(request):
-    """Creates the vendor shop if subscription constraints are met"""
+    """Creates or updates the vendor shop"""
     user = request.user
     if not hasattr(user, 'vendor_profile'):
         return Response({'error': 'Not a vendor'}, status=403)
-        
-    vendor = user.vendor_profile
-    if not vendor.can_setup_shop:
-        return Response({'error': 'Subscription required to create a shop.'}, status=403)
-        
-    if hasattr(vendor, 'shop'):
-        return Response({'error': 'Vendor already has a registered shop.'}, status=400)
-        
-    data = request.data
-    from .models import VendorShop
-    import string
-    import random
-    
-    # Simple slug generation if none provided
-    raw_slug = data.get('slug', data.get('shop_name', '').lower().replace(' ', '-'))
-    # Clean non alphanumeric chars
-    safe_slug = ''.join(c for c in raw_slug if c.isalnum() or c == '-')
-    
-    # Ensure slug uniqueness
-    if VendorShop.objects.filter(slug=safe_slug).exists():
-        safe_slug = f"{safe_slug}-{''.join(random.choices(string.ascii_lowercase + string.digits, k=4))}"
 
-    shop = VendorShop.objects.create(
-        vendor=vendor,
-        shop_name=data.get('shop_name', 'My Shop'),
-        slug=safe_slug,
-        phone=data.get('phone', vendor.phone),
-        email=data.get('email', user.email),
-        address=data.get('address', vendor.address),
-        description=data.get('description', '')
-    )
+    vendor = user.vendor_profile
     
-    return Response({'message': 'Shop created successfully!', 'shop_id': shop.id, 'slug': shop.slug})
+    if request.method == 'POST':
+        if not vendor.can_setup_shop:
+            return Response({'error': 'Subscription required to create a shop.'}, status=403)
+
+        if hasattr(vendor, 'shop'):
+            return Response({'error': 'Vendor already has a registered shop.'}, status=400)
+
+        data = request.data
+        import string, random
+
+        raw_slug = data.get('slug', data.get('shop_name', '').lower().replace(' ', '-'))
+        safe_slug = ''.join(c for c in raw_slug if c.isalnum() or c == '-')
+
+        if VendorShop.objects.filter(slug=safe_slug).exists():
+            safe_slug = f"{safe_slug}-{''.join(random.choices(string.ascii_lowercase + string.digits, k=4))}"
+
+        shop = VendorShop.objects.create(
+            vendor=vendor,
+            shop_name=data.get('shop_name', 'My Shop'),
+            slug=safe_slug,
+            logo=request.FILES.get('logo'),
+            phone=data.get('phone', vendor.phone),
+            email=data.get('email', user.email),
+            address=data.get('address', vendor.address),
+            description=data.get('description', '')
+        )
+        return Response({'message': 'Shop created successfully!', 'shop_id': shop.id, 'slug': shop.slug})
+
+    elif request.method in ['PUT', 'PATCH']:
+        if not hasattr(vendor, 'shop'):
+            return Response({'error': 'No shop found to update.'}, status=404)
+        
+        shop = vendor.shop
+        data = request.data
+        for field in ['shop_name', 'phone', 'email', 'address', 'description', 'is_active']:
+            if field in data:
+                setattr(shop, field, data[field])
+        
+        if 'logo' in request.FILES:
+            shop.logo = request.FILES['logo']
+            
+        shop.save()
+        return Response({'message': 'Shop updated successfully.'})
+
+
+# ─────────────────────────────────────────────
+#  PUBLIC SHOP LISTING
+# ─────────────────────────────────────────────
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def list_public_shops(request):
-    """Return a list of all active shops for the marketplace home page"""
-    shops = VendorShop.objects.all().order_by('-created_at')
-    
-    data = []
-    for shop in shops:
-        data.append({
-            'id': shop.id,
-            'name': shop.shop_name,
-            'slug': shop.slug,
-            'description': shop.description,
-            'logo': request.build_absolute_uri(shop.logo.url) if shop.logo else None,
-            'rating': 4.8, # Placeholder for now
-            'products_count': shop.vendor.products.count(),
-            'is_premium': shop.vendor.has_subscription
-        })
-    
-    return Response(data)
+    """Public: list all active shops."""
+    shops = VendorShop.objects.filter(is_active=True).select_related('vendor')
+    return Response([{
+        'id': s.id,
+        'name': s.shop_name,
+        'slug': s.slug,
+        'logo': request.build_absolute_uri(s.logo.url) if s.logo else None,
+        'description': s.description,
+        'vendor_name': s.vendor.business_name
+    } for s in shops])
+
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def get_shop_details(request, slug):
-    """Return detailed shop info and its products by slug"""
+    """Public: get specific shop details."""
     try:
-        shop = VendorShop.objects.get(slug=slug)
-        vendor = shop.vendor
-        products = Product.objects.filter(vendor=vendor, is_active=True).order_by('-created_at')
+        shop = VendorShop.objects.get(slug=slug, is_active=True)
+        products = Product.objects.filter(vendor=shop.vendor, is_active=True)
         
         return Response({
+            'id': shop.id,
             'name': shop.shop_name,
             'slug': shop.slug,
-            'description': shop.description,
             'logo': request.build_absolute_uri(shop.logo.url) if shop.logo else None,
-            'phone': shop.phone or vendor.phone,
-            'email': shop.email or vendor.user.email,
-            'address': shop.address or vendor.address,
-            'rating': 4.8, # Placeholder
-            'review_count': 0, # Placeholder
-            'is_premium': vendor.has_subscription,
+            'phone': shop.phone,
+            'email': shop.email,
+            'address': shop.address,
+            'description': shop.description,
+            'vendor_name': shop.vendor.business_name,
+            'vendor_is_verified': shop.vendor.is_verified,
+            'subscription_type': shop.vendor.subscription_type,
+            'rating': 5.0,  # Fallback for now
+            'review_count': 0, # Fallback for now
             'products': [{
                 'id': p.id,
                 'name': p.name,
-                'price': p.price,
+                'price': float(p.price),
                 'image': request.build_absolute_uri(p.image.url) if p.image else None,
-                'vendor_id': vendor.id,
-                'vendor_name': shop.shop_name,
-                'is_premium': vendor.has_subscription
+                'category_name': p.category.name if p.category else 'General'
             } for p in products]
         })
     except VendorShop.DoesNotExist:
+        return Response({'error': 'Shop not found or inactive'}, status=404)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def featured_vendors(request):
+    """Return top 6 featured vendors (Premium or most active)"""
+    # Simply get 6 verified vendors with shops for now
+    vendors = Vendor.objects.filter(is_verified=True, shop__is_active=True)[:6]
+    data = []
+    for v in vendors:
+        data.append({
+            'id': v.id,
+            'business_name': v.business_name,
+            'shop_slug': v.shop.slug,
+            'shop_logo': request.build_absolute_uri(v.shop.logo.url) if v.shop.logo else None,
+            'subscription_type': v.subscription_type
+        })
+    return Response(data)
+
+
+# ─────────────────────────────────────────────
+#  ADMIN: VENDOR MANAGEMENT
+# ─────────────────────────────────────────────
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def admin_vendor_list(request):
+    """Admin: List all vendors or create a new vendor."""
+    if request.method == 'GET':
+        vendors = Vendor.objects.all().select_related('user').order_by('-created_at')
+        data = []
+        for v in vendors:
+            days_left = 0
+            current_plan = v.subscription_type or "None"
+            
+            active_sub = VendorSubscription.objects.filter(vendor=v, is_active=True).order_by('-end_date').first()
+            if active_sub:
+                days_left = max(0, (active_sub.end_date - timezone.now()).days)
+                current_plan = active_sub.plan.name if active_sub.plan else "Paid"
+            elif v.free_trial_claimed and v.free_trial_start_date:
+                expiry = v.free_trial_start_date + timedelta(days=30)
+                days_left = max(0, int((expiry - timezone.now()).total_seconds() / 86400))
+                current_plan = "Free Trial"
+            
+            shop_name = None
+            shop_slug = None
+            shop_is_active = False
+            if hasattr(v, 'shop'):
+                try:
+                    shop_name = v.shop.shop_name
+                    shop_slug = v.shop.slug
+                    shop_is_active = v.shop.is_active
+                except:
+                    pass
+
+            data.append({
+                'id': v.id,
+                'full_name': v.full_name,
+                'business_name': v.business_name,
+                'email': v.user.email,
+                'phone': v.phone,
+                'state': v.state,
+                'local_government': v.local_government,
+                'address': v.address,
+                'is_verified': v.is_verified,
+                'has_subscription': v.has_subscription or (current_plan == "Free Trial" and days_left > 0),
+                'subscription_type': current_plan,
+                'subscription_days_left': days_left,
+                'can_setup_shop': v.can_setup_shop,
+                'has_shop': hasattr(v, 'shop'),
+                'shop_name': shop_name,
+                'shop_slug': shop_slug,
+                'shop_is_active': shop_is_active,
+                'products_count': v.products.count(),
+                'created_at': v.created_at,
+            })
+        return Response(data)
+
+    elif request.method == 'POST':
+        from accounts.serializers import VendorRegistrationSerializer
+        serializer = VendorRegistrationSerializer(data=request.data)
+        if serializer.is_valid():
+            vendor = serializer.save()
+            vendor.is_verified = True
+            vendor.can_setup_shop = True
+            vendor.has_subscription = True
+            vendor.subscription_type = "Premium"
+            vendor.save()
+            return Response({'id': vendor.id, 'message': 'Vendor created successfully.'}, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['GET', 'PUT', 'PATCH', 'DELETE'])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def admin_vendor_detail(request, vendor_id):
+    """Admin: Get, update, or delete a specific vendor."""
+    try:
+        vendor = Vendor.objects.get(id=vendor_id)
+    except Vendor.DoesNotExist:
+        return Response({'error': 'Vendor not found'}, status=404)
+
+    if request.method == 'GET':
+        days_left = 0
+        current_plan = vendor.subscription_type or "None"
+        active_sub = VendorSubscription.objects.filter(vendor=vendor, is_active=True).order_by('-end_date').first()
+        if active_sub:
+            days_left = max(0, (active_sub.end_date - timezone.now()).days)
+            current_plan = active_sub.plan.name if active_sub.plan else "Paid"
+        elif vendor.free_trial_claimed and vendor.free_trial_start_date:
+            expiry = vendor.free_trial_start_date + timedelta(days=30)
+            days_left = max(0, int((expiry - timezone.now()).total_seconds() / 86400))
+            current_plan = "Free Trial"
+
+        shop_name = None
+        if hasattr(vendor, 'shop'):
+            try:
+                shop_name = vendor.shop.shop_name
+            except:
+                pass
+
+        return Response({
+            'id': vendor.id,
+            'full_name': vendor.full_name,
+            'business_name': vendor.business_name,
+            'email': vendor.user.email,
+            'phone': vendor.phone,
+            'state': vendor.state,
+            'local_government': vendor.local_government,
+            'address': vendor.address,
+            'is_verified': vendor.is_verified,
+            'has_subscription': vendor.has_subscription or (current_plan == "Free Trial" and days_left > 0),
+            'subscription_type': current_plan,
+            'subscription_days_left': days_left,
+            'can_setup_shop': vendor.can_setup_shop,
+            'has_shop': hasattr(vendor, 'shop'),
+            'shop_name': shop_name,
+            'products_count': vendor.products.count()
+        })
+
+    elif request.method in ['PUT', 'PATCH']:
+        data = request.data
+        for field in ['full_name', 'business_name', 'phone', 'state', 'local_government', 'address', 'is_verified', 'has_subscription', 'subscription_type', 'can_setup_shop']:
+            if field in data:
+                setattr(vendor, field, data[field])
+        vendor.save()
+        return Response({'message': 'Vendor updated successfully.'})
+
+    elif request.method == 'DELETE':
+        vendor.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ─────────────────────────────────────────────
+#  ADMIN: SHOP MANAGEMENT
+# ─────────────────────────────────────────────
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def admin_shop_list(request):
+    """Admin: List all shops with full details."""
+    shops = VendorShop.objects.all().select_related('vendor', 'vendor__user')
+    data = []
+    for s in shops:
+        data.append({
+            'id': s.id,
+            'shop_name': s.shop_name,
+            'slug': s.slug,
+            'logo': request.build_absolute_uri(s.logo.url) if s.logo else None,
+            'phone': s.phone,
+            'email': s.email,
+            'address': s.address,
+            'description': s.description,
+            'is_active': s.is_active,
+            'vendor_id': s.vendor.id,
+            'vendor_name': s.vendor.business_name,
+            'owner_name': s.vendor.full_name,
+            'vendor_email': s.vendor.user.email,
+            'is_verified': s.vendor.is_verified,
+            'is_premium': s.vendor.subscription_type == "Premium",
+            'subscription_type': s.vendor.subscription_type,
+            'products_count': s.vendor.products.count(),
+            'created_at': s.created_at,
+        })
+    return Response(data)
+
+
+@api_view(['GET', 'PUT', 'PATCH', 'DELETE'])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def admin_shop_detail(request, shop_id):
+    """Admin: Get, update, or delete a specific shop."""
+    try:
+        shop = VendorShop.objects.get(id=shop_id)
+    except VendorShop.DoesNotExist:
         return Response({'error': 'Shop not found'}, status=404)
 
+    if request.method == 'GET':
+        return Response({
+            'id': shop.id,
+            'shop_name': shop.shop_name,
+            'slug': shop.slug,
+            'logo': request.build_absolute_uri(shop.logo.url) if shop.logo else None,
+            'phone': shop.phone,
+            'email': shop.email,
+            'address': shop.address,
+            'description': shop.description,
+            'is_active': shop.is_active,
+            'vendor_id': shop.vendor.id,
+            'vendor_name': shop.vendor.business_name,
+            'vendor_email': shop.vendor.user.email,
+            'is_verified': shop.vendor.is_verified,
+            'is_premium': shop.vendor.subscription_type == "Premium",
+            'products_count': shop.vendor.products.count(),
+        })
+
+    elif request.method in ['PUT', 'PATCH']:
+        data = request.data
+        for field in ['shop_name', 'phone', 'email', 'address', 'description', 'is_active']:
+            if field in data:
+                setattr(shop, field, data[field])
+        shop.save()
+        return Response({'message': 'Shop updated successfully.'})
+
+    elif request.method == 'DELETE':
+        shop.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

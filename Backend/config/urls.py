@@ -20,10 +20,12 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path('ashmeen-control/', admin.site.urls),
     path('api/auth/', include('accounts.urls')),
     path('api/vendors/', include('vendors.urls')),
     path('api/subscription/', include('subscriptions.urls')),
+    path('api/products/', include('products.urls')),
+    path('api/marketplace/', include('marketplace.urls')),
 ]
 
 if settings.DEBUG:

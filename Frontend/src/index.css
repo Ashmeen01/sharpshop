@@ -7,7 +7,7 @@
 @layer base {
   :root {
     /* KYMETRA Brand Colors */
-    --kymetra-blue: 211 90% 57%;
+    --kymetra-blue: 209 91% 17%;
     --kymetra-grey: 0 0% 85%;
     
     --background: 0 0% 100%;
@@ -19,7 +19,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 0%;
 
-    --primary: 211 90% 57%;
+    --primary: 209 91% 17%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 0 0% 96%;
@@ -36,7 +36,7 @@
 
     --border: 0 0% 85%;
     --input: 0 0% 85%;
-    --ring: 211 90% 57%;
+    --ring: 209 91% 17%;
 
     --radius: 0.75rem;
 
@@ -72,7 +72,7 @@
     --popover: 0 0% 8%;
     --popover-foreground: 0 0% 100%;
 
-    --primary: 211 90% 57%;
+    --primary: 209 91% 17%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 0 0% 15%;
@@ -89,7 +89,7 @@
 
     --border: 0 0% 20%;
     --input: 0 0% 20%;
-    --ring: 211 90% 57%;
+    --ring: 209 91% 17%;
 
     --sidebar-background: 0 0% 5%;
     --sidebar-foreground: 0 0% 90%;
@@ -131,11 +131,11 @@
   }
 
   .gradient-primary {
-    @apply bg-gradient-to-r from-primary to-[hsl(211,90%,45%)];
+    @apply bg-gradient-to-r from-primary to-[hsl(209,91%,25%)];
   }
 
   .text-gradient {
-    @apply bg-gradient-to-r from-primary to-[hsl(211,90%,45%)] bg-clip-text text-transparent;
+    @apply bg-gradient-to-r from-primary to-[hsl(209,91%,25%)] bg-clip-text text-transparent;
   }
 }
 

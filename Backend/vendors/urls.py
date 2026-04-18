@@ -10,4 +10,15 @@ urlpatterns = [
     path('shop/create/', views.setup_shop, name='setup_shop'),
     path('shops/public/', views.list_public_shops, name='list_public_shops'),
     path('shop/public/<slug:slug>/', views.get_shop_details, name='get_shop_details'),
+
+    # Admin Vendor Management
+    path('admin/vendors/', views.admin_vendor_list, name='admin_vendor_list'),
+    path('admin/vendors/<int:vendor_id>/', views.admin_vendor_detail, name='admin_vendor_detail'),
+
+    # Admin Shop Management
+    path('admin/shops/', views.admin_shop_list, name='admin_shop_list'),
+    path('admin/shops/<int:shop_id>/', views.admin_shop_detail, name='admin_shop_detail'),
+
+    # Featured
+    path('featured/', views.featured_vendors, name='featured_vendors'),
 ]

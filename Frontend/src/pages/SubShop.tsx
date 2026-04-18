@@ -210,11 +210,11 @@ export default function SubShop() {
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-1">
                 <Star className="h-3 w-3 fill-warning text-warning" />
-                <span className="font-medium">{shop.rating}</span>
-                <span className="text-muted-foreground">({shop.review_count} reviews)</span>
+                <span className="font-medium">{shop.rating || '0.0'}</span>
+                <span className="text-muted-foreground">({shop.review_count || 0} reviews)</span>
               </span>
               <span className="text-muted-foreground hidden sm:block">•</span>
-              <span className="text-muted-foreground hidden sm:block">{shop.products.length}+ products</span>
+              <span className="text-muted-foreground hidden sm:block">{(shop.products || []).length}+ products</span>
             </div>
             <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={handleWhatsApp}>
               <MessageCircle className="h-3 w-3" />
@@ -228,10 +228,10 @@ export default function SubShop() {
           <div className="container-main">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold">{activeCategory === 'all' ? 'All Products' : defaultCategories.find(c => c.slug === activeCategory)?.name || 'Products'}</h2>
-              <span className="text-sm text-muted-foreground">{shop.products.length} items</span>
+              <span className="text-sm text-muted-foreground">{(shop.products || []).length} items</span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4">
-              {shop.products.length > 0 ? (
+              {(shop.products || []).length > 0 ? (
                 shop.products.map(product => (
                   <ProductCard
                     key={product.id}

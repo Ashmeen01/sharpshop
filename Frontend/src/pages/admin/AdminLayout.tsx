@@ -27,14 +27,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 const menuItems = [
-  { icon: LayoutDashboard, label: 'Overview', path: '/admin' },
-  { icon: Store, label: 'Shops', path: '/admin/shops' },
-  { icon: Package, label: 'Products', path: '/admin/products' },
-  { icon: ShoppingCart, label: 'Orders', path: '/admin/orders' },
-  { icon: CreditCard, label: 'Payments', path: '/admin/payments' },
-  { icon: Users, label: 'Users', path: '/admin/users' },
-  { icon: BarChart3, label: 'Analytics', path: '/admin/analytics' },
-  { icon: Settings, label: 'Settings', path: '/admin/settings' },
+  { icon: LayoutDashboard, label: 'Overview', path: '/master-admin' },
+  { icon: Store, label: 'Shops', path: '/master-admin/shops' },
+  { icon: Package, label: 'Products', path: '/master-admin/products' },
+  { icon: ShoppingCart, label: 'Orders', path: '/master-admin/orders' },
+  { icon: CreditCard, label: 'Payments', path: '/master-admin/payments' },
+  { icon: Users, label: 'Users', path: '/master-admin/users' },
+  { icon: BarChart3, label: 'Analytics', path: '/master-admin/analytics' },
+  { icon: Settings, label: 'Settings', path: '/master-admin/settings' },
 ];
 
 export default function AdminLayout() {
@@ -50,7 +50,7 @@ export default function AdminLayout() {
           <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>
             <Menu className="h-5 w-5" />
           </Button>
-          <Link to="/admin" className="flex items-center gap-2">
+          <Link to="/master-admin" className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
               <Shield className="h-4 w-4 text-primary-foreground" />
             </div>
@@ -80,7 +80,7 @@ export default function AdminLayout() {
           <div className="flex flex-col h-full">
             {/* Logo */}
             <div className="flex items-center justify-between h-16 px-4 border-b border-border">
-              <Link to="/admin" className="flex items-center gap-2">
+              <Link to="/master-admin" className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
                   <Shield className="h-4 w-4 text-primary-foreground" />
                 </div>
@@ -159,7 +159,7 @@ export default function AdminLayout() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem asChild>
-                    <Link to="/admin/settings">Settings</Link>
+                    <Link to="/master-admin/settings">Settings</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to="/">View Shop</Link>

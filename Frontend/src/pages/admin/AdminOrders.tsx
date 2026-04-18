@@ -3,11 +3,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, MoreHorizontal, Eye, RefreshCw } from 'lucide-react';
+import { Search, Eye, RefreshCw } from 'lucide-react';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import { toast } from 'sonner';
 
 const initialOrders = [
@@ -17,6 +24,16 @@ const initialOrders = [
   { id: '#ORD-5004', shop: 'GadgetWorld', customer: 'Ada N.', email: 'ada@email.com', phone: '+234 804 567 8901', product: 'Power Bank', amount: 15000, method: 'WhatsApp', status: 'Processing', date: '2024-01-19', address: '23 Bode Thomas, Surulere' },
   { id: '#ORD-5005', shop: 'Beauty Glow', customer: 'Grace E.', email: 'grace@email.com', phone: '+234 805 678 9012', product: 'Face Cream Set', amount: 28000, method: 'Online', status: 'Completed', date: '2024-01-18', address: '67 Ogunlana Dr, Surulere' },
   { id: '#ORD-5006', shop: 'Sports Max', customer: 'Chidi O.', email: 'chidi@email.com', phone: '+234 806 789 0123', product: 'Running Shoes', amount: 35000, method: 'WhatsApp', status: 'Cancelled', date: '2024-01-18', address: '90 Awolowo Rd, Ikoyi' },
+  { id: '#ORD-5007', shop: 'TechZone Store', customer: 'Bayo A.', email: 'bayo@email.com', phone: '+234 807 789 0123', product: 'Mouse RGB', amount: 12000, method: 'Online', status: 'Completed', date: '2024-01-17', address: '55 Isaac John, Ikeja' },
+  { id: '#ORD-5008', shop: 'Fashion Hub', customer: 'Titi S.', email: 'titi@email.com', phone: '+234 808 789 0123', product: 'Silk Scarf', amount: 5000, method: 'WhatsApp', status: 'Pending', date: '2024-01-17', address: '12 Toyin St, Ikeja' },
+  { id: '#ORD-5009', shop: 'GadgetWorld', customer: 'Uche K.', email: 'uche@email.com', phone: '+234 809 789 0123', product: 'USB Cable', amount: 2500, method: 'Online', status: 'Completed', date: '2024-01-16', address: '88 Lekki Phase 1' },
+  { id: '#ORD-5010', shop: 'Beauty Glow', customer: 'Nneka L.', email: 'nneka@email.com', phone: '+234 810 789 0123', product: 'Lipstick', amount: 4500, method: 'WhatsApp', status: 'Processing', date: '2024-01-16', address: '34 Admiralty Way, Lekki' },
+  { id: '#ORD-5011', shop: 'Sports Max', customer: 'Yemi O.', email: 'yemi@email.com', phone: '+234 811 789 0123', product: 'Yoga Mat', amount: 10000, method: 'Online', status: 'Completed', date: '2024-01-15', address: '15 Fola Agoro, Somolu' },
+  { id: '#ORD-5012', shop: 'TechZone Store', customer: 'Segun M.', email: 'segun@email.com', phone: '+234 812 789 0123', product: 'Laptop Stand', amount: 15000, method: 'WhatsApp', status: 'Pending', date: '2024-01-15', address: '22 Akoka Rd, Yaba' },
+  { id: '#ORD-5013', shop: 'Fashion Hub', customer: 'Kemi B.', email: 'kemi@email.com', phone: '+234 813 789 0123', product: 'Heels', amount: 25000, method: 'Online', status: 'Completed', date: '2024-01-14', address: '77 Herb Macaulay, Yaba' },
+  { id: '#ORD-5014', shop: 'GadgetWorld', customer: 'Ibrahim W.', email: 'ibrahim@email.com', phone: '+234 814 789 0123', product: 'Phone Case', amount: 3500, method: 'WhatsApp', status: 'Cancelled', date: '2024-01-14', address: '10 Sabo, Yaba' },
+  { id: '#ORD-5015', shop: 'Beauty Glow', customer: 'Chioma J.', email: 'chioma@email.com', phone: '+234 815 789 0123', product: 'Shampoo', amount: 6000, method: 'Online', status: 'Completed', date: '2024-01-13', address: '50 Ojuelegba Rd, Surulere' },
+  { id: '#ORD-5016', shop: 'Sports Max', customer: 'Bose F.', email: 'bose@email.com', phone: '+234 816 789 0123', product: 'Dumbbells', amount: 20000, method: 'WhatsApp', status: 'Pending', date: '2024-01-13', address: '12 Lawanson, Surulere' },
 ];
 
 type Order = typeof initialOrders[0];
@@ -28,10 +45,19 @@ export default function AdminOrders() {
   const [statusOrder, setStatusOrder] = useState<Order | null>(null);
   const [newStatus, setNewStatus] = useState('');
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
+
   const filteredOrders = orders.filter(o =>
     o.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
     o.shop.toLowerCase().includes(searchQuery.toLowerCase()) ||
     o.customer.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
+  const paginatedOrders = filteredOrders.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
   );
 
   const totalRevenue = orders.filter(o => o.status === 'Completed').reduce((sum, o) => sum + o.amount, 0);
@@ -48,29 +74,25 @@ export default function AdminOrders() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold">Orders Management</h2>
-        <p className="text-muted-foreground">Track all orders across the platform.</p>
-      </div>
+      {/* Header Removed */}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{orders.length}</p><p className="text-sm text-muted-foreground">Total Orders</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{orders.filter(o => o.status === 'Completed').length}</p><p className="text-sm text-muted-foreground">Completed</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{orders.filter(o => o.status === 'Pending' || o.status === 'Processing').length}</p><p className="text-sm text-muted-foreground">In Progress</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-2xl font-bold">₦{totalRevenue.toLocaleString()}</p><p className="text-sm text-muted-foreground">Total Revenue</p></CardContent></Card>
+      <div className="flex items-center justify-between gap-4">
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" placeholder="Search orders..." />
+        </div>
       </div>
+      {/* Stats Cards Removed */}
 
       <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div><CardTitle>All Orders</CardTitle><CardDescription>View and track platform orders</CardDescription></div>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
-            </div>
-          </div>
+        <CardHeader className="hidden">
         </CardHeader>
         <CardContent>
+          <div className="flex justify-center mb-4">
+            <Button variant="link" className="text-primary font-normal uppercase tracking-widest text-xs underline decoration-2 underline-offset-4">
+              Order Report
+            </Button>
+          </div>
           <Table>
             <TableHeader>
               <TableRow>
@@ -85,28 +107,64 @@ export default function AdminOrders() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredOrders.map((order) => (
+              {paginatedOrders.map((order) => (
                 <TableRow key={order.id}>
-                  <TableCell className="font-medium">{order.id}</TableCell>
+                  <TableCell className="text-primary">{order.id}</TableCell>
                   <TableCell>{order.shop}</TableCell>
                   <TableCell>{order.customer}</TableCell>
                   <TableCell>{order.product}</TableCell>
                   <TableCell>₦{order.amount.toLocaleString()}</TableCell>
                   <TableCell><Badge variant="outline">{order.method}</Badge></TableCell>
                   <TableCell><Badge className={statusColor(order.status)}>{order.status}</Badge></TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setViewOrder(order)}><Eye className="h-4 w-4 mr-2" />View Details</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => { setStatusOrder(order); setNewStatus(order.status); }}><RefreshCw className="h-4 w-4 mr-2" />Update Status</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="icon" onClick={() => setViewOrder(order)}><Eye className="h-4 w-4" /></Button>
+                      <Button variant="ghost" size="icon" onClick={() => { setStatusOrder(order); setNewStatus(order.status); }}><RefreshCw className="h-4 w-4" /></Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
+            <TableFooter>
+              <TableRow className="bg-muted/50">
+                <TableCell className="text-primary uppercase">Summary</TableCell>
+                <TableCell colSpan={3} className="text-right uppercase">Total Volume</TableCell>
+                <TableCell className="text-primary text-lg">₦{orders.reduce((sum, o) => sum + o.amount, 0).toLocaleString()}</TableCell>
+                <TableCell colSpan={3} />
+              </TableRow>
+            </TableFooter>
           </Table>
+
+          {totalPages > 1 && (
+            <div className="mt-4">
+              <Pagination>
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious 
+                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                      className={currentPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                    />
+                  </PaginationItem>
+                  {[...Array(totalPages)].map((_, i) => (
+                    <PaginationItem key={i}>
+                      <PaginationLink 
+                        onClick={() => setCurrentPage(i + 1)}
+                        isActive={currentPage === i + 1}
+                        className="cursor-pointer"
+                      >
+                        {i + 1}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ))}
+                  <PaginationItem>
+                    <PaginationNext 
+                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                      className={currentPage === totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </div>
+          )}
         </CardContent>
       </Card>
 

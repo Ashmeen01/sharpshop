@@ -137,7 +137,7 @@ export function MasterNavbar() {
                     <DropdownMenuSeparator />
                     
                     {user.is_staff && (
-                      <DropdownMenuItem onClick={() => navigate('/admin')}>
+                      <DropdownMenuItem onClick={() => navigate('/master-admin')}>
                         <ShieldCheck className="mr-2 h-4 w-4" />
                         <span>Master Admin Dashboard</span>
                       </DropdownMenuItem>
@@ -226,7 +226,7 @@ export function MasterNavbar() {
                   </div>
                   
                   {user.is_staff && (
-                    <Link to="/admin" className="flex items-center gap-2 py-2 text-sm font-medium" onClick={() => setIsMenuOpen(false)}>
+                    <Link to="/master-admin" className="flex items-center gap-2 py-2 text-sm font-medium" onClick={() => setIsMenuOpen(false)}>
                       <ShieldCheck className="h-4 w-4" /> Admin Dashboard
                     </Link>
                   )}
