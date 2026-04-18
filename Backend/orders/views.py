@@ -1,3 +1,93 @@
-from django.shortcuts import render
+from rest_framework import status, permissions
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.response import Response
+from django.shortcuts import get_object_or_404
+from .models import Order, OrderItem
+from products.models import Product
+from vendors.models import Vendor
+from .serializers import OrderSerializer
 
-# Create your views here.
+@api_view(['POST'])
+@permission_classes([permissions.AllowAny])
+def create_order(request):
+    data = request.data
+    items_data = data.pop('items', [])
+    
+    if not items_data:
+        return Response({'error': 'Order must contain at least one item'}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Group items by vendor to create separate orders per vendor
+    vendor_items = {}
+    for item in items_data:
+        product_id = item.get('product')
+        product = get_object_or_404(Product, id=product_id)
+        vendor_id = product.vendor.id
+        if vendor_id not in vendor_items:
+            vendor_items[vendor_id] = []
+        item['product_obj'] = product
+        vendor_items[vendor_id].append(item)
+
+    created_orders = []
+    
+    for vendor_id, v_items in vendor_items.items():
+        vendor = Vendor.objects.get(id=vendor_id)
+        
+        # Calculate total for this vendor's order
+        total_amount = sum(item['product_obj'].price * int(item.get('quantity', 1)) for item in v_items)
+        
+        order_data = {
+            'full_name': data.get('full_name'),
+            'email': data.get('email'),
+            'phone': data.get('phone'),
+            'address': data.get('address'),
+        }
+        
+        order = Order.objects.create(
+            vendor=vendor,
+            customer=request.user if request.user.is_authenticated else None,
+            total_amount=total_amount,
+            **order_data
+        )
+        
+        for item in v_items:
+            product = item['product_obj']
+            quantity = int(item.get('quantity', 1))
+            OrderItem.objects.create(
+                order=order,
+                product=product,
+                quantity=quantity,
+                price=product.price,
+                size=item.get('size'),
+                color=item.get('color')
+            )
+            
+            # Reduce product quantity
+            if product.quantity >= quantity:
+                product.quantity -= quantity
+                product.save()
+                
+        created_orders.append(order)
+
+    serializer = OrderSerializer(created_orders, many=True, context={'request': request})
+    return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def vendor_orders(request):
+    user = request.user
+    if user.is_staff:
+        orders = Order.objects.all().order_by('-created_at')
+    elif hasattr(user, 'vendor_profile'):
+        orders = Order.objects.filter(vendor=user.vendor_profile).order_by('-created_at')
+    else:
+        return Response([])
+        
+    serializer = OrderSerializer(orders, many=True, context={'request': request})
+    return Response(serializer.data)
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def customer_orders(request):
+    orders = Order.objects.filter(customer=request.user).order_by('-created_at')
+    serializer = OrderSerializer(orders, many=True, context={'request': request})
+    return Response(serializer.data)

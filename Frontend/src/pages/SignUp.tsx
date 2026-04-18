@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { apiCall } from '@/lib/api';
-import { useToast } from '@/components/ui/use-toast';
+import { showToast } from '@/lib/toast';
 import { MasterNavbar } from '@/components/layout/MasterNavbar';
 import { TopHeader } from '@/components/layout/TopHeader';
 import { Footer } from '@/components/layout/Footer';
@@ -36,7 +36,6 @@ export default function SignUp() {
   const [isLoading, setIsLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
-  const { toast } = useToast();
   const navigate = useNavigate();
 
   // Form states
@@ -135,11 +134,13 @@ export default function SignUp() {
       }
 
       setFormSuccess("Registration successful! Automatic login complete. Re-routing...");
+      showToast.success('Account Created! 🎉', 'Welcome to SharpShop. Redirecting you now...');
       
       // Small delay so they can read the success message before redirect
       setTimeout(() => navigate('/'), 1500);
     } catch (err: any) {
       setFormError(err.message || "Registration failed. Please check your data.");
+      showToast.error('Registration Failed', err.message || 'Please check your details and try again.');
     } finally {
       setIsLoading(false);
     }

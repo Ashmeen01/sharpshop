@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Category, Product, ProductImage, ProductVariant
+from .models import Category, Product, ProductImage, ProductVariant, ProductVideo
 
 class ProductImageInline(admin.TabularInline):
     model = ProductImage
@@ -7,6 +7,10 @@ class ProductImageInline(admin.TabularInline):
 
 class ProductVariantInline(admin.TabularInline):
     model = ProductVariant
+    extra = 1
+
+class ProductVideoInline(admin.TabularInline):
+    model = ProductVideo
     extra = 1
 
 @admin.register(Category)
@@ -21,8 +25,8 @@ class ProductAdmin(admin.ModelAdmin):
     list_display = ['name', 'vendor', 'shop', 'category', 'price', 'quantity', 'is_master_visible', 'is_active', 'source']
     list_filter = ['is_active', 'is_master_visible', 'source', 'category', 'created_at']
     search_fields = ['name', 'vendor__business_name', 'shop__shop_name']
-    inlines = [ProductImageInline, ProductVariantInline]
-    readonly_fields = ['is_master_visible', 'slug']
+    inlines = [ProductImageInline, ProductVideoInline, ProductVariantInline]
+    readonly_fields = ['slug']
 
 @admin.register(ProductImage)
 class ProductImageAdmin(admin.ModelAdmin):
@@ -31,3 +35,7 @@ class ProductImageAdmin(admin.ModelAdmin):
 @admin.register(ProductVariant)
 class ProductVariantAdmin(admin.ModelAdmin):
     list_display = ['product', 'size', 'color', 'quantity']
+
+@admin.register(ProductVideo)
+class ProductVideoAdmin(admin.ModelAdmin):
+    list_display = ['product', 'created_at']

@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { apiCall } from '@/lib/api';
-import { useToast } from '@/components/ui/use-toast';
+import { showToast } from '@/lib/toast';
 import { MasterNavbar } from '@/components/layout/MasterNavbar';
 import { TopHeader } from '@/components/layout/TopHeader';
 import { Footer } from '@/components/layout/Footer';
@@ -34,7 +34,6 @@ export default function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const { toast } = useToast();
   const navigate = useNavigate();
 
   const [adIndex, setAdIndex] = useState(0);
@@ -76,20 +75,13 @@ export default function SignIn() {
         if (response.user) {
           localStorage.setItem('user_info', JSON.stringify(response.user));
         }
-        toast({
-          title: "Welcome back!",
-          description: "Login successful.",
-        });
+        showToast.success('Welcome back! 🙌', 'Login successful. Redirecting you now...');
         navigate('/');
       } else {
         throw new Error('Invalid response from server');
       }
     } catch (err: any) {
-      toast({
-          variant: "destructive",
-          title: "Login Failed",
-          description: err.message || "Invalid credentials",
-      });
+      showToast.error('Login Failed', err.message || 'Invalid credentials. Please try again.');
     } finally {
       setIsLoading(false);
     }

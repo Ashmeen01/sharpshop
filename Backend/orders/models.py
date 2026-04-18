@@ -1,6 +1,6 @@
 from django.db import models
 from django.conf import settings
-from marketplace.models import Product
+from products.models import Product
 from vendors.models import Vendor
 
 class Order(models.Model):
@@ -31,6 +31,8 @@ class OrderItem(models.Model):
     product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True)
     quantity = models.PositiveIntegerField(default=1)
     price = models.DecimalField(max_digits=12, decimal_places=2) # Price at time of order
+    size = models.CharField(max_length=50, blank=True, null=True)
+    color = models.CharField(max_length=50, blank=True, null=True)
     
     def __str__(self):
         return f"{self.quantity} x {self.product.name if self.product else 'Unknown Product'}"

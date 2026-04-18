@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,42 +16,33 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { toast } from 'sonner';
-
-const initialOrders = [
-  { id: '#ORD-5001', shop: 'TechZone Store', customer: 'John D.', email: 'john@email.com', phone: '+234 801 234 5678', product: 'Wireless Headphones', amount: 45000, method: 'Online', status: 'Completed', date: '2024-01-20', address: '12 Broad St, Victoria Island' },
-  { id: '#ORD-5002', shop: 'Fashion Hub', customer: 'Sarah M.', email: 'sarah@email.com', phone: '+234 802 345 6789', product: 'Premium Bag', amount: 32000, method: 'WhatsApp', status: 'Pending', date: '2024-01-20', address: '45 Allen Ave, Ikeja' },
-  { id: '#ORD-5003', shop: 'Home Essentials', customer: 'Mike O.', email: 'mike@email.com', phone: '+234 803 456 7890', product: 'Coffee Maker', amount: 55000, method: 'Online', status: 'Completed', date: '2024-01-19', address: '8 Adeola Odeku, VI' },
-  { id: '#ORD-5004', shop: 'GadgetWorld', customer: 'Ada N.', email: 'ada@email.com', phone: '+234 804 567 8901', product: 'Power Bank', amount: 15000, method: 'WhatsApp', status: 'Processing', date: '2024-01-19', address: '23 Bode Thomas, Surulere' },
-  { id: '#ORD-5005', shop: 'Beauty Glow', customer: 'Grace E.', email: 'grace@email.com', phone: '+234 805 678 9012', product: 'Face Cream Set', amount: 28000, method: 'Online', status: 'Completed', date: '2024-01-18', address: '67 Ogunlana Dr, Surulere' },
-  { id: '#ORD-5006', shop: 'Sports Max', customer: 'Chidi O.', email: 'chidi@email.com', phone: '+234 806 789 0123', product: 'Running Shoes', amount: 35000, method: 'WhatsApp', status: 'Cancelled', date: '2024-01-18', address: '90 Awolowo Rd, Ikoyi' },
-  { id: '#ORD-5007', shop: 'TechZone Store', customer: 'Bayo A.', email: 'bayo@email.com', phone: '+234 807 789 0123', product: 'Mouse RGB', amount: 12000, method: 'Online', status: 'Completed', date: '2024-01-17', address: '55 Isaac John, Ikeja' },
-  { id: '#ORD-5008', shop: 'Fashion Hub', customer: 'Titi S.', email: 'titi@email.com', phone: '+234 808 789 0123', product: 'Silk Scarf', amount: 5000, method: 'WhatsApp', status: 'Pending', date: '2024-01-17', address: '12 Toyin St, Ikeja' },
-  { id: '#ORD-5009', shop: 'GadgetWorld', customer: 'Uche K.', email: 'uche@email.com', phone: '+234 809 789 0123', product: 'USB Cable', amount: 2500, method: 'Online', status: 'Completed', date: '2024-01-16', address: '88 Lekki Phase 1' },
-  { id: '#ORD-5010', shop: 'Beauty Glow', customer: 'Nneka L.', email: 'nneka@email.com', phone: '+234 810 789 0123', product: 'Lipstick', amount: 4500, method: 'WhatsApp', status: 'Processing', date: '2024-01-16', address: '34 Admiralty Way, Lekki' },
-  { id: '#ORD-5011', shop: 'Sports Max', customer: 'Yemi O.', email: 'yemi@email.com', phone: '+234 811 789 0123', product: 'Yoga Mat', amount: 10000, method: 'Online', status: 'Completed', date: '2024-01-15', address: '15 Fola Agoro, Somolu' },
-  { id: '#ORD-5012', shop: 'TechZone Store', customer: 'Segun M.', email: 'segun@email.com', phone: '+234 812 789 0123', product: 'Laptop Stand', amount: 15000, method: 'WhatsApp', status: 'Pending', date: '2024-01-15', address: '22 Akoka Rd, Yaba' },
-  { id: '#ORD-5013', shop: 'Fashion Hub', customer: 'Kemi B.', email: 'kemi@email.com', phone: '+234 813 789 0123', product: 'Heels', amount: 25000, method: 'Online', status: 'Completed', date: '2024-01-14', address: '77 Herb Macaulay, Yaba' },
-  { id: '#ORD-5014', shop: 'GadgetWorld', customer: 'Ibrahim W.', email: 'ibrahim@email.com', phone: '+234 814 789 0123', product: 'Phone Case', amount: 3500, method: 'WhatsApp', status: 'Cancelled', date: '2024-01-14', address: '10 Sabo, Yaba' },
-  { id: '#ORD-5015', shop: 'Beauty Glow', customer: 'Chioma J.', email: 'chioma@email.com', phone: '+234 815 789 0123', product: 'Shampoo', amount: 6000, method: 'Online', status: 'Completed', date: '2024-01-13', address: '50 Ojuelegba Rd, Surulere' },
-  { id: '#ORD-5016', shop: 'Sports Max', customer: 'Bose F.', email: 'bose@email.com', phone: '+234 816 789 0123', product: 'Dumbbells', amount: 20000, method: 'WhatsApp', status: 'Pending', date: '2024-01-13', address: '12 Lawanson, Surulere' },
-];
-
-type Order = typeof initialOrders[0];
+import { apiCall } from '@/lib/api';
 
 export default function AdminOrders() {
-  const [orders, setOrders] = useState(initialOrders);
+  const [orders, setOrders] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewOrder, setViewOrder] = useState<Order | null>(null);
-  const [statusOrder, setStatusOrder] = useState<Order | null>(null);
+  const [viewOrder, setViewOrder] = useState<any | null>(null);
+  const [statusOrder, setStatusOrder] = useState<any | null>(null);
   const [newStatus, setNewStatus] = useState('');
+
+  useEffect(() => {
+    const fetchOrders = async () => {
+      try {
+        const data = await apiCall('/orders/vendor/', 'GET'); // Staff sees all here
+        setOrders(data);
+      } catch (error) {
+        toast.error('Failed to load orders');
+      }
+    };
+    fetchOrders();
+  }, []);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
 
-  const filteredOrders = orders.filter(o =>
-    o.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    o.shop.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    o.customer.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredOrders = (Array.isArray(orders) ? orders : []).filter(o =>
+    o.id?.toString().includes(searchQuery.toLowerCase()) ||
+    (o.customer_name?.toLowerCase() || '').includes(searchQuery.toLowerCase())
   );
 
   const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
@@ -60,7 +51,7 @@ export default function AdminOrders() {
     currentPage * itemsPerPage
   );
 
-  const totalRevenue = orders.filter(o => o.status === 'Completed').reduce((sum, o) => sum + o.amount, 0);
+  const totalRevenue = orders.filter(o => o.status === 'Completed').reduce((sum, o) => sum + parseFloat(o.total_amount), 0);
 
   const handleStatusUpdate = () => {
     if (!statusOrder || !newStatus) return;
@@ -116,6 +107,7 @@ export default function AdminOrders() {
                   <TableCell>₦{order.amount.toLocaleString()}</TableCell>
                   <TableCell><Badge variant="outline">{order.method}</Badge></TableCell>
                   <TableCell><Badge className={statusColor(order.status)}>{order.status}</Badge></TableCell>
+                  <TableCell>
                     <div className="flex items-center gap-1">
                       <Button variant="ghost" size="icon" onClick={() => setViewOrder(order)}><Eye className="h-4 w-4" /></Button>
                       <Button variant="ghost" size="icon" onClick={() => { setStatusOrder(order); setNewStatus(order.status); }}><RefreshCw className="h-4 w-4" /></Button>
@@ -128,7 +120,7 @@ export default function AdminOrders() {
               <TableRow className="bg-muted/50">
                 <TableCell className="text-primary uppercase">Summary</TableCell>
                 <TableCell colSpan={3} className="text-right uppercase">Total Volume</TableCell>
-                <TableCell className="text-primary text-lg">₦{orders.reduce((sum, o) => sum + o.amount, 0).toLocaleString()}</TableCell>
+                <TableCell className="text-primary text-lg">₦{orders.reduce((sum, o) => sum + parseFloat(o.total_amount || 0), 0).toLocaleString()}</TableCell>
                 <TableCell colSpan={3} />
               </TableRow>
             </TableFooter>
@@ -175,18 +167,29 @@ export default function AdminOrders() {
           {viewOrder && (
             <div className="space-y-3 text-sm">
               <div className="grid grid-cols-2 gap-3">
-                <div><p className="text-muted-foreground">Order ID</p><p className="font-medium">{viewOrder.id}</p></div>
-                <div><p className="text-muted-foreground">Date</p><p className="font-medium">{viewOrder.date}</p></div>
-                <div><p className="text-muted-foreground">Customer</p><p className="font-medium">{viewOrder.customer}</p></div>
+                <div><p className="text-muted-foreground">Order ID</p><p className="font-medium">#{viewOrder.id}</p></div>
+                <div><p className="text-muted-foreground">Date</p><p className="font-medium">{new Date(viewOrder.created_at).toLocaleDateString()}</p></div>
+                <div><p className="text-muted-foreground">Customer</p><p className="font-medium">{viewOrder.customer_name}</p></div>
                 <div><p className="text-muted-foreground">Email</p><p className="font-medium">{viewOrder.email}</p></div>
                 <div><p className="text-muted-foreground">Phone</p><p className="font-medium">{viewOrder.phone}</p></div>
-                <div><p className="text-muted-foreground">Shop</p><p className="font-medium">{viewOrder.shop}</p></div>
-                <div><p className="text-muted-foreground">Product</p><p className="font-medium">{viewOrder.product}</p></div>
-                <div><p className="text-muted-foreground">Amount</p><p className="font-medium">₦{viewOrder.amount.toLocaleString()}</p></div>
-                <div><p className="text-muted-foreground">Payment</p><Badge variant="outline">{viewOrder.method}</Badge></div>
+                <div className="col-span-2">
+                  <p className="text-muted-foreground mb-1">Products</p>
+                  <div className="space-y-2 bg-secondary/10 p-2 rounded">
+                    {viewOrder.items?.map((item: any, i: number) => (
+                      <div key={i} className="flex justify-between items-center border-b border-border last:border-0 pb-1">
+                        <div>
+                          <p className="font-medium">{item.product_name}</p>
+                          <p className="text-xs text-muted-foreground">Qty: {item.quantity} {item.size && `| Size: ${item.size}`} {item.color && `| Color: ${item.color}`}</p>
+                        </div>
+                        <p className="font-medium">₦{parseFloat(item.price).toLocaleString()}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div><p className="text-muted-foreground">Amount</p><p className="font-medium">₦{parseFloat(viewOrder.total_amount).toLocaleString()}</p></div>
                 <div><p className="text-muted-foreground">Status</p><Badge className={statusColor(viewOrder.status)}>{viewOrder.status}</Badge></div>
               </div>
-              <div><p className="text-muted-foreground">Delivery Address</p><p className="font-medium">{viewOrder.address}</p></div>
+              <div><p className="text-muted-foreground mt-4">Delivery Address</p><p className="font-medium">{viewOrder.address}</p></div>
             </div>
           )}
         </DialogContent>

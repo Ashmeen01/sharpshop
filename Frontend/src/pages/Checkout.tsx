@@ -11,6 +11,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { useCart } from '@/contexts/CartContext';
 import { toast } from 'sonner';
+import { apiCall } from '@/lib/api';
 
 export default function Checkout() {
   const { items, totalPrice, clearCart } = useCart();
@@ -40,11 +41,30 @@ export default function Checkout() {
       return;
     }
     setIsProcessing(true);
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    toast.success('Order placed successfully!');
-    clearCart();
-    navigate('/my-orders');
-    setIsProcessing(false);
+    try {
+      const orderData = {
+        full_name: `${formData.firstName} ${formData.lastName}`.trim(),
+        email: formData.email,
+        phone: formData.phone,
+        address: `${formData.address}, ${formData.city}, ${formData.state}`,
+        items: items.map(item => ({
+          product: item.id,
+          quantity: item.quantity,
+          size: item.size || null,
+          color: item.color || null
+        }))
+      };
+
+      await apiCall('/orders/create/', 'POST', orderData);
+      
+      toast.success('Order placed successfully!');
+      clearCart();
+      navigate('/my-orders');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to process order. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   if (items.length === 0) {

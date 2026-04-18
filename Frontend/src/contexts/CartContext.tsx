@@ -1,20 +1,23 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 export interface CartItem {
-  id: string;
+  id: string; // This is the base product ID
+  cartItemId: string; // Unique ID for cart operations (id-size-color)
   name: string;
   price: number;
   image: string;
   quantity: number;
   vendorId: string;
   vendorName: string;
+  size?: string;
+  color?: string;
 }
 
 interface CartContextType {
   items: CartItem[];
-  addItem: (item: Omit<CartItem, 'quantity'>) => void;
-  removeItem: (id: string) => void;
-  updateQuantity: (id: string, quantity: number) => void;
+  addItem: (item: Omit<CartItem, 'quantity' | 'cartItemId'> & { size?: string, color?: string }) => void;
+  removeItem: (cartItemId: string) => void;
+  updateQuantity: (cartItemId: string, quantity: number) => void;
   clearCart: () => void;
   totalItems: number;
   totalPrice: number;
@@ -25,8 +28,13 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>(() => {
     if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('cart');
-      return stored ? JSON.parse(stored) : [];
+      try {
+        const stored = localStorage.getItem('cart');
+        return stored ? JSON.parse(stored) : [];
+      } catch (e) {
+        localStorage.removeItem('cart');
+        return [];
+      }
     }
     return [];
   });
@@ -35,29 +43,30 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('cart', JSON.stringify(items));
   }, [items]);
 
-  const addItem = (item: Omit<CartItem, 'quantity'>) => {
+  const addItem = (item: Omit<CartItem, 'quantity' | 'cartItemId'> & { size?: string, color?: string }) => {
     setItems(prev => {
-      const existing = prev.find(i => i.id === item.id);
+      const cartItemId = `${item.id}-${item.size || ''}-${item.color || ''}`;
+      const existing = prev.find(i => i.cartItemId === cartItemId);
       if (existing) {
         return prev.map(i => 
-          i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
+          i.cartItemId === cartItemId ? { ...i, quantity: i.quantity + 1 } : i
         );
       }
-      return [...prev, { ...item, quantity: 1 }];
+      return [...prev, { ...item, quantity: 1, cartItemId }];
     });
   };
 
-  const removeItem = (id: string) => {
-    setItems(prev => prev.filter(i => i.id !== id));
+  const removeItem = (cartItemId: string) => {
+    setItems(prev => prev.filter(i => i.cartItemId !== cartItemId));
   };
 
-  const updateQuantity = (id: string, quantity: number) => {
+  const updateQuantity = (cartItemId: string, quantity: number) => {
     if (quantity <= 0) {
-      removeItem(id);
+      removeItem(cartItemId);
       return;
     }
     setItems(prev => prev.map(i => 
-      i.id === id ? { ...i, quantity } : i
+      i.cartItemId === cartItemId ? { ...i, quantity } : i
     ));
   };
 

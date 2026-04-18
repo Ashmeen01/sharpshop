@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { MasterNavbar } from '@/components/layout/MasterNavbar';
 import { Footer } from '@/components/layout/Footer';
@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Search, Package, Truck, CheckCircle, Clock, XCircle, Eye } from 'lucide-react';
+import { apiCall } from '@/lib/api';
+import { useAuth } from '@/hooks/useAuth';
 
 const statusConfig = {
   Pending: { icon: Clock, color: 'bg-yellow-500', text: 'text-yellow-600' },
@@ -20,21 +22,32 @@ const statusConfig = {
 
 const statusFlow = ['Pending', 'Processing', 'Shipped', 'Delivered'];
 
-const myOrders = [
-  { id: '#ORD-7001', items: [{ name: 'Wireless Headphones Pro', qty: 1, price: 38250, image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=100&h=100&fit=crop' }], total: 38250, status: 'Delivered', date: '2026-03-20', deliveryDate: '2026-03-25' },
-  { id: '#ORD-7002', items: [{ name: 'Smart Watch Series 5', qty: 1, price: 85000, image: 'https://images.unsplash.com/photo-1546868871-af0de0ae72be?w=100&h=100&fit=crop' }, { name: 'USB-C Charger', qty: 2, price: 5000, image: 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=100&h=100&fit=crop' }], total: 95000, status: 'Shipped', date: '2026-04-05', deliveryDate: '2026-04-10' },
-  { id: '#ORD-7003', items: [{ name: 'Premium Leather Bag', qty: 1, price: 32000, image: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=100&h=100&fit=crop' }], total: 32000, status: 'Processing', date: '2026-04-08', deliveryDate: '' },
-  { id: '#ORD-7004', items: [{ name: 'Running Shoes Elite', qty: 1, price: 28000, image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=100&h=100&fit=crop' }], total: 28000, status: 'Cancelled', date: '2026-04-01', deliveryDate: '' },
-  { id: '#ORD-7005', items: [{ name: 'Bluetooth Speaker Mini', qty: 1, price: 18000, image: 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=100&h=100&fit=crop' }], total: 18000, status: 'Pending', date: '2026-04-09', deliveryDate: '' },
-];
-
 export default function MyOrders() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedOrder, setSelectedOrder] = useState<typeof myOrders[0] | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
 
-  const filteredOrders = myOrders.filter(o =>
-    o.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    o.items.some(i => i.name.toLowerCase().includes(searchQuery.toLowerCase()))
+  useEffect(() => {
+    const fetchOrders = async () => {
+      try {
+        const data = await apiCall('/orders/my-orders/', 'GET');
+        setOrders(data);
+      } catch (error) {
+        console.error('Failed to fetch orders', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    if (user) {
+      fetchOrders();
+    }
+  }, [user]);
+
+  const filteredOrders = (Array.isArray(orders) ? orders : []).filter(o =>
+    (o.id?.toString() || '').includes(searchQuery.toLowerCase()) ||
+    o.items?.some((i: any) => (i.product_name?.toLowerCase() || '').includes(searchQuery.toLowerCase()))
   );
 
   return (
@@ -48,7 +61,7 @@ export default function MyOrders() {
           {/* Stats */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
             {Object.entries(statusConfig).map(([status, cfg]) => {
-              const count = myOrders.filter(o => o.status === status).length;
+              const count = orders.filter(o => o.status === status).length;
               return (
                 <Card key={status}>
                   <CardContent className="pt-4 pb-4 flex items-center gap-3">
@@ -93,25 +106,29 @@ export default function MyOrders() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredOrders.map(order => {
-                    const cfg = statusConfig[order.status as keyof typeof statusConfig];
+                  {loading ? (
+                    <TableRow><TableCell colSpan={6} className="text-center py-4">Loading...</TableCell></TableRow>
+                  ) : filteredOrders.map(order => {
+                    const cfg = statusConfig[order.status as keyof typeof statusConfig] || statusConfig['Pending'];
                     return (
                       <TableRow key={order.id}>
-                        <TableCell className="font-medium">{order.id}</TableCell>
+                        <TableCell className="font-medium">#ORD-{order.id}</TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-2">
-                            <img src={order.items[0].image} alt="" className="w-8 h-8 rounded object-cover" />
-                            <div>
-                              <p className="text-sm">{order.items[0].name}</p>
-                              {order.items.length > 1 && <p className="text-xs text-muted-foreground">+{order.items.length - 1} more</p>}
+                          {order.items && order.items.length > 0 && (
+                            <div className="flex items-center gap-2">
+                              <img src={order.items[0].product_image || '/placeholder.png'} alt="" className="w-8 h-8 rounded object-cover" />
+                              <div>
+                                <p className="text-sm">{order.items[0].product_name}</p>
+                                {order.items.length > 1 && <p className="text-xs text-muted-foreground">+{order.items.length - 1} more</p>}
+                              </div>
                             </div>
-                          </div>
+                          )}
                         </TableCell>
-                        <TableCell>₦{order.total.toLocaleString()}</TableCell>
+                        <TableCell>₦{parseFloat(order.total_amount || 0).toLocaleString()}</TableCell>
                         <TableCell>
                           <Badge className={cfg.color}>{order.status}</Badge>
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">{order.date}</TableCell>
+                        <TableCell className="text-muted-foreground text-sm">{new Date(order.created_at).toLocaleDateString()}</TableCell>
                         <TableCell>
                           <Button variant="ghost" size="sm" onClick={() => setSelectedOrder(order)}>
                             <Eye className="h-4 w-4 mr-1" />
@@ -166,25 +183,29 @@ export default function MyOrders() {
               {/* Items */}
               <div className="space-y-2">
                 <p className="text-sm font-medium">Items</p>
-                {selectedOrder.items.map((item, i) => (
+                {selectedOrder.items.map((item: any, i: number) => (
                   <div key={i} className="flex items-center gap-3 p-2 bg-secondary/50 rounded-lg">
-                    <img src={item.image} alt="" className="w-12 h-12 rounded object-cover" />
+                    <img src={item.product_image || '/placeholder.png'} alt="" className="w-12 h-12 rounded object-cover" />
                     <div className="flex-1">
-                      <p className="text-sm font-medium">{item.name}</p>
-                      <p className="text-xs text-muted-foreground">Qty: {item.qty}</p>
+                      <p className="text-sm font-medium">{item.product_name}</p>
+                      <div className="flex flex-wrap gap-2 text-xs text-muted-foreground mt-0.5">
+                        <span>Qty: {item.quantity}</span>
+                        {item.size && <span className="bg-background px-1.5 rounded">Size: {item.size}</span>}
+                        {item.color && <span className="bg-background px-1.5 rounded">Color: {item.color}</span>}
+                      </div>
                     </div>
-                    <p className="text-sm font-medium">₦{item.price.toLocaleString()}</p>
+                    <p className="text-sm font-medium">₦{parseFloat(item.price).toLocaleString()}</p>
                   </div>
                 ))}
               </div>
 
               <div className="flex justify-between font-bold text-lg border-t border-border pt-3">
                 <span>Total</span>
-                <span>₦{selectedOrder.total.toLocaleString()}</span>
+                <span>₦{parseFloat(selectedOrder.total_amount || 0).toLocaleString()}</span>
               </div>
 
               {selectedOrder.status === 'Delivered' && (
-                <Link to={`/product/${selectedOrder.items[0].name}`}>
+                <Link to={`/product/${selectedOrder.items[0].product}`}>
                   <Button variant="outline" className="w-full">Write a Review</Button>
                 </Link>
               )}

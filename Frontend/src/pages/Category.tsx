@@ -1,5 +1,6 @@
+import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { Filter, SlidersHorizontal } from 'lucide-react';
+import { Filter, SlidersHorizontal, PackageSearch } from 'lucide-react';
 import { MasterNavbar } from '@/components/layout/MasterNavbar';
 import { Footer } from '@/components/layout/Footer';
 import { ProductCard } from '@/components/products/ProductCard';
@@ -8,21 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-
-const mockProducts = [
-  { id: '1', name: 'Wireless Bluetooth Headphones Pro', price: 45000, image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop', vendorId: 'sharpshop', vendorName: 'SharpShop', isPremium: true, discount: 15 },
-  { id: '2', name: 'Smart Watch Series 5', price: 85000, image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop', vendorId: 'techzone', vendorName: 'TechZone Store', isPremium: true },
-  { id: '3', name: 'Premium Leather Laptop Bag', price: 32000, image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=400&h=400&fit=crop', vendorId: 'sharpshop', vendorName: 'SharpShop', isPremium: true, discount: 20 },
-  { id: '4', name: 'Portable Power Bank 20000mAh', price: 15000, image: 'https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?w=400&h=400&fit=crop', vendorId: 'gadgetworld', vendorName: 'Gadget World', isPremium: true },
-  { id: '5', name: 'Minimalist Desk Lamp', price: 18500, image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=400&h=400&fit=crop', vendorId: 'sharpshop', vendorName: 'SharpShop', isPremium: true },
-  { id: '6', name: 'Wireless Charging Pad', price: 12000, image: 'https://images.unsplash.com/photo-1586816879360-004f5b0c51e5?w=400&h=400&fit=crop', vendorId: 'techzone', vendorName: 'TechZone Store', isPremium: true, discount: 10 },
-  { id: '7', name: 'Premium Coffee Maker', price: 55000, image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=400&h=400&fit=crop', vendorId: 'homeessentials', vendorName: 'Home Essentials', isPremium: true },
-  { id: '8', name: 'Fitness Tracker Band', price: 25000, image: 'https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?w=400&h=400&fit=crop', vendorId: 'sharpshop', vendorName: 'SharpShop', isPremium: true },
-  { id: '9', name: 'Mechanical Keyboard RGB', price: 35000, image: 'https://images.unsplash.com/photo-1541140532154-b024d705b90a?w=400&h=400&fit=crop', vendorId: 'techzone', vendorName: 'TechZone Store', isPremium: true },
-  { id: '10', name: 'Wireless Mouse Pro', price: 18000, image: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=400&h=400&fit=crop', vendorId: 'gadgetworld', vendorName: 'Gadget World', isPremium: true, discount: 5 },
-  { id: '11', name: 'USB-C Hub 7-in-1', price: 22000, image: 'https://images.unsplash.com/photo-1625723044792-44de16ccb4e9?w=400&h=400&fit=crop', vendorId: 'sharpshop', vendorName: 'SharpShop', isPremium: true },
-  { id: '12', name: 'Laptop Stand Aluminum', price: 15000, image: 'https://images.unsplash.com/photo-1527443060795-0402a18106c2?w=400&h=400&fit=crop', vendorId: 'homeessentials', vendorName: 'Home Essentials', isPremium: true },
-];
+import { apiCall } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useCart } from '@/contexts/CartContext';
 
 const categoryNames: Record<string, string> = {
   'electronics': 'Electronics',
@@ -47,51 +36,50 @@ function FilterSidebar() {
           ))}
         </div>
       </div>
-      <div>
-        <h3 className="font-semibold mb-3">Seller Type</h3>
-        <div className="space-y-2">
-          {['Premium Sellers', 'All Sellers'].map(type => (
-            <div key={type} className="flex items-center space-x-2">
-              <Checkbox id={type} />
-              <Label htmlFor={type} className="text-sm font-normal cursor-pointer">{type}</Label>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div>
-        <h3 className="font-semibold mb-3">Discount</h3>
-        <div className="space-y-2">
-          {['On Sale', '10% off or more', '20% off or more'].map(discount => (
-            <div key={discount} className="flex items-center space-x-2">
-              <Checkbox id={discount} />
-              <Label htmlFor={discount} className="text-sm font-normal cursor-pointer">{discount}</Label>
-            </div>
-          ))}
-        </div>
-      </div>
-      <Button className="w-full">Apply Filters</Button>
+      <Button className="w-full font-bold">Apply Filters</Button>
     </div>
   );
 }
 
 export default function Category() {
   const { slug } = useParams();
+  const [products, setProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const categoryName = categoryNames[slug || 'all'] || 'Products';
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      setLoading(true);
+      try {
+        const endpoint = slug === 'all' || !slug 
+          ? '/marketplace/products/public/' 
+          : `/marketplace/products/public/?category=${slug}`;
+
+        const data = await apiCall(endpoint, 'GET');
+        setProducts(data);
+      } catch (error) {
+        console.error('Failed to fetch category products:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProducts();
+  }, [slug]);
 
   return (
     <div className="min-h-screen flex flex-col">
       <MasterNavbar />
-      <main className="flex-1 bg-secondary/20">
+      <main className="flex-1 bg-secondary/10">
         <div className="container-main py-8">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h1 className="text-2xl font-bold">{categoryName}</h1>
-              <p className="text-muted-foreground">{mockProducts.length} products found</p>
+              <h1 className="text-2xl font-black text-primary tracking-tight">{categoryName}</h1>
+              <p className="text-sm text-muted-foreground font-medium">{products.length} products available</p>
             </div>
             <div className="flex items-center gap-3">
               <Sheet>
                 <SheetTrigger asChild>
-                  <Button variant="outline" className="lg:hidden">
+                  <Button variant="outline" className="lg:hidden border-border/50">
                     <SlidersHorizontal className="h-4 w-4 mr-2" />
                     Filters
                   </Button>
@@ -105,15 +93,14 @@ export default function Category() {
                   </div>
                 </SheetContent>
               </Sheet>
-              <Select defaultValue="featured">
-                <SelectTrigger className="w-[160px]">
+              <Select defaultValue="newest">
+                <SelectTrigger className="w-[160px] border-border/50 bg-white">
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="featured">Featured</SelectItem>
+                  <SelectItem value="newest">Newest First</SelectItem>
                   <SelectItem value="price-low">Price: Low to High</SelectItem>
                   <SelectItem value="price-high">Price: High to Low</SelectItem>
-                  <SelectItem value="newest">Newest</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -122,20 +109,47 @@ export default function Category() {
           <div className="grid lg:grid-cols-[240px_1fr] gap-8">
             {/* Desktop Filters */}
             <aside className="hidden lg:block">
-              <div className="sticky top-24 bg-card rounded-xl border border-border p-5">
-                <div className="flex items-center gap-2 mb-4">
-                  <Filter className="h-4 w-4" />
-                  <h2 className="font-semibold">Filters</h2>
+              <div className="sticky top-24 bg-white rounded-2xl border border-border/50 p-6 shadow-sm">
+                <div className="flex items-center gap-2 mb-6">
+                  <Filter className="h-4 w-4 text-primary" />
+                  <h2 className="font-bold text-sm uppercase tracking-widest">Filters</h2>
                 </div>
                 <FilterSidebar />
               </div>
             </aside>
 
             {/* Product Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
-              {mockProducts.map(product => (
-                <ProductCard key={product.id} {...product} />
-              ))}
+            <div>
+              {loading ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
+                  {[...Array(8)].map((_, i) => (
+                    <div key={i} className="space-y-3">
+                      <Skeleton className="aspect-square w-full rounded-xl" />
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-1/2" />
+                    </div>
+                  ))}
+                </div>
+              ) : products.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
+                  {products.map(product => (
+                    <ProductCard 
+                      key={product.id} 
+                      {...product} 
+                      price={parseFloat(product.price)}
+                      previewImages={product.images}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="bg-white rounded-2xl border border-dashed border-border/50 py-20 text-center flex flex-col items-center gap-4">
+                  <PackageSearch className="h-12 w-12 text-muted-foreground/30" />
+                  <div className="space-y-1">
+                    <p className="font-bold text-lg text-slate-400">No products found</p>
+                    <p className="text-sm text-muted-foreground">Try adjusting your filters or category</p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

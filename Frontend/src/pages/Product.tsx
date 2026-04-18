@@ -9,77 +9,27 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useCart } from '@/contexts/CartContext';
 import { ProductCard } from '@/components/products/ProductCard';
+import { Skeleton } from '@/components/ui/skeleton';
+import { apiCall } from '@/lib/api';
+import { normaliseColorName, colorNameToHex } from '@/lib/colorNames';
+import { showToast } from '@/lib/toast';
 
-const product = {
-  id: '1',
-  name: 'Wireless Bluetooth Headphones Pro',
-  price: 45000,
-  discount: 15,
-  category: 'electronics',
-  images: [
-    'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&h=600&fit=crop',
-    'https://images.unsplash.com/photo-1484704849700-f032a568e944?w=600&h=600&fit=crop',
-    'https://images.unsplash.com/photo-1524678606370-a47ad25cb82a?w=600&h=600&fit=crop',
-    'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=600&h=600&fit=crop',
-    'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=600&h=600&fit=crop',
-  ],
-  video: '',
-  vendorId: 'sharpshop',
-  vendorName: 'SharpShop',
-  rating: 4.8,
-  reviews: 156,
-  description: 'Experience premium audio quality with our Wireless Bluetooth Headphones Pro. Featuring active noise cancellation, 40-hour battery life, and ultra-comfortable memory foam ear cushions.',
-  features: [
-    'Active Noise Cancellation',
-    '40-hour battery life',
-    'Quick charge: 10 min = 3 hours',
-    'Foldable design',
-    'Premium memory foam cushions',
-    'Bluetooth 5.2',
-  ],
-  inStock: true,
-  availableColors: [
-    { name: 'Black', hex: '#1a1a1a' },
-    { name: 'White', hex: '#f5f5f5' },
-    { name: 'Navy Blue', hex: '#1e3a5f' },
-    { name: 'Rose Gold', hex: '#b76e79' },
-  ],
-  availableSizes: ['S', 'M', 'L', 'XL'],
-};
 
-const mockReviews = [
-  { id: '1', user: 'Amina O.', rating: 5, date: '2026-03-15', comment: 'Amazing sound quality! The noise cancellation is top notch. Highly recommend for anyone who loves music.', verified: true, helpful: 23 },
-  { id: '2', user: 'Chidi E.', rating: 4, date: '2026-03-10', comment: 'Great headphones for the price. Battery life is impressive. Only wish the ear cushions were a bit softer.', verified: true, helpful: 15 },
-  { id: '3', user: 'Fatima B.', rating: 5, date: '2026-02-28', comment: 'Best purchase I have made this year! Perfect for my daily commute. The Bluetooth connection is very stable.', verified: true, helpful: 31 },
-  { id: '4', user: 'Emeka N.', rating: 4, date: '2026-02-20', comment: 'Solid build quality and comfortable to wear for long hours. The foldable design makes it easy to carry around.', verified: false, helpful: 8 },
-  { id: '5', user: 'Hauwa M.', rating: 5, date: '2026-02-15', comment: 'Exceeded my expectations! The quick charge feature is a lifesaver. 10 minutes gives you 3 hours of play.', verified: true, helpful: 19 },
-  { id: '6', user: 'Tunde A.', rating: 5, date: '2026-02-10', comment: 'Perfect for work calls and music. The microphone quality is excellent too.', verified: true, helpful: 12 },
-  { id: '7', user: 'Ngozi I.', rating: 3, date: '2026-02-05', comment: 'Good product overall but the case could be better quality. Sound is great though.', verified: true, helpful: 6 },
-];
 
-const relatedProducts = [
-  { id: '10', name: 'Noise Cancelling Earbuds', price: 32000, image: 'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=400&h=400&fit=crop', vendorId: 'sharpshop', vendorName: 'SharpShop', isPremium: false, discount: 10 },
-  { id: '11', name: 'Premium Speaker System', price: 55000, image: 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=400&h=400&fit=crop', vendorId: 'sharpshop', vendorName: 'SharpShop', isPremium: false },
-  { id: '12', name: 'Wireless Charging Pad', price: 8500, image: 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=400&h=400&fit=crop', vendorId: 'sharpshop', vendorName: 'SharpShop', isPremium: false },
-  { id: '13', name: 'USB-C Audio Adapter', price: 5000, image: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=400&h=400&fit=crop', vendorId: 'sharpshop', vendorName: 'SharpShop', isPremium: false, discount: 20 },
-];
-
-function ReviewCard({ review }: { review: typeof mockReviews[0] }) {
+function ReviewCard({ review }: { review: any }) {
   return (
-    <div className="flex gap-3 py-3 border-b border-border last:border-0">
-      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-        <User className="h-4 w-4 text-primary" />
+    <div className="flex gap-3 py-4 border-b border-border last:border-0">
+      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+        <User className="h-5 w-5 text-primary" />
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2 mb-1">
           <div className="flex items-center gap-2">
-            <span className="font-medium text-sm">{review.user}</span>
-            {review.verified && (
-              <Badge variant="outline" className="text-[10px] h-4 px-1 text-success border-success">
-                <CheckCircle className="h-2.5 w-2.5 mr-0.5" />
-                Verified
-              </Badge>
-            )}
+            <span className="font-semibold text-sm">{review.user}</span>
+            <Badge variant="outline" className="text-[10px] h-4 px-1 text-success border-success">
+              <CheckCircle className="h-2.5 w-2.5 mr-0.5" />
+              Verified Buyer
+            </Badge>
           </div>
           <div className="flex items-center gap-0.5">
             {[1, 2, 3, 4, 5].map(star => (
@@ -87,11 +37,37 @@ function ReviewCard({ review }: { review: typeof mockReviews[0] }) {
             ))}
           </div>
         </div>
-        <p className="text-xs text-muted-foreground mb-1">{new Date(review.date).toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' })}</p>
-        <p className="text-sm text-muted-foreground">{review.comment}</p>
-        <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mt-1">
+        <p className="text-xs text-muted-foreground mb-2">
+          {new Date(review.date).toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' })}
+        </p>
+        <p className="text-sm text-foreground mb-3">{review.comment}</p>
+        
+        {/* Media Attachments */}
+        <div className="flex flex-wrap gap-2 mb-3">
+          {review.image && (
+            <div className="relative w-24 h-24 rounded-lg overflow-hidden border border-border">
+              <img 
+                src={review.image} 
+                alt="Review attachment" 
+                className="w-full h-full object-cover cursor-pointer hover:scale-110 transition-transform"
+                onClick={() => window.open(review.image, '_blank')}
+              />
+            </div>
+          )}
+          {review.video && (
+            <div className="relative w-24 h-24 rounded-lg overflow-hidden border border-border bg-black/5">
+              <video 
+                src={review.video} 
+                className="w-full h-full object-cover"
+                controls
+              />
+            </div>
+          )}
+        </div>
+
+        <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors">
           <ThumbsUp className="h-3 w-3" />
-          Helpful ({review.helpful})
+          Helpful (0)
         </button>
       </div>
     </div>
@@ -100,31 +76,64 @@ function ReviewCard({ review }: { review: typeof mockReviews[0] }) {
 
 export default function Product() {
   const { id } = useParams();
+  const [product, setProduct] = useState<any>(null);
+  const [relatedProducts, setRelatedProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
   const [isVideoMode, setIsVideoMode] = useState(false);
-  const [selectedColor, setSelectedColor] = useState(product.availableColors[0]?.name || '');
+  const [selectedColor, setSelectedColor] = useState('');
   const [selectedSize, setSelectedSize] = useState('');
   const [showAllReviews, setShowAllReviews] = useState(false);
+  
+  // Review Submission State
+  const [isReviewing, setIsReviewing] = useState(false);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+  const [reviewImage, setReviewImage] = useState<File | null>(null);
+  const [reviewVideo, setReviewVideo] = useState<File | null>(null);
+  const [submittingReview, setSubmittingReview] = useState(false);
+
   const { addItem } = useCart();
   const videoRef = useRef<HTMLVideoElement>(null);
   const autoPlayRef = useRef<NodeJS.Timeout | null>(null);
 
-  const discountedPrice = product.discount
-    ? product.price * (1 - product.discount / 100)
-    : product.price;
+  useEffect(() => {
+    const fetchProductData = async () => {
+      try {
+        const data = await apiCall(`/marketplace/products/public/${id}/`, 'GET');
+        setProduct(data);
+        
+        if (data.variants && data.variants.length > 0) {
+          setSelectedColor(data.variants[0].color || '');
+          setSelectedSize(data.variants[0].size || '');
+        }
+
+        // Fetch related products by category
+        if (data.category_slug) {
+          const related = await apiCall(`/marketplace/products/public/?category=${data.category_slug}`, 'GET');
+          setRelatedProducts(related.filter((p: any) => p.id !== data.id).slice(0, 4));
+        }
+      } catch (error) {
+        console.error('Failed to fetch product details:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProductData();
+  }, [id]);
 
   useEffect(() => {
-    if (isAutoPlaying && !isVideoMode && product.images.length > 1) {
+    if (isAutoPlaying && !isVideoMode && product?.images?.length > 1) {
       autoPlayRef.current = setInterval(() => {
         setSelectedImage(prev => (prev + 1) % product.images.length);
-      }, 2000);
+      }, 3000);
     }
     return () => {
       if (autoPlayRef.current) clearInterval(autoPlayRef.current);
     };
-  }, [isAutoPlaying, isVideoMode]);
+  }, [isAutoPlaying, isVideoMode, product]);
 
   const toggleAutoPlay = () => setIsAutoPlaying(prev => !prev);
 
@@ -134,41 +143,122 @@ export default function Product() {
     setIsVideoMode(false);
   };
 
-  const handleVideoPlay = () => {
-    setIsVideoMode(true);
-    setIsAutoPlaying(false);
-    if (videoRef.current) {
-      videoRef.current.currentTime = 0;
-      videoRef.current.play();
-    }
-  };
-
   const handleAddToCart = () => {
-    for (let i = 0; i < quantity; i++) {
-      addItem({
-        id: product.id,
-        name: product.name,
-        price: discountedPrice,
-        image: product.images[0],
-        vendorId: product.vendorId,
-        vendorName: product.vendorName,
-      });
+    if (!product) return;
+    
+    const hasColors = product.variants?.some((v: any) => v.color);
+    const hasSizes = product.variants?.some((v: any) => v.size);
+    if (hasColors && !selectedColor) {
+      showToast.warning('Select a Color', 'Please choose a color before adding to cart.');
+      return;
     }
+    if (hasSizes && !selectedSize) {
+      showToast.warning('Select a Size', 'Please choose a size before adding to cart.');
+      return;
+    }
+
+    addItem({
+      id: product.id,
+      name: product.name,
+      price: parseFloat(product.price),
+      image: product.images[0],
+      vendorId: product.vendor_id,
+      vendorName: product.vendor_name,
+      size: selectedSize || undefined,
+      color: selectedColor ? normaliseColorName(selectedColor) : undefined,
+    });
+    showToast.success('Added to Cart! 🛒', `${product.name} has been added to your cart.`);
   };
 
   const handleWhatsApp = () => {
-    const message = `Hi! I'm interested in ${product.name} priced at ₦${discountedPrice.toLocaleString()}. Quantity: ${quantity}`;
+    if (!product) return;
+    
+    const hasColors = product.variants?.some((v: any) => v.color);
+    const hasSizes = product.variants?.some((v: any) => v.size);
+    if (hasColors && !selectedColor) {
+      showToast.warning('Select a Color', 'Please choose a color before contacting the vendor.');
+      return;
+    }
+    if (hasSizes && !selectedSize) {
+      showToast.warning('Select a Size', 'Please choose a size before contacting the vendor.');
+      return;
+    }
+
+    const variantInfo = [];
+    if (selectedSize) variantInfo.push(`Size: ${selectedSize}`);
+    if (selectedColor) variantInfo.push(`Color: ${selectedColor}`);
+    const variantStr = variantInfo.length > 0 ? ` (${variantInfo.join(', ')})` : '';
+
+    const message = `Hi! I'm interested in ${product.name}${variantStr} priced at ₦${parseFloat(product.price).toLocaleString()}. Quantity: ${quantity}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank');
   };
 
-  const averageRating = mockReviews.reduce((sum, r) => sum + r.rating, 0) / mockReviews.length;
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <MasterNavbar />
+        <main className="flex-1 bg-secondary/20 flex items-center justify-center">
+          <Skeleton className="h-[600px] w-full max-w-5xl rounded-2xl" />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <MasterNavbar />
+        <main className="flex-1 flex flex-col items-center justify-center p-8">
+          <h2 className="text-2xl font-bold mb-4">Product not found</h2>
+          <Link to="/">
+            <Button>Back to Marketplace</Button>
+          </Link>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingReview(true);
+    try {
+      const formData = new FormData();
+      formData.append('rating', rating.toString());
+      formData.append('comment', comment);
+      if (reviewImage) formData.append('image', reviewImage);
+      if (reviewVideo) formData.append('video', reviewVideo);
+
+      await apiCall(`/marketplace/products/public/${id}/review/`, 'POST', formData);
+      // Refresh product data
+      const data = await apiCall(`/marketplace/products/public/${id}/`, 'GET');
+      setProduct(data);
+      setIsReviewing(false);
+      setComment('');
+      setReviewImage(null);
+      setReviewVideo(null);
+    } catch (error: any) {
+      showToast.error('Review Failed', error.message || 'You must have purchased this item to leave a review.');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const discountedPrice = parseFloat(product.price);
+  const averageRating = product.reviews?.length > 0 
+    ? product.reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / product.reviews.length
+    : 5.0;
+
   const ratingDistribution = [5, 4, 3, 2, 1].map(star => ({
     star,
-    count: mockReviews.filter(r => r.rating === star).length,
-    percent: (mockReviews.filter(r => r.rating === star).length / mockReviews.length) * 100,
+    count: product.reviews?.filter((r: any) => r.rating === star).length || 0,
+    percent: product.reviews?.length > 0 
+      ? (product.reviews.filter((r: any) => r.rating === star).length / product.reviews.length) * 100 
+      : 0,
   }));
 
-  const previewReviews = mockReviews.slice(0, 3);
+  const previewReviews = (product.reviews || []).slice(0, 3);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -271,8 +361,8 @@ export default function Product() {
             {/* Details */}
             <div>
               <div className="mb-4">
-                <Link to={`/shop/${product.vendorId}`} className="text-sm text-primary hover:underline">
-                  {product.vendorName}
+                <Link to={`/shop/${product.vendor_id}`} className="text-sm text-primary hover:underline">
+                  {product.vendor_name}
                 </Link>
                 {product.discount && (
                   <Badge className="ml-2 bg-destructive">-{product.discount}%</Badge>
@@ -284,10 +374,10 @@ export default function Product() {
               <div className="flex items-center gap-4 mb-6">
                 <div className="flex items-center gap-1">
                   <Star className="h-5 w-5 fill-warning text-warning" />
-                  <span className="font-medium">{product.rating}</span>
-                  <span className="text-muted-foreground">({product.reviews} reviews)</span>
+                  <span className="font-medium">{averageRating}</span>
+                  <span className="text-muted-foreground">({product.reviews?.length || 0} reviews)</span>
                 </div>
-                {product.inStock && (
+                {product.quantity > 0 && (
                   <Badge variant="outline" className="text-success border-success">In Stock</Badge>
                 )}
               </div>
@@ -303,25 +393,27 @@ export default function Product() {
 
               <p className="text-muted-foreground mb-6">{product.description}</p>
 
-              {/* Color Selection */}
-              {product.availableColors.length > 0 && (
+              {/* Color Selection (if variants exist) */}
+              {product.variants?.some((v: any) => v.color) && (
                 <div className="mb-6">
-                  <span className="font-medium text-sm mb-2 block">Color: <span className="text-muted-foreground">{selectedColor}</span></span>
+                  <span className="font-medium text-sm mb-2 block">
+                    Color: <span className="text-muted-foreground">{normaliseColorName(selectedColor)}</span>
+                  </span>
                   <div className="flex items-center gap-2">
-                    {product.availableColors.map(color => (
+                    {Array.from(new Set(product.variants?.map((v: any) => normaliseColorName(v.color)) || [])).filter(Boolean).map((colorName: any) => (
                       <button
-                        key={color.name}
-                        onClick={() => setSelectedColor(color.name)}
+                        key={colorName}
+                        onClick={() => setSelectedColor(colorName)}
                         className={`w-9 h-9 rounded-full border-2 transition-all flex items-center justify-center ${
-                          selectedColor === color.name
+                          normaliseColorName(selectedColor) === colorName
                             ? 'border-primary ring-2 ring-primary/20 scale-110'
                             : 'border-border hover:border-primary/50'
                         }`}
-                        style={{ backgroundColor: color.hex }}
-                        title={color.name}
+                        style={{ backgroundColor: colorNameToHex(colorName) }}
+                        title={colorName}
                       >
-                        {selectedColor === color.name && (
-                          <CheckCircle className={`h-4 w-4 ${color.hex === '#f5f5f5' ? 'text-foreground' : 'text-white'}`} />
+                        {normaliseColorName(selectedColor) === colorName && (
+                          <CheckCircle className={`h-4 w-4 ${colorName === 'White' || colorName === 'Floral White' || colorName === 'Beige' ? 'text-foreground' : 'text-white'}`} />
                         )}
                       </button>
                     ))}
@@ -329,12 +421,12 @@ export default function Product() {
                 </div>
               )}
 
-              {/* Size Selection */}
-              {product.availableSizes.length > 0 && (
+              {/* Size Selection (if variants exist) */}
+              {product.variants?.some((v: any) => v.size) && (
                 <div className="mb-6">
                   <span className="font-medium text-sm mb-2 block">Size: <span className="text-muted-foreground">{selectedSize || 'Select size'}</span></span>
                   <div className="flex items-center gap-2">
-                    {product.availableSizes.map(size => (
+                    {Array.from(new Set(product.variants?.map((v: any) => v.size) || [])).filter(Boolean).map((size: any) => (
                       <button
                         key={size}
                         onClick={() => setSelectedSize(size)}
@@ -402,37 +494,45 @@ export default function Product() {
             <Tabs defaultValue="reviews">
               <TabsList>
                 <TabsTrigger value="features">Features</TabsTrigger>
-                <TabsTrigger value="reviews">Reviews ({mockReviews.length})</TabsTrigger>
+                <TabsTrigger value="reviews">Reviews ({product.reviews?.length || 0})</TabsTrigger>
                 <TabsTrigger value="shipping">Shipping</TabsTrigger>
               </TabsList>
               <TabsContent value="features" className="mt-6">
                 <div className="bg-card rounded-xl border border-border p-6">
-                  <h3 className="font-semibold mb-4">Product Features</h3>
-                  <ul className="grid sm:grid-cols-2 gap-3">
-                    {product.features.map((feature, index) => (
-                      <li key={index} className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full bg-primary"></div>
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
+                  <h3 className="font-semibold mb-4">Product Information</h3>
+                  <div className="text-muted-foreground whitespace-pre-wrap mb-6">
+                    {product.description}
+                  </div>
+                  {product.features && product.features.length > 0 && (
+                    <>
+                      <h3 className="font-semibold mb-4">Key Features</h3>
+                      <ul className="grid sm:grid-cols-2 gap-3">
+                        {product.features.map((feature: string, index: number) => (
+                          <li key={index} className="flex items-center gap-2">
+                            <div className="w-2 h-2 rounded-full bg-primary"></div>
+                            {feature}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
                 </div>
               </TabsContent>
               <TabsContent value="reviews" className="mt-6">
                 <div className="space-y-4">
                   {/* Rating Summary - compact */}
                   <div className="bg-card rounded-xl border border-border p-4">
-                    <div className="flex items-center gap-6">
+                    <div className="flex flex-col sm:flex-row items-center gap-6">
                       <div className="text-center">
-                        <div className="text-3xl font-bold">{averageRating.toFixed(1)}</div>
-                        <div className="flex items-center gap-0.5 mb-0.5">
+                        <div className="text-4xl font-bold">{averageRating.toFixed(1)}</div>
+                        <div className="flex items-center justify-center gap-0.5 mb-0.5">
                           {[1, 2, 3, 4, 5].map(star => (
-                            <Star key={star} className={`h-3.5 w-3.5 ${star <= Math.round(averageRating) ? 'fill-warning text-warning' : 'text-border'}`} />
+                            <Star key={star} className={`h-4 w-4 ${star <= Math.round(averageRating) ? 'fill-warning text-warning' : 'text-border'}`} />
                           ))}
                         </div>
-                        <p className="text-xs text-muted-foreground">{mockReviews.length} reviews</p>
+                        <p className="text-xs text-muted-foreground">{product.reviews?.length || 0} reviews</p>
                       </div>
-                      <div className="flex-1 space-y-1">
+                      <div className="flex-1 w-full space-y-1">
                         {ratingDistribution.map(({ star, count, percent }) => (
                           <div key={star} className="flex items-center gap-2 text-xs">
                             <span className="w-3">{star}</span>
@@ -440,29 +540,91 @@ export default function Product() {
                             <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
                               <div className="h-full rounded-full bg-warning transition-all" style={{ width: `${percent}%` }} />
                             </div>
-                            <span className="w-4 text-right text-muted-foreground">{count}</span>
+                            <span className="w-8 text-right text-muted-foreground">{count}</span>
                           </div>
                         ))}
                       </div>
+                      {product.can_review && (
+                        <Button onClick={() => setIsReviewing(true)}>Rate Product</Button>
+                      )}
                     </div>
                   </div>
 
+                  {/* Review Form */}
+                  {isReviewing && (
+                    <form onSubmit={handleSubmitReview} className="bg-card rounded-xl border-2 border-primary/20 p-6 space-y-4 animate-in fade-in slide-in-from-top-4">
+                      <h3 className="font-bold">Write a Review</h3>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium">Rating:</span>
+                        <div className="flex gap-1">
+                          {[1, 2, 3, 4, 5].map(s => (
+                            <Star
+                              key={s}
+                              className={`h-6 w-6 cursor-pointer transition-colors ${s <= rating ? 'fill-warning text-warning' : 'text-border hover:text-warning/50'}`}
+                              onClick={() => setRating(s)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <textarea
+                        className="w-full min-h-[100px] p-3 rounded-lg bg-secondary/50 border border-border text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                        placeholder="Share your experience with this product..."
+                        value={comment}
+                        onChange={(e) => setComment(e.target.value)}
+                        required
+                      />
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-medium text-muted-foreground">Add Photo (optional)</label>
+                          <input 
+                            type="file" 
+                            accept="image/*" 
+                            onChange={(e) => setReviewImage(e.target.files?.[0] || null)}
+                            className="text-xs block w-full text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-medium text-muted-foreground">Add Video (optional)</label>
+                          <input 
+                            type="file" 
+                            accept="video/*" 
+                            onChange={(e) => setReviewVideo(e.target.files?.[0] || null)}
+                            className="text-xs block w-full text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-3 pt-2">
+                        <Button type="button" variant="ghost" onClick={() => setIsReviewing(false)}>Cancel</Button>
+                        <Button type="submit" disabled={submittingReview}>
+                          {submittingReview ? 'Submitting...' : 'Post Review'}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+
                   {/* Review notice */}
-                  <div className="bg-accent/50 rounded-lg p-3 text-xs text-muted-foreground flex items-center gap-2">
-                    <CheckCircle className="h-3.5 w-3.5 text-primary shrink-0" />
-                    Only verified buyers who have completed their order can leave a review.
-                  </div>
+                  {!product.can_review && (
+                    <div className="bg-accent/50 rounded-lg p-3 text-xs text-muted-foreground flex items-center gap-2">
+                      <CheckCircle className="h-3.5 w-3.5 text-primary shrink-0" />
+                      Only verified buyers who have completed their order can leave a review.
+                    </div>
+                  )}
 
                   {/* Show 2-3 reviews */}
                   <div className="bg-card rounded-xl border border-border px-4">
-                    {previewReviews.map(review => (
+                    {previewReviews.map((review: any) => (
                       <ReviewCard key={review.id} review={review} />
                     ))}
+                    {previewReviews.length === 0 && (
+                      <div className="py-10 text-center text-muted-foreground italic text-sm">
+                        No reviews yet. Be the first to review!
+                      </div>
+                    )}
                   </div>
 
-                  {mockReviews.length > 3 && (
+                  {product.reviews?.length > 3 && (
                     <Button variant="outline" className="w-full" onClick={() => setShowAllReviews(true)}>
-                      View All {mockReviews.length} Reviews
+                      View All {product.reviews.length} Reviews
                     </Button>
                   )}
                 </div>
@@ -503,10 +665,10 @@ export default function Product() {
       <Dialog open={showAllReviews} onOpenChange={setShowAllReviews}>
         <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>All Reviews ({mockReviews.length})</DialogTitle>
+            <DialogTitle>All Reviews ({product.reviews?.length || 0})</DialogTitle>
           </DialogHeader>
           <div className="divide-y divide-border">
-            {mockReviews.map(review => (
+            {product.reviews?.map((review: any) => (
               <ReviewCard key={review.id} review={review} />
             ))}
           </div>

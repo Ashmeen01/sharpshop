@@ -3,7 +3,7 @@ from rest_framework.decorators import api_view, permission_classes, parser_class
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser
 from django.shortcuts import get_object_or_404
-from .models import Product, Category, ProductImage, ProductVariant
+from .models import Category, Product, ProductImage, ProductVariant, ProductVideo
 from .serializers import ProductSerializer, CategorySerializer
 from vendors.models import Vendor, VendorShop
 
@@ -32,6 +32,9 @@ def create_product(request):
         return Response({'error': 'Shop must be created before uploading products'}, status=status.HTTP_400_BAD_REQUEST)
     
     data = request.data.copy()
+    if user.is_staff:
+        data['source'] = 'admin'
+        
     serializer = ProductSerializer(data=data)
     
     if serializer.is_valid():
@@ -42,7 +45,61 @@ def create_product(request):
         for image in images:
             ProductImage.objects.create(product=product, image=image)
             
+        # Handle variants (e.g. "XL,Red,10; L,Blue,5")
+        variants_data = request.data.get('variants', '')
+        if variants_data:
+            for v_item in variants_data.split(';'):
+                if not v_item.strip(): continue
+                parts = v_item.split(',')
+                if len(parts) >= 3:
+                    ProductVariant.objects.create(
+                        product=product,
+                        size=parts[0].strip(),
+                        color=parts[1].strip(),
+                        quantity=int(parts[2].strip())
+                    )
+            
         return Response(ProductSerializer(product).data, status=status.HTTP_201_CREATED)
+    
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+@api_view(['PUT'])
+@permission_classes([permissions.IsAuthenticated])
+@parser_classes([MultiPartParser, FormParser])
+def update_product(request, product_id):
+    user = request.user
+    
+    product = get_object_or_404(Product, id=product_id)
+    
+    # Check permissions
+    if not user.is_staff and product.vendor != getattr(user, 'vendor_profile', None):
+        return Response({'error': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
+        
+    data = request.data.copy()
+    
+    serializer = ProductSerializer(product, data=data, partial=True)
+    
+    if serializer.is_valid():
+        product = serializer.save()
+        
+        # Handle variants (e.g. "XL,Red,10; L,Blue,5")
+        # If variants key is present, we completely replace existing variants
+        if 'variants' in request.data:
+            product.variants.all().delete()
+            variants_data = request.data.get('variants', '')
+            if variants_data:
+                for v_item in variants_data.split(';'):
+                    if not v_item.strip(): continue
+                    parts = v_item.split(',')
+                    if len(parts) >= 3:
+                        ProductVariant.objects.create(
+                            product=product,
+                            size=parts[0].strip(),
+                            color=parts[1].strip(),
+                            quantity=int(parts[2].strip())
+                        )
+                        
+        return Response(ProductSerializer(product).data, status=status.HTTP_200_OK)
     
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -110,6 +167,17 @@ def upload_whatsapp(request):
                         color=parts[1].strip(),
                         quantity=int(parts[2].strip())
                     )
+        
+        # Handle images for whatsapp
+        images = request.FILES.getlist('images')
+        for image in images:
+            ProductImage.objects.create(product=product, image=image)
+        
+        # Handle videos for whatsapp
+        videos = request.FILES.getlist('videos')
+        for video in videos:
+            from .models import ProductVideo
+            ProductVideo.objects.create(product=product, video=video)
         
         return Response({'status': 'success', 'product_id': product.id}, status=status.HTTP_201_CREATED)
     

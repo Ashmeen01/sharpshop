@@ -6,7 +6,7 @@ from django.utils import timezone
 from datetime import timedelta
 from django.db.models import Sum, Count
 from .nigeria_states import NIGERIA_STATES
-from marketplace.models import Product
+from products.models import Product
 from orders.models import Order
 from .models import Vendor, VendorShop
 from subscriptions.models import VendorSubscription
@@ -144,7 +144,7 @@ def dashboard_stats(request):
         total_orders = Order.objects.count()
         total_products = Product.objects.count()
         recent_orders = Order.objects.all().order_by('-created_at')[:5]
-        low_stock_products = Product.objects.filter(stock_quantity__lt=10).order_by('stock_quantity')[:5]
+        low_stock_products = Product.objects.filter(quantity__lt=10).order_by('quantity')[:5]
         vendors = Vendor.objects.all()
     elif hasattr(user, 'vendor_profile'):
         vendor = user.vendor_profile
@@ -152,7 +152,7 @@ def dashboard_stats(request):
         total_orders = Order.objects.filter(vendor=vendor).count()
         total_products = Product.objects.filter(vendor=vendor).count()
         recent_orders = Order.objects.filter(vendor=vendor).order_by('-created_at')[:5]
-        low_stock_products = Product.objects.filter(vendor=vendor, stock_quantity__lt=10).order_by('stock_quantity')[:5]
+        low_stock_products = Product.objects.filter(vendor=vendor, quantity__lt=10).order_by('quantity')[:5]
         vendors = []
     else:
         return Response({'error': 'Unauthorized'}, status=403)
@@ -171,7 +171,7 @@ def dashboard_stats(request):
         'low_stock_products': [{
             'id': p.id,
             'name': p.name,
-            'stock_quantity': p.stock_quantity,
+            'stock_quantity': p.quantity,
             'product_code': f"P-{p.id:04d}"
         } for p in low_stock_products],
         'vendors': [{
@@ -283,8 +283,10 @@ def get_shop_details(request, slug):
             'products': [{
                 'id': p.id,
                 'name': p.name,
-                'price': float(p.price),
-                'image': request.build_absolute_uri(p.image.url) if p.image else None,
+                'price': str(p.price),
+                'quantity': p.quantity,
+                'image': request.build_absolute_uri(p.images.first().image.url) if p.images.exists() else None,
+                'images': [request.build_absolute_uri(img.image.url) for img in p.images.all()],
                 'category_name': p.category.name if p.category else 'General'
             } for p in products]
         })

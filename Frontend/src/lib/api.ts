@@ -3,9 +3,7 @@ const API_BASE = '/api';
 export const apiCall = async (endpoint: string, method: string = 'GET', data: any = null) => {
     const token = localStorage.getItem('access_token');
     
-    const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-    };
+    const headers: Record<string, string> = {};
     
     if (token) {
         headers['Authorization'] = `Bearer ${token}`;
@@ -16,7 +14,11 @@ export const apiCall = async (endpoint: string, method: string = 'GET', data: an
         headers,
     };
 
-    if (data) {
+    if (data instanceof FormData) {
+        config.body = data;
+        // Browser will set Content-Type with boundary for FormData
+    } else if (data) {
+        headers['Content-Type'] = 'application/json';
         config.body = JSON.stringify(data);
     }
 

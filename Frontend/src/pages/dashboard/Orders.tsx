@@ -29,45 +29,32 @@ import {
 } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
-const initialOrders = [
-  { id: '#1234', customer: 'John Doe', phone: '+234 812 345 6789', product: 'Wireless Headphones', amount: 45000, status: 'Pending', date: '2024-01-15' },
-  { id: '#1235', customer: 'Sarah Malik', phone: '+234 803 456 7890', product: 'Smart Watch', amount: 85000, status: 'Completed', date: '2024-01-14' },
-  { id: '#1236', customer: 'Mike Okonkwo', phone: '+234 701 567 8901', product: 'Laptop Bag', amount: 32000, status: 'Completed', date: '2024-01-14' },
-  { id: '#1237', customer: 'Ada Nnamdi', phone: '+234 809 678 9012', product: 'Power Bank', amount: 15000, status: 'Pending', date: '2024-01-13' },
-  { id: '#1238', customer: 'Emeka Chukwu', phone: '+234 802 789 0123', product: 'Desk Lamp', amount: 18500, status: 'Cancelled', date: '2024-01-12' },
-  { id: '#1239', customer: 'Fatima Bala', phone: '+234 806 789 0123', product: 'Wireless Mouse', amount: 8000, status: 'Pending', date: '2024-01-12' },
-  { id: '#1240', customer: 'Olamide B.', phone: '+234 807 789 0123', product: 'Gaming Chair', amount: 125000, status: 'Completed', date: '2024-01-11' },
-  { id: '#1241', customer: 'Ibrahim K.', phone: '+234 808 789 0123', product: 'Webcam', amount: 22000, status: 'Pending', date: '2024-01-11' },
-  { id: '#1242', customer: 'Chioma A.', phone: '+234 809 789 0123', product: 'Bluetooth Speaker', amount: 14000, status: 'Completed', date: '2024-01-10' },
-  { id: '#1243', customer: 'Segun T.', phone: '+234 810 789 0123', product: 'USB Hub', amount: 7500, status: 'Cancelled', date: '2024-01-10' },
-  { id: '#1244', customer: 'Ngozi P.', phone: '+234 811 789 0123', product: 'Desk Lamp', amount: 18500, status: 'Pending', date: '2024-01-09' },
-  { id: '#1245', customer: 'Ahmed U.', phone: '+234 812 789 0123', product: 'Monitor', amount: 95000, status: 'Completed', date: '2024-01-09' },
-  { id: '#1246', customer: 'Tunde W.', phone: '+234 813 789 0123', product: 'Keyboard', amount: 25000, status: 'Pending', date: '2024-01-08' },
-  { id: '#1247', customer: 'Bose S.', phone: '+234 814 789 0123', product: 'Mouse Pad', amount: 4500, status: 'Completed', date: '2024-01-08' },
-  { id: '#1248', customer: 'Kelechi O.', phone: '+234 815 789 0123', product: 'Hard Drive', amount: 45000, status: 'Pending', date: '2024-01-07' },
-  { id: '#1249', customer: 'Zainab L.', phone: '+234 816 789 0123', product: 'Earbuds', amount: 12000, status: 'Completed', date: '2024-01-07' },
-];
+import { useEffect } from 'react';
+import { apiCall } from '@/lib/api';
 
-function OrderRow({ order, onStatusChange }: { order: typeof initialOrders[0], onStatusChange: (id: string, status: string) => void }) {
-  const [selectedOrder, setSelectedOrder] = useState<typeof order | null>(null);
+
+function OrderRow({ order, onStatusChange }: { order: any, onStatusChange: (id: string, status: string) => void }) {
+  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
 
   const handleWhatsApp = () => {
-    const message = `Hi ${order.customer}! This is regarding your order ${order.id} for ${order.product}.`;
+    const message = `Hi ${order.customer_name}! This is regarding your order #${order.id}.`;
     const phone = order.phone.replace(/\s+/g, '').replace('+', '');
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank');
   };
 
+  const productNames = order.items?.map((i: any) => i.product_name).join(', ') || 'Unknown';
+
   return (
     <TableRow>
-      <TableCell className="text-primary">{order.id}</TableCell>
+      <TableCell className="text-primary">#{order.id}</TableCell>
       <TableCell>
         <div>
-          <p className="text-primary">{order.customer}</p>
+          <p className="text-primary">{order.customer_name}</p>
           <p className="text-xs text-muted-foreground">{order.phone}</p>
         </div>
       </TableCell>
-      <TableCell className="text-muted-foreground">{order.product}</TableCell>
-      <TableCell>₦{order.amount.toLocaleString()}</TableCell>
+      <TableCell className="text-muted-foreground">{productNames}</TableCell>
+      <TableCell>₦{parseFloat(order.total_amount).toLocaleString()}</TableCell>
       <TableCell>
         <Badge
           variant={
@@ -78,7 +65,7 @@ function OrderRow({ order, onStatusChange }: { order: typeof initialOrders[0], o
           {order.status}
         </Badge>
       </TableCell>
-      <TableCell className="text-muted-foreground">{order.date}</TableCell>
+      <TableCell className="text-muted-foreground">{new Date(order.created_at).toLocaleDateString()}</TableCell>
       <TableCell>
         <div className="flex items-center gap-2">
           <Dialog>
@@ -89,29 +76,43 @@ function OrderRow({ order, onStatusChange }: { order: typeof initialOrders[0], o
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Order {order.id}</DialogTitle>
+                <DialogTitle>Order #{order.id}</DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <p className="text-sm text-muted-foreground">Customer</p>
-                    <p className="font-medium">{order.customer}</p>
+                    <p className="font-medium">{order.customer_name}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Phone</p>
                     <p className="font-medium">{order.phone}</p>
                   </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Product</p>
-                    <p className="font-medium">{order.product}</p>
+                  <div className="col-span-2">
+                    <p className="text-sm text-muted-foreground">Address</p>
+                    <p className="font-medium">{order.address}</p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-sm text-muted-foreground">Products</p>
+                    <div className="space-y-2 mt-1">
+                      {order.items?.map((item: any, i: number) => (
+                        <div key={i} className="flex justify-between items-center bg-secondary/20 p-2 rounded">
+                          <div>
+                            <p className="font-medium text-sm">{item.product_name}</p>
+                            <p className="text-xs text-muted-foreground">Qty: {item.quantity} {item.size && `| Size: ${item.size}`} {item.color && `| Color: ${item.color}`}</p>
+                          </div>
+                          <p className="font-medium text-sm">₦{parseFloat(item.price).toLocaleString()}</p>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">Amount</p>
-                    <p className="font-medium">₦{order.amount.toLocaleString()}</p>
+                    <p className="text-sm text-muted-foreground">Total Amount</p>
+                    <p className="font-medium text-lg">₦{parseFloat(order.total_amount).toLocaleString()}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Date</p>
-                    <p className="font-medium">{order.date}</p>
+                    <p className="font-medium">{new Date(order.created_at).toLocaleDateString()}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Status</p>
@@ -144,25 +145,38 @@ function OrderRow({ order, onStatusChange }: { order: typeof initialOrders[0], o
 }
 
 export default function Orders() {
-  const [ordersList, setOrdersList] = useState(initialOrders);
+  const [ordersList, setOrdersList] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
 
+  useEffect(() => {
+    const fetchOrders = async () => {
+      try {
+        const data = await apiCall('/orders/vendor/', 'GET');
+        setOrdersList(data);
+      } catch (error) {
+        console.error('Failed to fetch orders', error);
+      }
+    };
+    fetchOrders();
+  }, []);
+
   const handleStatusChange = (id: string, status: string) => {
+    // In a real app, you would call an API to update the status here
     setOrdersList(prev => prev.map(o => o.id === id ? { ...o, status } : o));
   };
 
   const pendingOrders = ordersList.filter(o => o.status === 'Pending');
   const completedOrders = ordersList.filter(o => o.status === 'Completed');
 
-  const filterOrders = (list: typeof initialOrders) =>
-    list.filter(order =>
-      order.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.id.toLowerCase().includes(searchQuery.toLowerCase())
+  const filterOrders = (list: any[]) =>
+    (Array.isArray(list) ? list : []).filter(order =>
+      (order.customer_name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+      (order.id?.toString() || '').includes(searchQuery)
     );
 
-  const getPaginatedData = (list: typeof initialOrders) => {
+  const getPaginatedData = (list: any[]) => {
     const filtered = filterOrders(list);
     return {
       data: filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage),
@@ -224,7 +238,7 @@ export default function Orders() {
                   <TableFooter>
                     <TableRow className="bg-muted/50">
                       <TableCell colSpan={3} className="text-primary text-right uppercase">Total Amount</TableCell>
-                      <TableCell className="text-primary text-lg">₦{filterOrders(ordersList).reduce((sum, o) => sum + o.amount, 0).toLocaleString()}</TableCell>
+                      <TableCell className="text-primary text-lg">₦{filterOrders(ordersList).reduce((sum, o) => sum + parseFloat(o.total_amount), 0).toLocaleString()}</TableCell>
                       <TableCell colSpan={3} />
                     </TableRow>
                   </TableFooter>
@@ -252,7 +266,7 @@ export default function Orders() {
                   <TableFooter>
                     <TableRow className="bg-muted/50">
                       <TableCell colSpan={3} className="text-primary text-right uppercase">Total Amount</TableCell>
-                      <TableCell className="text-primary text-lg">₦{filterOrders(pendingOrders).reduce((sum, o) => sum + o.amount, 0).toLocaleString()}</TableCell>
+                      <TableCell className="text-primary text-lg">₦{filterOrders(pendingOrders).reduce((sum, o) => sum + parseFloat(o.total_amount), 0).toLocaleString()}</TableCell>
                       <TableCell colSpan={3} />
                     </TableRow>
                   </TableFooter>
@@ -280,7 +294,7 @@ export default function Orders() {
                   <TableFooter>
                     <TableRow className="bg-muted/50">
                       <TableCell colSpan={3} className="text-primary text-right uppercase">Total Amount</TableCell>
-                      <TableCell className="text-primary text-lg">₦{filterOrders(completedOrders).reduce((sum, o) => sum + o.amount, 0).toLocaleString()}</TableCell>
+                      <TableCell className="text-primary text-lg">₦{filterOrders(completedOrders).reduce((sum, o) => sum + parseFloat(o.total_amount), 0).toLocaleString()}</TableCell>
                       <TableCell colSpan={3} />
                     </TableRow>
                   </TableFooter>

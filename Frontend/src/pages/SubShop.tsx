@@ -236,6 +236,10 @@ export default function SubShop() {
                   <ProductCard
                     key={product.id}
                     {...product}
+                    price={parseFloat(product.price)}
+                    previewImages={product.images}
+                    vendorId={shop.id.toString()}
+                    vendorName={shop.name}
                     showCart={true}
                   />
                 ))

@@ -4,6 +4,9 @@ from . import views
 urlpatterns = [
     # Public
     path('products/', views.public_product_list, name='public_product_list'),
+    path('products/public/', views.public_product_list, name='public_product_list_alt'),
+    path('products/public/<str:product_id>/', views.public_product_detail, name='public_product_detail'),
+    path('products/public/<str:product_id>/review/', views.submit_review, name='submit_review'),
     path('categories/', views.category_list, name='category_list'),
 
     # Auth required (vendor sees own, admin sees all)

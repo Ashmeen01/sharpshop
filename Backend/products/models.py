@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 from vendors.models import Vendor, VendorShop
 
 class Category(models.Model):
@@ -18,6 +19,7 @@ class Product(models.Model):
     SOURCE_CHOICES = [
         ('dashboard', 'Dashboard'),
         ('whatsapp', 'WhatsApp'),
+        ('admin', 'Admin'),
     ]
 
     vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name='product_items')
@@ -35,8 +37,10 @@ class Product(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
-        # Business Logic: If vendor subscription = Premium → is_master_visible = True
-        if self.vendor.subscription_type == 'Premium':
+        # Business Logic:
+        # 1. If vendor subscription = Premium -> is_master_visible = True
+        # 2. If uploaded by admin -> is_master_visible = True
+        if self.vendor.subscription_type == 'Premium' or self.source == 'admin':
             self.is_master_visible = True
         else:
             self.is_master_visible = False
@@ -61,6 +65,14 @@ class ProductImage(models.Model):
     def __str__(self):
         return f"Image for {self.product.name}"
 
+class ProductVideo(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='videos')
+    video = models.FileField(upload_to="products/videos/")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Video for {self.product.name}"
+
 class ProductVariant(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='variants')
     size = models.CharField(max_length=50, blank=True, null=True)
@@ -69,3 +81,14 @@ class ProductVariant(models.Model):
 
     def __str__(self):
         return f"{self.product.name} - {self.size}/{self.color}"
+class ProductReview(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='reviews')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    rating = models.PositiveSmallIntegerField(default=5)
+    comment = models.TextField()
+    image = models.ImageField(upload_to='reviews/images/', blank=True, null=True)
+    video = models.FileField(upload_to='reviews/videos/', blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Review for {self.product.name} by {self.user.username}"
