@@ -54,7 +54,7 @@ export default function SignUp() {
   useEffect(() => {
     if (role === 'vendor') {
       apiCall('/vendors/states/', 'GET')
-        .then((data: any) => setStatesList(data))
+        .then((data) => setStatesList(data as string[]))
         .catch(console.error);
     }
   }, [role]);
@@ -62,7 +62,7 @@ export default function SignUp() {
   useEffect(() => {
     if (state) {
       apiCall(`/vendors/lgas/?state=${encodeURIComponent(state)}`, 'GET')
-        .then((data: any) => setLgasList(data))
+        .then((data) => setLgasList(data as string[]))
         .catch(console.error);
     } else {
       setLgasList([]);
@@ -88,7 +88,7 @@ export default function SignUp() {
       clearInterval(timer);
       clearInterval(imgTimer);
     };
-  }, []);
+  }, [adverts.length]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,12 +124,12 @@ export default function SignUp() {
       });
 
       if (loginResponse.access) {
-        localStorage.setItem('access_token', loginResponse.access);
+        sessionStorage.setItem('access_token', loginResponse.access);
         if (loginResponse.refresh) {
-          localStorage.setItem('refresh_token', loginResponse.refresh);
+          sessionStorage.setItem('refresh_token', loginResponse.refresh);
         }
         if (loginResponse.user) {
-          localStorage.setItem('user_info', JSON.stringify(loginResponse.user));
+          sessionStorage.setItem('user_info', JSON.stringify(loginResponse.user));
         }
       }
 
@@ -137,10 +137,11 @@ export default function SignUp() {
       showToast.success('Account Created! 🎉', 'Welcome to SharpShop. Redirecting you now...');
       
       // Small delay so they can read the success message before redirect
-      setTimeout(() => navigate('/'), 1500);
-    } catch (err: any) {
-      setFormError(err.message || "Registration failed. Please check your data.");
-      showToast.error('Registration Failed', err.message || 'Please check your details and try again.');
+      setTimeout(() => { window.location.href = '/'; }, 1500);
+    } catch (err: unknown) {
+      const error = err as Error;
+      setFormError(error.message || "Registration failed. Please check your data.");
+      showToast.error('Registration Failed', error.message || 'Please check your details and try again.');
     } finally {
       setIsLoading(false);
     }
@@ -204,7 +205,7 @@ export default function SignUp() {
                 <div className="space-y-6">
                   <div className="space-y-2">
                     <Label className="text-[11px] font-bold uppercase text-muted-foreground ml-1">REGISTER AS A...</Label>
-                    <RadioGroup value={role} onValueChange={(val: any) => setRole(val)} className="flex gap-3">
+                    <RadioGroup value={role} onValueChange={(val: 'customer' | 'vendor') => setRole(val)} className="flex gap-3">
                       <div 
                         className={`flex items-center space-x-2 border rounded-lg p-2.5 flex-1 cursor-pointer transition-all duration-200 ${role === 'customer' ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-muted-foreground/20 hover:bg-secondary/50'}`}
                         onClick={() => setRole('customer')}

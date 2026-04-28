@@ -85,6 +85,22 @@ const menuGroups: MenuGroup[] = [
     ]
   },
   {
+    title: 'CUSTOMER',
+    items: [
+      { 
+        icon: Users, 
+        label: 'Customer', 
+        path: '/dashboard/shop-customers', 
+        roles: ['vendor'],
+        children: [
+          { label: 'Customers', path: '/dashboard/shop-customers', roles: ['vendor'] },
+          { label: 'Payments', path: '/dashboard/shop-payments', roles: ['vendor'] },
+          { label: 'Debtors', path: '/dashboard/shop-debtors', roles: ['vendor'] }
+        ]
+      },
+    ]
+  },
+  {
     title: 'MANAGEMENT',
     items: [
       { icon: DollarSign, label: 'Expenses', path: '/dashboard/expenses', roles: ['vendor'] },
@@ -427,6 +443,11 @@ export default function DashboardLayout() {
           <main className="flex-1 overflow-y-auto p-4 lg:p-8 space-y-8 animate-in fade-in duration-500">
              <Outlet />
           </main>
+
+          {/* Footer */}
+          <footer className="py-4 px-8 border-t border-border bg-white text-center text-xs text-muted-foreground">
+            <p>© {new Date().getFullYear()} SharpShop. Developed by: <a href="https://kyminnivations.vercel.app" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-bold">Kymetra Innovations</a></p>
+          </footer>
         </div>
       </div>
     </div>

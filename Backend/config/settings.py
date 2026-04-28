@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     'payments',
     'marketplace',
     'products',
+    'inventory',
 ]
 
 MIDDLEWARE = [
@@ -186,3 +187,8 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
+# Monnify Configuration
+MONNIFY_API_KEY = os.getenv('MONNIFY_API_KEY', 'pk_test_placeholder')
+MONNIFY_SECRET_KEY = os.getenv('MONNIFY_SECRET_KEY', 'sk_test_placeholder')
+MONNIFY_CONTRACT_CODE = os.getenv('MONNIFY_CONTRACT_CODE', 'contract_placeholder')
+MONNIFY_BASE_URL = os.getenv('MONNIFY_BASE_URL', 'https://sandbox.monnify.com')

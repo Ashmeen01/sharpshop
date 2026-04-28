@@ -61,7 +61,7 @@ export function FeaturedVendors() {
           </Link>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-6">
-          {vendors.slice(0, 5).map(vendor => (
+          {[...vendors].sort((a, b) => b.rating - a.rating).slice(0, 5).map(vendor => (
             <Link
               key={vendor.id}
               to={`/shop/${vendor.slug}`}
@@ -106,7 +106,7 @@ export function FeaturedVendors() {
         </div>
         <div className="mt-8 flex justify-center">
           <Link to="/shops" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-transparent shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-8 py-2">
-            Read More
+            View More
           </Link>
         </div>
       </div>

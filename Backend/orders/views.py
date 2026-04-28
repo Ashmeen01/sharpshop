@@ -8,7 +8,7 @@ from vendors.models import Vendor
 from .serializers import OrderSerializer
 
 @api_view(['POST'])
-@permission_classes([permissions.AllowAny])
+@permission_classes([permissions.IsAuthenticated])
 def create_order(request):
     data = request.data
     items_data = data.pop('items', [])
@@ -44,7 +44,7 @@ def create_order(request):
         
         order = Order.objects.create(
             vendor=vendor,
-            customer=request.user if request.user.is_authenticated else None,
+            customer=request.user,
             total_amount=total_amount,
             **order_data
         )

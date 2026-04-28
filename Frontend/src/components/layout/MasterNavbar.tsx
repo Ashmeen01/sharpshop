@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, Menu, X, Sun, Moon, LogOut, LayoutDashboard, User, Package, Settings, ShieldCheck } from 'lucide-react';
+import { Search, ShoppingCart, Menu, X, Sun, Moon, LogOut, LayoutDashboard, User, Package, Settings, ShieldCheck, Star, Ticket, Wallet, Store, History, MapPin, Key, Bell, Users, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { 
@@ -25,6 +25,7 @@ interface UserInfo {
 
 export function MasterNavbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [user, setUser] = useState<UserInfo | null>(null);
   const { theme, toggleTheme } = useTheme();
@@ -33,7 +34,7 @@ export function MasterNavbar() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const rawUser = localStorage.getItem('user_info');
+    const rawUser = sessionStorage.getItem('user_info');
     if (rawUser) {
       setUser(JSON.parse(rawUser));
     } else {
@@ -49,9 +50,9 @@ export function MasterNavbar() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    localStorage.removeItem('user_info');
+    sessionStorage.removeItem('access_token');
+    sessionStorage.removeItem('refresh_token');
+    sessionStorage.removeItem('user_info');
     setUser(null);
     toast({
       title: "Logged out",
@@ -115,60 +116,132 @@ export function MasterNavbar() {
 
             <div className="hidden sm:flex items-center gap-2">
               {user ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="relative h-10 w-10 rounded-full">
-                      <Avatar className="h-10 w-10 border border-muted">
-                        <AvatarFallback className="bg-primary/10 text-primary font-medium">
-                          {getUserInitials(user.full_name)}
-                        </AvatarFallback>
-                      </Avatar>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-56" align="end" forceMount>
-                    <DropdownMenuLabel className="font-normal">
-                      <div className="flex flex-col space-y-1">
-                        <p className="text-sm font-medium leading-none">{user.full_name}</p>
-                        <p className="text-xs leading-none text-muted-foreground italic">
-                          {user.is_staff ? 'Administrator' : user.is_vendor ? 'Vendor' : 'Customer'}
+                <div 
+                  onMouseEnter={() => setIsDropdownOpen(true)}
+                  onMouseLeave={() => setIsDropdownOpen(false)}
+                  className="relative"
+                >
+                  <DropdownMenu open={isDropdownOpen} onOpenChange={setIsDropdownOpen}>
+                    <DropdownMenuTrigger asChild>
+                      <div className="flex items-center gap-2 cursor-pointer group px-2 py-1 rounded-full hover:bg-white/10 transition-all">
+                        <Avatar className="h-9 w-9 border border-white/20 shadow-sm transition-transform group-hover:scale-105">
+                          <AvatarFallback className="bg-primary text-primary-foreground font-black text-sm">
+                            {getUserInitials(user.full_name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="hidden lg:flex flex-col items-start leading-tight">
+                          <span className="text-[10px] font-black text-slate-700 uppercase tracking-widest opacity-80">Account & Orders</span>
+                          <div className="flex items-center gap-1">
+                            <span className="text-xs font-bold text-slate-900 truncate max-w-[80px]">Hi, {user.full_name.split(' ')[0]}</span>
+                            <ChevronDown className={`h-3 w-3 text-slate-700 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''}`} />
+                          </div>
+                        </div>
+                      </div>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent 
+                      className="w-64 p-2 rounded-2xl shadow-2xl border-border/50 bg-white" 
+                      align="end" 
+                      sideOffset={8}
+                      onMouseEnter={() => setIsDropdownOpen(true)}
+                      onMouseLeave={() => setIsDropdownOpen(false)}
+                    >
+                      <div className="px-3 py-3 mb-2 bg-slate-50 rounded-xl">
+                        <p className="text-sm font-black text-primary truncate">{user.full_name}</p>
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">
+                          {user.is_staff ? 'System Administrator' : user.is_vendor ? 'Verified Vendor' : 'Valued Customer'}
                         </p>
                       </div>
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    
-                    {user.is_staff && (
-                      <DropdownMenuItem onClick={() => navigate('/master-admin')}>
-                        <ShieldCheck className="mr-2 h-4 w-4" />
-                        <span>Master Admin Dashboard</span>
-                      </DropdownMenuItem>
-                    )}
 
-                    {user.is_vendor && (
-                      <DropdownMenuItem onClick={() => navigate('/dashboard')}>
-                        <LayoutDashboard className="mr-2 h-4 w-4" />
-                        <span>Shop Dashboard</span>
-                      </DropdownMenuItem>
-                    )}
+                      <div className="space-y-0.5">
+                        <DropdownMenuItem onClick={() => navigate('/my-orders')} className="rounded-lg py-2 cursor-pointer">
+                          <Package className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Your orders</span>
+                        </DropdownMenuItem>
+                        
+                        <DropdownMenuItem onClick={() => navigate('/my-reviews')} className="rounded-lg py-2 cursor-pointer">
+                          <Star className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Your reviews</span>
+                        </DropdownMenuItem>
 
-                    {!user.is_staff && (
-                      <DropdownMenuItem onClick={() => navigate('/my-orders')}>
-                        <Package className="mr-2 h-4 w-4" />
-                        <span>My Orders</span>
-                      </DropdownMenuItem>
-                    )}
+                        <DropdownMenuItem onClick={() => navigate('/settings')} className="rounded-lg py-2 cursor-pointer">
+                          <User className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Your profile</span>
+                        </DropdownMenuItem>
 
-                    <DropdownMenuItem onClick={() => navigate('/settings')}>
-                      <Settings className="mr-2 h-4 w-4" />
-                      <span>Account Settings</span>
-                    </DropdownMenuItem>
+                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
+                          <Ticket className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Coupons & offers</span>
+                        </DropdownMenuItem>
 
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={handleLogout}>
-                      <LogOut className="mr-2 h-4 w-4" />
-                      <span>Sign Out</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
+                          <Wallet className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Credit balance</span>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
+                          <Store className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Followed stores</span>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
+                          <History className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Browsing history</span>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
+                          <MapPin className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Addresses</span>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
+                          <ShieldCheck className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Account security</span>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
+                          <Key className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Permissions</span>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
+                          <Bell className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Notifications</span>
+                        </DropdownMenuItem>
+                      </div>
+
+                      <DropdownMenuSeparator className="my-2" />
+                      
+                      <div className="space-y-0.5">
+                        {user.is_staff && (
+                          <DropdownMenuItem onClick={() => navigate('/master-admin')} className="rounded-lg py-2 cursor-pointer bg-primary/5 text-primary">
+                            <ShieldCheck className="mr-3 h-4 w-4" />
+                            <span className="font-bold">Admin Dashboard</span>
+                          </DropdownMenuItem>
+                        )}
+
+                        {user.is_vendor && (
+                          <DropdownMenuItem onClick={() => navigate('/dashboard')} className="rounded-lg py-2 cursor-pointer bg-primary/5 text-primary">
+                            <LayoutDashboard className="mr-3 h-4 w-4" />
+                            <span className="font-bold">Shop Dashboard</span>
+                          </DropdownMenuItem>
+                        )}
+
+                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
+                          <Users className="mr-3 h-4 w-4 text-slate-500" />
+                          <span className="font-medium">Switch accounts</span>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem 
+                          className="rounded-lg py-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/5" 
+                          onClick={handleLogout}
+                        >
+                          <LogOut className="mr-3 h-4 w-4" />
+                          <span className="font-bold">Sign out</span>
+                        </DropdownMenuItem>
+                      </div>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               ) : (
                 <>
                   <Link to="/signin">

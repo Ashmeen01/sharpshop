@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ShoppingCart, MessageCircle, Star, Truck, Shield, ArrowLeft, Minus, Plus, Play, Pause, ThumbsUp, User, CheckCircle } from 'lucide-react';
+import { ShoppingCart, MessageCircle, Star, Truck, Shield, ArrowLeft, Minus, Plus, Play, Pause, ThumbsUp, User, CheckCircle, PackagePlus, CheckCircle2 } from 'lucide-react';
 import { MasterNavbar } from '@/components/layout/MasterNavbar';
 import { Footer } from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,44 @@ import { showToast } from '@/lib/toast';
 
 
 
-function ReviewCard({ review }: { review: any }) {
+interface Review {
+  id: number;
+  user: string;
+  rating: number;
+  comment: string;
+  date: string;
+  image?: string;
+  video?: string;
+}
+
+interface ProductVariant {
+  color?: string;
+  size?: string;
+}
+
+interface ProductVideo {
+  video: string;
+}
+
+interface ProductType {
+  id: number;
+  name: string;
+  description: string;
+  price: number;
+  vendor_id: string;
+  vendor_name: string;
+  category_slug?: string;
+  images: string[];
+  videos?: ProductVideo[];
+  variants?: ProductVariant[];
+  reviews?: Review[];
+  discount?: number;
+  quantity: number;
+  can_review?: boolean;
+  features?: string[];
+}
+
+function ReviewCard({ review }: { review: Review }) {
   return (
     <div className="flex gap-3 py-4 border-b border-border last:border-0">
       <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -76,13 +113,13 @@ function ReviewCard({ review }: { review: any }) {
 
 export default function Product() {
   const { id } = useParams();
-  const [product, setProduct] = useState<any>(null);
-  const [relatedProducts, setRelatedProducts] = useState<any[]>([]);
+  const [product, setProduct] = useState<ProductType | null>(null);
+  const [relatedProducts, setRelatedProducts] = useState<ProductType[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
-  const [isVideoMode, setIsVideoMode] = useState(false);
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedSize, setSelectedSize] = useState('');
   const [showAllReviews, setShowAllReviews] = useState(false);
@@ -113,10 +150,10 @@ export default function Product() {
         // Fetch related products by category
         if (data.category_slug) {
           const related = await apiCall(`/marketplace/products/public/?category=${data.category_slug}`, 'GET');
-          setRelatedProducts(related.filter((p: any) => p.id !== data.id).slice(0, 4));
+          setRelatedProducts(related.filter((p: ProductType) => p.id !== data.id).slice(0, 4));
         }
-      } catch (error) {
-        console.error('Failed to fetch product details:', error);
+      } catch (error: unknown) {
+        showToast.error('Failed to load product details');
       } finally {
         setLoading(false);
       }
@@ -125,7 +162,7 @@ export default function Product() {
   }, [id]);
 
   useEffect(() => {
-    if (isAutoPlaying && !isVideoMode && product?.images?.length > 1) {
+    if (isAutoPlaying && product?.images?.length > 1) {
       autoPlayRef.current = setInterval(() => {
         setSelectedImage(prev => (prev + 1) % product.images.length);
       }, 3000);
@@ -133,21 +170,22 @@ export default function Product() {
     return () => {
       if (autoPlayRef.current) clearInterval(autoPlayRef.current);
     };
-  }, [isAutoPlaying, isVideoMode, product]);
+  }, [isAutoPlaying, product]);
 
   const toggleAutoPlay = () => setIsAutoPlaying(prev => !prev);
 
   const handleImageClick = (index: number) => {
     setSelectedImage(index);
     setIsAutoPlaying(false);
-    setIsVideoMode(false);
   };
+
+  const [isAdded, setIsAdded] = useState(false);
 
   const handleAddToCart = () => {
     if (!product) return;
     
-    const hasColors = product.variants?.some((v: any) => v.color);
-    const hasSizes = product.variants?.some((v: any) => v.size);
+    const hasColors = product.variants?.some((v: ProductVariant) => v.color);
+    const hasSizes = product.variants?.some((v: ProductVariant) => v.size);
     if (hasColors && !selectedColor) {
       showToast.warning('Select a Color', 'Please choose a color before adding to cart.');
       return;
@@ -160,21 +198,23 @@ export default function Product() {
     addItem({
       id: product.id,
       name: product.name,
-      price: parseFloat(product.price),
+      price: product.price,
       image: product.images[0],
       vendorId: product.vendor_id,
       vendorName: product.vendor_name,
       size: selectedSize || undefined,
       color: selectedColor ? normaliseColorName(selectedColor) : undefined,
     });
+    setIsAdded(true);
+    setTimeout(() => setIsAdded(false), 2000);
     showToast.success('Added to Cart! 🛒', `${product.name} has been added to your cart.`);
   };
 
   const handleWhatsApp = () => {
     if (!product) return;
     
-    const hasColors = product.variants?.some((v: any) => v.color);
-    const hasSizes = product.variants?.some((v: any) => v.size);
+    const hasColors = product.variants?.some((v: ProductVariant) => v.color);
+    const hasSizes = product.variants?.some((v: ProductVariant) => v.size);
     if (hasColors && !selectedColor) {
       showToast.warning('Select a Color', 'Please choose a color before contacting the vendor.');
       return;
@@ -189,7 +229,7 @@ export default function Product() {
     if (selectedColor) variantInfo.push(`Color: ${selectedColor}`);
     const variantStr = variantInfo.length > 0 ? ` (${variantInfo.join(', ')})` : '';
 
-    const message = `Hi! I'm interested in ${product.name}${variantStr} priced at ₦${parseFloat(product.price).toLocaleString()}. Quantity: ${quantity}`;
+    const message = `Hi! I'm interested in ${product.name}${variantStr} priced at ₦${product.price.toLocaleString()}. Quantity: ${quantity}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank');
   };
 
@@ -245,20 +285,34 @@ export default function Product() {
     }
   };
 
-  const discountedPrice = parseFloat(product.price);
-  const averageRating = product.reviews?.length > 0 
-    ? product.reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / product.reviews.length
+  const discountedPrice = product.price;
+  const averageRating = product.reviews && product.reviews.length > 0 
+    ? product.reviews.reduce((sum: number, r: Review) => sum + r.rating, 0) / product.reviews.length
     : 5.0;
 
   const ratingDistribution = [5, 4, 3, 2, 1].map(star => ({
     star,
-    count: product.reviews?.filter((r: any) => r.rating === star).length || 0,
-    percent: product.reviews?.length > 0 
-      ? (product.reviews.filter((r: any) => r.rating === star).length / product.reviews.length) * 100 
+    count: product.reviews?.filter((r: Review) => r.rating === star).length || 0,
+    percent: product.reviews && product.reviews.length > 0 
+      ? (product.reviews.filter((r: Review) => r.rating === star).length / product.reviews.length) * 100 
       : 0,
   }));
 
   const previewReviews = (product.reviews || []).slice(0, 3);
+
+  const getCorrectVideoUrl = (url: string) => {
+    if (!url) return '';
+    let fixedUrl = url;
+    if (url.includes('cloudinary.com')) {
+      fixedUrl = url.replace('/image/upload/', '/video/upload/');
+      // Add .mp4 extension if it's missing a dot in the filename part
+      const lastPart = fixedUrl.split('/').pop() || '';
+      if (!lastPart.includes('.')) {
+        fixedUrl += '.mp4';
+      }
+    }
+    return fixedUrl;
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -274,7 +328,17 @@ export default function Product() {
             {/* Image/Video Showcase */}
             <div className="space-y-4">
               <div className="relative aspect-square rounded-2xl overflow-hidden bg-card border border-border group">
-                {!isVideoMode && product.images.map((img, index) => (
+                {product.discount && product.discount > 0 && (
+                  <Badge className="absolute top-4 left-4 bg-destructive z-10 font-bold px-3 py-1 shadow-lg border-none">
+                    -{product.discount}% OFF
+                  </Badge>
+                )}
+                {product.quantity !== undefined && (
+                  <Badge className="absolute top-4 right-4 bg-orange-500 z-10 font-bold px-3 py-1 border-none shadow-lg text-white">
+                    {product.quantity} left
+                  </Badge>
+                )}
+                {product.images.map((img, index) => (
                   <img
                     key={index}
                     src={img}
@@ -285,18 +349,13 @@ export default function Product() {
                   />
                 ))}
 
-                {isVideoMode && product.video && (
-                  <video
-                    ref={videoRef}
-                    src={product.video}
-                    className="w-full h-full object-cover"
-                    controls
-                    autoPlay
-                    onEnded={() => { setIsVideoMode(false); setIsAutoPlaying(true); }}
-                  />
+                {!product.images || product.images.length === 0 && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-slate-100">
+                    <PackagePlus className="h-10 w-10 text-muted-foreground/30" />
+                  </div>
                 )}
 
-                {isAutoPlaying && !isVideoMode && (
+                {isAutoPlaying && (
                   <div className="absolute bottom-0 left-0 right-0 flex gap-1 p-2">
                     {product.images.map((_, index) => (
                       <div key={index} className="flex-1 h-1 rounded-full bg-white/30 overflow-hidden">
@@ -319,13 +378,6 @@ export default function Product() {
                 >
                   {isAutoPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-white" />}
                 </button>
-
-                {isAutoPlaying && !isVideoMode && (
-                  <div className="absolute top-3 left-3 bg-destructive text-white text-xs font-bold px-2 py-1 rounded-md flex items-center gap-1">
-                    <span className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                    LIVE PREVIEW
-                  </div>
-                )}
               </div>
 
               <div className="grid grid-cols-5 gap-2">
@@ -334,7 +386,7 @@ export default function Product() {
                     key={index}
                     onClick={() => handleImageClick(index)}
                     className={`aspect-square rounded-lg overflow-hidden border-2 transition-all ${
-                      selectedImage === index && !isVideoMode
+                      selectedImage === index
                         ? 'border-primary ring-2 ring-primary/20'
                         : 'border-border hover:border-primary/50'
                     }`}
@@ -342,19 +394,7 @@ export default function Product() {
                     <img src={img} alt="" className="w-full h-full object-cover" />
                   </button>
                 ))}
-                {product.video && (
-                  <button
-                    onClick={handleVideoPlay}
-                    className={`aspect-square rounded-lg overflow-hidden border-2 transition-all relative ${
-                      isVideoMode ? 'border-primary ring-2 ring-primary/20' : 'border-border hover:border-primary/50'
-                    }`}
-                  >
-                    <img src={product.images[0]} alt="" className="w-full h-full object-cover opacity-60" />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <Play className="h-6 w-6 text-white fill-white drop-shadow-lg" />
-                    </div>
-                  </button>
-                )}
+                {/* Removed video thumbnail as requested */}
               </div>
             </div>
 
@@ -382,7 +422,7 @@ export default function Product() {
                 )}
               </div>
 
-              <div className="flex items-baseline gap-3 mb-6">
+              <div className="flex items-baseline gap-3 mb-2">
                 <span className="text-4xl font-bold">₦{discountedPrice.toLocaleString()}</span>
                 {product.discount && (
                   <span className="text-xl text-muted-foreground line-through">
@@ -391,16 +431,29 @@ export default function Product() {
                 )}
               </div>
 
+              {/* Video Link - Always Visible */}
+              <button 
+                onClick={() => setIsVideoModalOpen(true)}
+                className="mb-6 flex items-center gap-2 text-primary font-bold hover:text-primary/80 transition-colors group"
+              >
+                <div className="bg-primary/10 p-2 rounded-full group-hover:bg-primary/20 transition-colors">
+                  <Play className="h-4 w-4 fill-primary" />
+                </div>
+                <span className="text-sm uppercase tracking-wider underline-offset-4 group-hover:underline">
+                  {product.videos && product.videos.length > 0 ? 'Watch Product Video' : 'View Image Presentation'}
+                </span>
+              </button>
+
               <p className="text-muted-foreground mb-6">{product.description}</p>
 
               {/* Color Selection (if variants exist) */}
-              {product.variants?.some((v: any) => v.color) && (
+              {product.variants?.some((v: ProductVariant) => v.color) && (
                 <div className="mb-6">
                   <span className="font-medium text-sm mb-2 block">
                     Color: <span className="text-muted-foreground">{normaliseColorName(selectedColor)}</span>
                   </span>
                   <div className="flex items-center gap-2">
-                    {Array.from(new Set(product.variants?.map((v: any) => normaliseColorName(v.color)) || [])).filter(Boolean).map((colorName: any) => (
+                    {Array.from(new Set(product.variants?.map((v: ProductVariant) => normaliseColorName(v.color || '')) || [])).filter(Boolean).map((colorName: any) => (
                       <button
                         key={colorName}
                         onClick={() => setSelectedColor(colorName)}
@@ -422,11 +475,11 @@ export default function Product() {
               )}
 
               {/* Size Selection (if variants exist) */}
-              {product.variants?.some((v: any) => v.size) && (
+              {product.variants?.some((v: ProductVariant) => v.size) && (
                 <div className="mb-6">
                   <span className="font-medium text-sm mb-2 block">Size: <span className="text-muted-foreground">{selectedSize || 'Select size'}</span></span>
                   <div className="flex items-center gap-2">
-                    {Array.from(new Set(product.variants?.map((v: any) => v.size) || [])).filter(Boolean).map((size: any) => (
+                    {Array.from(new Set(product.variants?.map((v: ProductVariant) => v.size) || [])).filter(Boolean).map((size: any) => (
                       <button
                         key={size}
                         onClick={() => setSelectedSize(size)}
@@ -459,9 +512,23 @@ export default function Product() {
 
               {/* Actions */}
               <div className="flex gap-3 mb-8">
-                <Button size="lg" className="flex-1" onClick={handleAddToCart}>
-                  <ShoppingCart className="h-5 w-5 mr-2" />
-                  Add to Cart
+                <Button 
+                  size="lg" 
+                  className={`flex-1 transition-all duration-300 ${isAdded ? 'bg-success hover:bg-success text-white' : ''}`} 
+                  onClick={handleAddToCart}
+                  disabled={isAdded}
+                >
+                  {isAdded ? (
+                    <>
+                      <CheckCircle2 className="h-5 w-5 mr-2" />
+                      Added to Cart
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="h-5 w-5 mr-2" />
+                      Add to Cart
+                    </>
+                  )}
                 </Button>
                 <Button size="lg" variant="whatsapp" className="flex-1" onClick={handleWhatsApp}>
                   <MessageCircle className="h-5 w-5 mr-2" />
@@ -612,7 +679,7 @@ export default function Product() {
 
                   {/* Show 2-3 reviews */}
                   <div className="bg-card rounded-xl border border-border px-4">
-                    {previewReviews.map((review: any) => (
+                    {previewReviews.map((review) => (
                       <ReviewCard key={review.id} review={review} />
                     ))}
                     {previewReviews.length === 0 && (
@@ -653,13 +720,70 @@ export default function Product() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
               {relatedProducts.map(p => (
-                <ProductCard key={p.id} {...p} showCart={true} />
+                <ProductCard 
+                  key={p.id} 
+                  {...p} 
+                  image={p.images[0]}
+                  vendorId={p.vendor_id}
+                  vendorName={p.vendor_name}
+                  showCart={true} 
+                />
               ))}
             </div>
           </div>
         </div>
       </main>
       <Footer />
+
+      {/* Video / Presentation Modal */}
+      <Dialog open={isVideoModalOpen} onOpenChange={setIsVideoModalOpen}>
+        <DialogContent className="max-w-3xl p-0 overflow-hidden bg-black border-none">
+          {product.videos && product.videos.length > 0 ? (
+            <div className="relative aspect-video flex items-center justify-center bg-black">
+              <video 
+                key={product.videos[0].video}
+                className="w-full max-h-full"
+                controls 
+                autoPlay
+                playsInline
+              >
+                <source src={getCorrectVideoUrl(product.videos[0].video)} type="video/mp4" />
+                <source src={getCorrectVideoUrl(product.videos[0].video)} type="video/webm" />
+                <source src={getCorrectVideoUrl(product.videos[0].video)} type="video/quicktime" />
+                Your browser does not support the video tag.
+              </video>
+            </div>
+          ) : (
+            <div className="relative aspect-video bg-black flex items-center justify-center">
+               <div className="absolute inset-0">
+                  {product.images.map((img: any, index: number) => (
+                    <img
+                      key={index}
+                      src={img}
+                      className={`absolute inset-0 w-full h-full object-contain transition-opacity duration-1000 ${
+                        selectedImage === index ? 'opacity-100' : 'opacity-0'
+                      }`}
+                      alt=""
+                    />
+                  ))}
+               </div>
+               <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 bg-black/40 backdrop-blur-md px-4 py-2 rounded-full border border-white/10">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-white/80">Image Presentation</span>
+                  <div className="flex gap-1.5">
+                    {product.images.map((_: any, index: number) => (
+                      <div 
+                        key={index} 
+                        className={`h-1 rounded-full transition-all duration-300 ${
+                          selectedImage === index ? 'w-6 bg-primary' : 'w-1 bg-white/30'
+                        }`} 
+                      />
+                    ))}
+                  </div>
+               </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* All Reviews Modal */}
       <Dialog open={showAllReviews} onOpenChange={setShowAllReviews}>
@@ -668,7 +792,7 @@ export default function Product() {
             <DialogTitle>All Reviews ({product.reviews?.length || 0})</DialogTitle>
           </DialogHeader>
           <div className="divide-y divide-border">
-            {product.reviews?.map((review: any) => (
+            {product.reviews?.map((review) => (
               <ReviewCard key={review.id} review={review} />
             ))}
           </div>

@@ -4,7 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "@/contexts/ThemeContext";
-import { AuthProvider } from "@/hooks/useAuth";
+import { AuthProvider } from "@/contexts/AuthContext";
 import { CartProvider } from "@/contexts/CartContext";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -28,6 +28,7 @@ import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import NotFound from "./pages/NotFound";
 import MyOrders from "./pages/MyOrders";
+import PaymentVerify from "./pages/PaymentVerify";
 
 // Vendor Dashboard
 import DashboardLayout from "./pages/dashboard/DashboardLayout";
@@ -39,6 +40,9 @@ import Reports from "./pages/dashboard/Reports";
 import Settings from "./pages/dashboard/Settings";
 import Chats from "./pages/dashboard/Chats";
 import Categories from "./pages/dashboard/Categories";
+import ShopCustomers from "./pages/dashboard/ShopCustomers";
+import ShopPayments from "./pages/dashboard/ShopPayments";
+import ShopDebtors from "./pages/dashboard/ShopDebtors";
 
 // Admin Dashboard (Legacy/Reference)
 import AdminShops from "./pages/admin/AdminShops";
@@ -80,6 +84,7 @@ const App = () => (
                     <Route path="/privacy" element={<Privacy />} />
                     <Route path="/shop/:shopId" element={<SubShop />} />
                     <Route path="/my-orders" element={<MyOrders />} />
+                    <Route path="/payment/verify/:reference" element={<PaymentVerify />} />
 
                     {/* Unified Dashboard Routes */}
                     <Route path="/dashboard" element={<DashboardLayout />}>
@@ -96,6 +101,9 @@ const App = () => (
                       <Route path="users" element={<AdminUsers />} />
                       <Route path="analytics" element={<AdminAnalytics />} />
                       <Route path="subscriptions" element={<AdminPayments />} />
+                      <Route path="shop-customers" element={<ShopCustomers />} />
+                      <Route path="shop-payments" element={<ShopPayments />} />
+                      <Route path="shop-debtors" element={<ShopDebtors />} />
                     </Route>
 
                     {/* Admin Specific Routes (Unified) */}

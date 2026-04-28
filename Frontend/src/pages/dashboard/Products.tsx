@@ -43,6 +43,33 @@ import { apiCall } from '@/lib/api';
 import { toast } from 'sonner';
 import { hexToColorName } from '@/lib/colorNames';
 
+interface Product {
+  id: number;
+  name: string;
+  category: number;
+  category_name?: string;
+  price: string;
+  quantity: number;
+  description: string;
+  is_active: boolean;
+  is_master_visible: boolean;
+  vendor_id?: string;
+  variants?: any[];
+  images: string[];
+  discount_percentage?: number;
+}
+
+interface Category {
+  id: number;
+  name: string;
+}
+
+interface Vendor {
+  id: number;
+  business_name: string;
+  user_name: string;
+}
+
 interface ProductRow {
   id: string; // temporary frontend ID
   name: string;
@@ -51,30 +78,32 @@ interface ProductRow {
   quantity: string;
   description: string;
   images: File[];
+  videos: File[];
   is_active: boolean;
   is_master_visible: boolean;
   vendor_id?: string;
   variants?: string;
   colorConfig: string[];
   sizeConfig: Record<string, string>;
+  discount: string;
 }
 
 export default function Products() {
   const { user } = useAuth();
-  const [productsList, setProductsList] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
+  const [productsList, setProductsList] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<any>(null);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const [vendors, setVendors] = useState<any[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
   const itemsPerPage = 10;
 
   // Bulk Upload State
   const [rows, setRows] = useState<ProductRow[]>([
-    { id: '1', name: '', category: '', price: '', quantity: '1', description: '', images: [], is_active: true, is_master_visible: false, variants: '', colorConfig: [], sizeConfig: {} }
+    { id: '1', name: '', category: '', price: '', quantity: '1', description: '', images: [], videos: [], is_active: true, is_master_visible: false, variants: '', colorConfig: [], sizeConfig: {}, discount: '0' }
   ]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -114,7 +143,7 @@ export default function Products() {
     fetchProducts();
     fetchCategories();
     fetchVendors();
-  }, [user]);
+  }, []);
 
   const addRow = () => {
     setRows([...rows, { 
@@ -125,11 +154,13 @@ export default function Products() {
       quantity: '1', 
       description: '', 
       images: [], 
+      videos: [],
       is_active: true,
       is_master_visible: false,
       variants: '',
       colorConfig: [],
-      sizeConfig: {}
+      sizeConfig: {},
+      discount: '0'
     }]);
   };
 
@@ -146,6 +177,15 @@ export default function Products() {
     if (!files) return;
     const newFiles = Array.from(files);
     setRows(rows.map(row => row.id === id ? { ...row, images: [...row.images, ...newFiles] } : row));
+  };
+
+  const handleVideoChange = (id: string, files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setRows(rows.map(row => row.id === id ? { ...row, videos: [files[0]] } : row));
+  };
+
+  const removeVideo = (rowId: string) => {
+    setRows(rows.map(row => row.id === rowId ? { ...row, videos: [] } : row));
   };
 
   const removeImage = (rowId: string, imageIndex: number) => {
@@ -181,6 +221,7 @@ export default function Products() {
         formData.append('description', row.description);
         formData.append('is_active', String(row.is_active));
         formData.append('is_master_visible', String(row.is_master_visible));
+        formData.append('discount_percentage', row.discount || '0');
         if (row.vendor_id) {
           formData.append('vendor', row.vendor_id);
         }
@@ -190,7 +231,7 @@ export default function Products() {
         const sizeKeys = Object.keys(sizeConfig);
         const colors = (row.colorConfig && row.colorConfig.length > 0) ? row.colorConfig : [];
         
-        let variants = [];
+        const variants = [];
         if (sizeKeys.length > 0) {
           const totalCombos = sizeKeys.length * Math.max(1, colors.length);
           const qtyPerCombo = Math.max(1, Math.floor(parseInt(row.quantity || '1') / totalCombos));
@@ -219,6 +260,9 @@ export default function Products() {
         row.images.forEach((file) => {
           formData.append('images', file);
         });
+        if (row.videos && row.videos.length > 0) {
+          formData.append('videos', row.videos[0]);
+        }
 
         await apiCall('/products/create/', 'POST', formData, true); // true for isFormData
         successCount++;
@@ -232,7 +276,7 @@ export default function Products() {
     if (successCount > 0) {
       toast.success(`${successCount} products uploaded successfully`);
       setIsAddOpen(false);
-      setRows([{ id: '1', name: '', category: '', price: '', quantity: '1', description: '', images: [], is_active: true, is_master_visible: false }]);
+      setRows([{ id: '1', name: '', category: '', price: '', quantity: '1', description: '', images: [], videos: [], is_active: true, is_master_visible: false, variants: '', colorConfig: [], sizeConfig: {}, discount: '0' }]);
       fetchProducts();
     }
     if (failCount > 0) {
@@ -258,7 +302,7 @@ export default function Products() {
     if (product.variants && Array.isArray(product.variants)) {
       product.variants.forEach((v: any) => {
         if (v.size && v.size !== 'Standard') {
-          const match = v.size.match(/^([^\(]+)\s*(?:\((.*)\))?$/);
+          const match = v.size.match(/^([^\\(]+)\s*(?:\((.*)\))?$/);
           if (match) {
             const baseSize = match[1].trim();
             const dim = match[2] ? match[2].trim() : '';
@@ -281,7 +325,9 @@ export default function Products() {
       is_active: product.is_active,
       is_master_visible: product.is_master_visible,
       colorConfig: Array.from(colorSet),
-      sizeConfig
+      sizeConfig,
+      videos: [],
+      discount_percentage: product.discount_percentage?.toString() || '0'
     });
     setIsEditOpen(true);
   };
@@ -301,13 +347,14 @@ export default function Products() {
       formData.append('description', editingProduct.description);
       formData.append('is_active', String(editingProduct.is_active));
       formData.append('is_master_visible', String(editingProduct.is_master_visible));
+      formData.append('discount_percentage', editingProduct.discount_percentage || '0');
 
       let variantsStr = '';
       const sizeConfig = editingProduct.sizeConfig || {};
       const sizeKeys = Object.keys(sizeConfig);
       const colors = (editingProduct.colorConfig && editingProduct.colorConfig.length > 0) ? editingProduct.colorConfig : [];
       
-      let variants = [];
+      const variants = [];
       if (sizeKeys.length > 0) {
         const totalCombos = sizeKeys.length * Math.max(1, colors.length);
         const qtyPerCombo = Math.max(1, Math.floor(parseInt(editingProduct.quantity || '1') / totalCombos));
@@ -329,6 +376,10 @@ export default function Products() {
 
       if (variantsStr) {
         formData.append('variants', variantsStr);
+      }
+      
+      if (editingProduct.videos && editingProduct.videos.length > 0) {
+        formData.append('videos', editingProduct.videos[0]);
       }
       
       await apiCall(`/products/${editingProduct.id}/update/`, 'PUT', formData, true);
@@ -433,7 +484,7 @@ export default function Products() {
                       )}
 
                       <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                        <div className="md:col-span-5 space-y-1.5">
+                        <div className="md:col-span-4 space-y-1.5">
                           <Label className="text-[10px] font-bold uppercase text-muted-foreground">Product Name *</Label>
                           <Input 
                             value={row.name}
@@ -442,7 +493,7 @@ export default function Products() {
                             className="bg-slate-50 border-border/40 focus:bg-white transition-all h-10 font-bold text-primary"
                           />
                         </div>
-                        <div className="md:col-span-3 space-y-1.5">
+                        <div className="md:col-span-2 space-y-1.5">
                           <Label className="text-[10px] font-bold uppercase text-muted-foreground">Category *</Label>
                           <select 
                             className="w-full h-10 px-3 rounded-md border border-border/40 bg-slate-50 text-sm focus:ring-1 focus:ring-primary font-bold text-primary"
@@ -470,6 +521,16 @@ export default function Products() {
                             onChange={e => updateRow(row.id, 'price', e.target.value)}
                             placeholder="0"
                             className="bg-slate-50 border-border/40 h-10 font-black"
+                          />
+                        </div>
+                        <div className="md:col-span-2 space-y-1.5">
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Discount %</Label>
+                          <Input 
+                            type="number"
+                            value={row.discount}
+                            onChange={e => updateRow(row.id, 'discount', e.target.value)}
+                            placeholder="0"
+                            className="bg-slate-50 border-border/40 h-10 font-black text-destructive"
                           />
                         </div>
                       </div>
@@ -596,7 +657,7 @@ export default function Products() {
                              />
                              <Label htmlFor={`master-${row.id}`} className="text-xs font-bold text-muted-foreground cursor-pointer">Show in Master Shop</Label>
                           </div>
-                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Images</Label>
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Media</Label>
                           <div className="grid grid-cols-3 gap-2">
                             {row.images.map((img, idx) => (
                               <div key={idx} className="relative aspect-square rounded-lg border border-dashed border-border overflow-hidden bg-slate-50 group">
@@ -613,9 +674,21 @@ export default function Products() {
                                 </button>
                               </div>
                             ))}
+                            {row.videos && row.videos.length > 0 && (
+                              <div className="relative aspect-square rounded-lg border border-dashed border-border overflow-hidden bg-slate-50 group">
+                                <video src={URL.createObjectURL(row.videos[0])} className="w-full h-full object-cover" />
+                                <div className="absolute top-1 left-1 bg-black/60 text-white text-[8px] px-1 rounded">VIDEO</div>
+                                <button 
+                                  onClick={() => removeVideo(row.id)}
+                                  className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
+                                >
+                                  <Trash2 className="h-4 w-4 text-white" />
+                                </button>
+                              </div>
+                            )}
                             <label className="aspect-square rounded-lg border-2 border-dashed border-border/60 hover:border-primary/50 hover:bg-primary/5 flex flex-col items-center justify-center cursor-pointer transition-all group">
                               <Upload className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
-                              <span className="text-[8px] font-black uppercase tracking-tighter mt-1">Upload</span>
+                              <span className="text-[8px] font-black uppercase tracking-tighter mt-1 text-center">Add<br/>Image</span>
                               <input 
                                 type="file" 
                                 multiple 
@@ -624,6 +697,18 @@ export default function Products() {
                                 onChange={e => handleImageChange(row.id, e.target.files)}
                               />
                             </label>
+                            {(!row.videos || row.videos.length === 0) && (
+                              <label className="aspect-square rounded-lg border-2 border-dashed border-border/60 hover:border-primary/50 hover:bg-primary/5 flex flex-col items-center justify-center cursor-pointer transition-all group">
+                                <Upload className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+                                <span className="text-[8px] font-black uppercase tracking-tighter mt-1 text-center">Add<br/>Video</span>
+                                <input 
+                                  type="file" 
+                                  accept="video/*,video/mp4,video/x-m4v,video/quicktime,video/x-msvideo,video/x-matroska,.mkv,.mov,.avi,.wmv,.flv,.webm,.mp4" 
+                                  className="hidden" 
+                                  onChange={e => handleVideoChange(row.id, e.target.files)}
+                                />
+                              </label>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -700,7 +785,7 @@ export default function Products() {
                           className="bg-slate-50 border-border/40 focus:bg-white transition-all h-10 font-bold text-primary"
                         />
                       </div>
-                      <div className="md:col-span-3 space-y-1.5">
+                      <div className="md:col-span-2 space-y-1.5">
                         <Label className="text-[10px] font-bold uppercase text-muted-foreground">Category *</Label>
                         <select 
                           className="w-full h-10 px-3 rounded-md border border-border/40 bg-slate-50 text-sm focus:ring-1 focus:ring-primary font-bold text-primary"
@@ -727,6 +812,15 @@ export default function Products() {
                           value={editingProduct.price}
                           onChange={e => updateEditProduct('price', e.target.value)}
                           className="bg-slate-50 border-border/40 h-10 font-black"
+                        />
+                      </div>
+                      <div className="md:col-span-2 space-y-1.5">
+                        <Label className="text-[10px] font-bold uppercase text-muted-foreground">Discount %</Label>
+                        <Input 
+                          type="number"
+                          value={editingProduct.discount_percentage}
+                          onChange={e => updateEditProduct('discount_percentage', e.target.value)}
+                          className="bg-slate-50 border-border/40 h-10 font-black text-destructive"
                         />
                       </div>
                     </div>
@@ -843,9 +937,9 @@ export default function Products() {
                         />
                       </div>
                       <div className="md:col-span-4 space-y-1.5">
-                        <Label className="text-[10px] font-bold uppercase text-muted-foreground">Visibility</Label>
-                        <div className="flex flex-col gap-2 pt-2">
-                           <div className="flex items-center gap-2 h-8">
+                        <Label className="text-[10px] font-bold uppercase text-muted-foreground">Visibility & Media</Label>
+                        <div className="flex flex-col gap-4 pt-2">
+                           <div className="flex items-center gap-2 h-5">
                              <Checkbox 
                                id="edit-active" 
                                checked={editingProduct.is_active} 
@@ -853,13 +947,41 @@ export default function Products() {
                              />
                              <Label htmlFor="edit-active" className="text-xs font-bold text-muted-foreground cursor-pointer">Product is Active</Label>
                            </div>
-                           <div className="flex items-center gap-2 h-8">
+                           <div className="flex items-center gap-2 h-5">
                              <Checkbox 
                                id="edit-master" 
                                checked={editingProduct.is_master_visible} 
                                onCheckedChange={(checked) => updateEditProduct('is_master_visible', !!checked)}
                              />
                              <Label htmlFor="edit-master" className="text-xs font-bold text-muted-foreground cursor-pointer">Show in Master Shop</Label>
+                           </div>
+
+                           <div className="space-y-2">
+                             <Label className="text-[10px] font-bold uppercase text-muted-foreground">Video Clip</Label>
+                             {editingProduct.videos && editingProduct.videos.length > 0 ? (
+                               <div className="relative aspect-video rounded-lg overflow-hidden border bg-black group">
+                                 <video src={URL.createObjectURL(editingProduct.videos[0])} className="w-full h-full object-cover" />
+                                 <button 
+                                   onClick={() => updateEditProduct('videos', [])}
+                                   className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
+                                 >
+                                   <Trash2 className="h-5 w-5 text-white" />
+                                 </button>
+                               </div>
+                             ) : (
+                               <label className="flex flex-col items-center justify-center aspect-video rounded-lg border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 cursor-pointer transition-all">
+                                 <Upload className="h-6 w-6 text-muted-foreground mb-1" />
+                                 <span className="text-[10px] font-bold text-muted-foreground">Upload Video</span>
+                                 <input 
+                                   type="file" 
+                                   accept="video/*,video/mp4,video/x-m4v,video/quicktime,video/x-msvideo,video/x-matroska,.mkv,.mov,.avi,.wmv,.flv,.webm,.mp4" 
+                                   className="hidden" 
+                                   onChange={e => {
+                                     if (e.target.files?.[0]) updateEditProduct('videos', [e.target.files[0]]);
+                                   }}
+                                 />
+                               </label>
+                             )}
                            </div>
                         </div>
                       </div>
@@ -920,7 +1042,7 @@ export default function Products() {
                         <div className="flex items-center gap-4">
                           <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-100 border border-border/40 shrink-0 shadow-sm">
                             {product.images && product.images.length > 0 ? (
-                              <img src={product.images[0].image} alt={product.name} className="w-full h-full object-cover" />
+                              <img src={product.images[0]} alt={product.name} className="w-full h-full object-cover" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center">
                                 <Store className="h-5 w-5 text-slate-300" />
@@ -1024,6 +1146,22 @@ export default function Products() {
           )}
         </CardContent>
       </Card>
+
+      {/* Global Upload Loader Overlay */}
+      {submitting && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex flex-col items-center justify-center text-white">
+          <div className="h-16 w-16 border-4 border-primary border-t-transparent rounded-full animate-spin mb-6 shadow-[0_0_20px_rgba(var(--primary),0.5)]" />
+          <h2 className="text-2xl font-black uppercase tracking-widest animate-pulse">Processing Media...</h2>
+          <p className="text-sm font-bold text-white/70 mt-3 max-w-xs text-center leading-relaxed">
+            Please wait while we trim and optimize your videos for the marketplace.
+          </p>
+          <div className="mt-8 flex items-center gap-2">
+            <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce [animation-delay:-0.3s]" />
+            <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce [animation-delay:-0.15s]" />
+            <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

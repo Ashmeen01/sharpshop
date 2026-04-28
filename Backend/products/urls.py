@@ -9,4 +9,6 @@ urlpatterns = [
     path('upload-whatsapp/', views.upload_whatsapp, name='upload_whatsapp'),
     path('categories/', views.category_list, name='category_list'),
     path('categories/create/', views.create_category, name='create_category'),
+    path('reviews/create/', views.create_review, name='create_review'),
+    path('reviews/my-reviews/', views.list_my_reviewed_products, name='list_my_reviewed_products'),
 ]

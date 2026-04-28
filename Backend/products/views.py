@@ -31,14 +31,16 @@ def create_product(request):
     if not hasattr(vendor, 'shop'):
         return Response({'error': 'Shop must be created before uploading products'}, status=status.HTTP_400_BAD_REQUEST)
     
-    data = request.data.copy()
-    if user.is_staff:
-        data['source'] = 'admin'
-        
+    data = request.data
+    
     serializer = ProductSerializer(data=data)
     
     if serializer.is_valid():
-        product = serializer.save(vendor=vendor, shop=vendor.shop)
+        save_kwargs = {'vendor': vendor, 'shop': vendor.shop}
+        if user.is_staff:
+            save_kwargs['source'] = 'admin'
+            
+        product = serializer.save(**save_kwargs)
         
         # Handle multiple images
         images = request.FILES.getlist('images')
@@ -59,6 +61,17 @@ def create_product(request):
                         quantity=int(parts[2].strip())
                     )
             
+        # Handle videos
+        videos = request.FILES.getlist('videos')
+        if videos:
+            import cloudinary.uploader
+            for video in videos:
+                try:
+                    result = cloudinary.uploader.upload(video, resource_type="video", end_offset="30.0", folder="products/videos/")
+                    ProductVideo.objects.create(product=product, video=result['secure_url'])
+                except Exception as e:
+                    print(f"Error uploading video: {e}")
+            
         return Response(ProductSerializer(product).data, status=status.HTTP_201_CREATED)
     
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -75,7 +88,7 @@ def update_product(request, product_id):
     if not user.is_staff and product.vendor != getattr(user, 'vendor_profile', None):
         return Response({'error': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
         
-    data = request.data.copy()
+    data = request.data
     
     serializer = ProductSerializer(product, data=data, partial=True)
     
@@ -98,6 +111,18 @@ def update_product(request, product_id):
                             color=parts[1].strip(),
                             quantity=int(parts[2].strip())
                         )
+                        
+        # Handle videos on update
+        videos = request.FILES.getlist('videos')
+        if videos:
+            product.videos.all().delete()
+            import cloudinary.uploader
+            for video in videos:
+                try:
+                    result = cloudinary.uploader.upload(video, resource_type="video", end_offset="30.0", folder="products/videos/")
+                    ProductVideo.objects.create(product=product, video=result['secure_url'])
+                except Exception as e:
+                    print(f"Error uploading video: {e}")
                         
         return Response(ProductSerializer(product).data, status=status.HTTP_200_OK)
     
@@ -191,7 +216,7 @@ def category_list(request):
     return Response(serializer.data)
 
 @api_view(['POST'])
-@permission_classes([permissions.IsAuthenticated]) # Allow both for now, can restrict to staff later
+@permission_classes([permissions.IsAuthenticated])
 def create_category(request):
     from django.utils.text import slugify
     data = request.data.copy()
@@ -203,3 +228,29 @@ def create_category(request):
         serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+@api_view(['POST'])
+@permission_classes([permissions.IsAuthenticated])
+def create_review(request):
+    from .models import ProductReview
+    from .serializers import ProductReviewSerializer
+    product_id = request.data.get('product')
+    user = request.user
+    
+    # Check if user already reviewed this product
+    if ProductReview.objects.filter(product_id=product_id, user=user).exists():
+        return Response({'error': 'You have already reviewed this product'}, status=status.HTTP_400_BAD_REQUEST)
+        
+    serializer = ProductReviewSerializer(data=request.data)
+    if serializer.is_valid():
+        serializer.save(user=user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def list_my_reviewed_products(request):
+    from .models import ProductReview
+    # Returns a list of product IDs that the user has reviewed
+    reviewed_ids = ProductReview.objects.filter(user=request.user).values_list('product_id', flat=True)
+    return Response(list(reviewed_ids))

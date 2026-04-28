@@ -3,21 +3,39 @@ import { ProductCard } from './ProductCard';
 import { apiCall } from '@/lib/api';
 import { Skeleton } from '@/components/ui/skeleton';
 
+interface Product {
+  id: number;
+  name: string;
+  price: string;
+  image: string;
+  images: string[];
+  vendor_id: string;
+  vendor_name: string;
+  quantity?: number;
+  discount?: number;
+}
+
 export function FeaturedProducts() {
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(15);
+
+  const fetchProducts = async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const data = await apiCall('/marketplace/products/public/', 'GET');
+      setProducts(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Failed to fetch featured products:', error);
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const data = await apiCall('/marketplace/products/public/', 'GET');
-        setProducts(data);
-      } catch (error) {
-        console.error('Failed to fetch featured products:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchProducts();
   }, []);
 
@@ -40,8 +58,26 @@ export function FeaturedProducts() {
     );
   }
 
+  if (error) {
+    return (
+      <section className="py-6">
+        <div className="container-main">
+          <div className="text-center py-12 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50">
+            <p className="text-sm font-bold text-slate-400 mb-3">Could not load products</p>
+            <button
+              onClick={fetchProducts}
+              className="text-xs font-black uppercase tracking-widest text-primary border border-primary/30 rounded-full px-6 py-2 hover:bg-primary hover:text-white transition-all"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   if (products.length === 0) {
-    return null; // Don't show section if empty
+    return null; // No products in marketplace yet
   }
 
   return (
@@ -57,24 +93,35 @@ export function FeaturedProducts() {
           </a>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 md:gap-6">
-          {products.slice(0, 10).map(product => (
+          {products.slice(0, visibleCount).map(product => (
             <ProductCard 
               key={product.id} 
-              id={product.id}
+              id={product.id.toString()}
               name={product.name}
               price={parseFloat(product.price)}
               image={product.image}
               previewImages={product.images}
-              vendorId={product.vendor_id}
+              vendorId={product.vendor_id.toString()}
               vendorName={product.vendor_name}
-              isPremium={true} // Since it's on Master Shop
+              isPremium={true} 
+              quantity={product.quantity}
+              discount={product.discount}
             />
           ))}
         </div>
         <div className="mt-8 flex justify-center">
-          <a href="/category/all" className="inline-flex items-center justify-center rounded-full text-sm font-bold transition-all border-2 border-primary text-primary hover:bg-primary hover:text-white h-10 px-8">
-            Explore Marketplace
-          </a>
+          {visibleCount < products.length ? (
+            <button 
+              onClick={() => setVisibleCount(prev => prev + 15)}
+              className="inline-flex items-center justify-center rounded-full text-sm font-bold transition-all border-2 border-primary text-primary hover:bg-primary hover:text-white h-10 px-8"
+            >
+              Show More
+            </button>
+          ) : (
+            <a href="/category/all" className="inline-flex items-center justify-center rounded-full text-sm font-bold transition-all border-2 border-primary text-primary hover:bg-primary hover:text-white h-10 px-8">
+              Explore Marketplace
+            </a>
+          )}
         </div>
       </div>
     </section>

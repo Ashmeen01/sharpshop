@@ -16,36 +16,50 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { toast } from 'sonner';
+import { apiCall } from '@/lib/api';
+import { useEffect } from 'react';
 
-const initialPayments = [
-  { id: 'PAY-001', shop: 'TechZone Store', amount: 450000, fee: 13500, net: 436500, method: 'Monnify', status: 'Paid', date: '2024-01-20', reference: 'MNF-2024012001', customerEmail: 'john@email.com' },
-  { id: 'PAY-002', shop: 'Fashion Hub', amount: 120000, fee: 3600, net: 116400, method: 'Monnify', status: 'Pending', date: '2024-01-20', reference: 'MNF-2024012002', customerEmail: 'sarah@email.com' },
-  { id: 'PAY-003', shop: 'Home Essentials', amount: 320000, fee: 9600, net: 310400, method: 'Monnify', status: 'Paid', date: '2024-01-19', reference: 'MNF-2024011901', customerEmail: 'mike@email.com' },
-  { id: 'PAY-004', shop: 'Beauty Glow', amount: 280000, fee: 8400, net: 271600, method: 'Monnify', status: 'Paid', date: '2024-01-18', reference: 'MNF-2024011801', customerEmail: 'grace@email.com' },
-  { id: 'PAY-005', shop: 'Sports Max', amount: 95000, fee: 2850, net: 92150, method: 'Bank Transfer', status: 'Failed', date: '2024-01-18', reference: 'BNK-2024011801', customerEmail: 'chidi@email.com' },
-  { id: 'PAY-006', shop: 'Gadget Kings', amount: 150000, fee: 4500, net: 145500, method: 'Monnify', status: 'Paid', date: '2024-01-17', reference: 'MNF-2024011701', customerEmail: 'bayo@email.com' },
-  { id: 'PAY-007', shop: 'Pet Paradise', amount: 50000, fee: 1500, net: 48500, method: 'Monnify', status: 'Pending', date: '2024-01-17', reference: 'MNF-2024011702', customerEmail: 'amaka@email.com' },
-  { id: 'PAY-008', shop: 'Organic Eats', amount: 220000, fee: 6600, net: 213400, method: 'Monnify', status: 'Paid', date: '2024-01-16', reference: 'MNF-2024011601', customerEmail: 'tunde@email.com' },
-  { id: 'PAY-009', shop: 'Auto Spark', amount: 85000, fee: 2550, net: 82450, method: 'Bank Transfer', status: 'Paid', date: '2024-01-15', reference: 'BNK-2024011501', customerEmail: 'ike@email.com' },
-  { id: 'PAY-010', shop: 'Book Nook', amount: 45000, fee: 1350, net: 43650, method: 'Monnify', status: 'Paid', date: '2024-01-15', reference: 'MNF-2024011502', customerEmail: 'sade@email.com' },
-  { id: 'PAY-011', shop: 'TechZone Store', amount: 300000, fee: 9000, net: 291000, method: 'Monnify', status: 'Paid', date: '2024-01-14', reference: 'MNF-2024011401', customerEmail: 'john@email.com' },
-  { id: 'PAY-012', shop: 'Fashion Hub', amount: 75000, fee: 2250, net: 72750, method: 'Monnify', status: 'Failed', date: '2024-01-14', reference: 'MNF-2024011402', customerEmail: 'sarah@email.com' },
-];
-
-type Payment = typeof initialPayments[0];
+interface Payment {
+  id: string | number;
+  reference: string;
+  user_name: string;
+  vendor_name: string;
+  amount: string | number;
+  status: string;
+  created_at: string;
+  payment_type?: string;
+  provider?: string;
+  plan_name?: string;
+}
 
 export default function AdminPayments() {
-  const [payments, setPayments] = useState(initialPayments);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewPayment, setViewPayment] = useState<Payment | null>(null);
   const [statusPayment, setStatusPayment] = useState<Payment | null>(null);
   const [newStatus, setNewStatus] = useState('');
 
+  const fetchPayments = async () => {
+    try {
+      const data = await apiCall('/payments/admin/list/', 'GET');
+      setPayments(data);
+    } catch (err) {
+      toast.error('Failed to load payments');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPayments();
+  }, []);
+
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
   const filteredPayments = payments.filter(p =>
-    p.id.toLowerCase().includes(searchQuery.toLowerCase()) || p.shop.toLowerCase().includes(searchQuery.toLowerCase())
+    (p.reference || '').toLowerCase().includes(searchQuery.toLowerCase()) || p.vendor_name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const totalPages = Math.ceil(filteredPayments.length / itemsPerPage);
@@ -54,18 +68,21 @@ export default function AdminPayments() {
     currentPage * itemsPerPage
   );
 
-  const totalPaid = payments.filter(p => p.status === 'Paid').reduce((sum, p) => sum + p.amount, 0);
-  const totalFees = payments.filter(p => p.status === 'Paid').reduce((sum, p) => sum + p.fee, 0);
+  const totalCollected = filteredPayments.reduce((sum, p) => sum + parseFloat(p.amount), 0);
 
-  const handleStatusUpdate = () => {
-    if (!statusPayment || !newStatus) return;
-    setPayments(prev => prev.map(p => p.id === statusPayment.id ? { ...p, status: newStatus } : p));
-    setStatusPayment(null);
-    setNewStatus('');
-    toast.success('Payment status updated');
+  const handleStatusUpdate = async () => {
+    if (!statusPayment || newStatus !== 'Paid') return;
+    try {
+      await apiCall(`/payments/admin/verify/${statusPayment.reference}/`, 'POST');
+      toast.success('Payment verified and service activated!');
+      fetchPayments();
+      setStatusPayment(null);
+    } catch (err) {
+      toast.error('Failed to update status');
+    }
   };
 
-  const statusColor = (s: string) => s === 'Paid' ? 'bg-green-500' : s === 'Pending' ? 'bg-yellow-500' : 'bg-red-500';
+  const statusColor = (s: string) => s.toLowerCase() === 'paid' ? 'bg-green-500' : s.toLowerCase() === 'pending' ? 'bg-yellow-500' : 'bg-red-500';
 
   return (
     <div className="space-y-6">
@@ -105,17 +122,19 @@ export default function AdminPayments() {
             <TableBody>
               {paginatedPayments.map((payment) => (
                 <TableRow key={payment.id}>
-                  <TableCell className="text-primary">{payment.id}</TableCell>
-                  <TableCell>{payment.shop}</TableCell>
-                  <TableCell>₦{payment.amount.toLocaleString()}</TableCell>
-                  <TableCell className="text-muted-foreground">₦{payment.fee.toLocaleString()}</TableCell>
-                  <TableCell>₦{payment.net.toLocaleString()}</TableCell>
-                  <TableCell><Badge variant="outline">{payment.method}</Badge></TableCell>
+                  <TableCell className="text-primary font-bold">{payment.reference}</TableCell>
+                  <TableCell>{payment.user_name}</TableCell>
+                  <TableCell>₦{parseFloat(payment.amount as string).toLocaleString()}</TableCell>
+                  <TableCell className="text-muted-foreground uppercase text-[10px] font-bold">{payment.payment_type}</TableCell>
+                  <TableCell className="italic text-xs">{new Date(payment.created_at).toLocaleDateString()}</TableCell>
+                  <TableCell><Badge variant="outline">{payment.provider}</Badge></TableCell>
                   <TableCell><Badge className={statusColor(payment.status)}>{payment.status}</Badge></TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
                       <Button variant="ghost" size="icon" onClick={() => setViewPayment(payment)}><Eye className="h-4 w-4" /></Button>
-                      <Button variant="ghost" size="icon" onClick={() => { setStatusPayment(payment); setNewStatus(payment.status); }}><RefreshCw className="h-4 w-4" /></Button>
+                      {payment.status.toLowerCase() !== 'paid' && (
+                        <Button variant="ghost" size="icon" onClick={() => { setStatusPayment(payment); setNewStatus('Paid'); }}><RefreshCw className="h-4 w-4" /></Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -123,12 +142,10 @@ export default function AdminPayments() {
             </TableBody>
             <TableFooter>
               <TableRow className="bg-muted/50">
-                <TableCell className="text-primary uppercase">Platform Totals</TableCell>
+                <TableCell className="text-primary uppercase font-black italic">Platform Totals</TableCell>
                 <TableCell colSpan={1} />
-                <TableCell className="text-primary">₦{payments.reduce((sum, p) => sum + p.amount, 0).toLocaleString()}</TableCell>
-                <TableCell className="text-destructive">₦{payments.reduce((sum, p) => sum + p.fee, 0).toLocaleString()}</TableCell>
-                <TableCell className="text-primary text-lg">₦{payments.reduce((sum, p) => sum + p.net, 0).toLocaleString()}</TableCell>
-                <TableCell colSpan={3} />
+                <TableCell className="text-primary text-lg font-black">₦{payments.reduce((sum, p) => sum + parseFloat(p.amount as string), 0).toLocaleString()}</TableCell>
+                <TableCell colSpan={5} />
               </TableRow>
             </TableFooter>
           </Table>
@@ -173,16 +190,13 @@ export default function AdminPayments() {
           <DialogHeader><DialogTitle>Payment Details</DialogTitle></DialogHeader>
           {viewPayment && (
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div><p className="text-muted-foreground">Payment ID</p><p className="font-medium">{viewPayment.id}</p></div>
-              <div><p className="text-muted-foreground">Reference</p><p className="font-medium">{viewPayment.reference}</p></div>
-              <div><p className="text-muted-foreground">Shop</p><p className="font-medium">{viewPayment.shop}</p></div>
-              <div><p className="text-muted-foreground">Customer</p><p className="font-medium">{viewPayment.customerEmail}</p></div>
-              <div><p className="text-muted-foreground">Amount</p><p className="font-medium">₦{viewPayment.amount.toLocaleString()}</p></div>
-              <div><p className="text-muted-foreground">Fee (3%)</p><p className="font-medium">₦{viewPayment.fee.toLocaleString()}</p></div>
-              <div><p className="text-muted-foreground">Net Amount</p><p className="font-medium">₦{viewPayment.net.toLocaleString()}</p></div>
-              <div><p className="text-muted-foreground">Method</p><Badge variant="outline">{viewPayment.method}</Badge></div>
-              <div><p className="text-muted-foreground">Status</p><Badge className={statusColor(viewPayment.status)}>{viewPayment.status}</Badge></div>
-              <div><p className="text-muted-foreground">Date</p><p className="font-medium">{viewPayment.date}</p></div>
+              <div><p className="text-muted-foreground font-bold uppercase text-[10px]">Reference</p><p className="font-black italic">{viewPayment.reference}</p></div>
+              <div><p className="text-muted-foreground font-bold uppercase text-[10px]">Type</p><p className="font-medium uppercase">{viewPayment.payment_type}</p></div>
+              <div><p className="text-muted-foreground font-bold uppercase text-[10px]">User</p><p className="font-medium">{viewPayment.user_name}</p></div>
+              <div><p className="text-muted-foreground font-bold uppercase text-[10px]">Amount</p><p className="font-black">₦{parseFloat(viewPayment.amount as string).toLocaleString()}</p></div>
+              <div><p className="text-muted-foreground font-bold uppercase text-[10px]">Method</p><Badge variant="outline">{viewPayment.provider}</Badge></div>
+              <div><p className="text-muted-foreground font-bold uppercase text-[10px]">Status</p><Badge className={statusColor(viewPayment.status)}>{viewPayment.status}</Badge></div>
+              <div><p className="text-muted-foreground font-bold uppercase text-[10px]">Date</p><p className="font-medium">{new Date(viewPayment.created_at).toLocaleString()}</p></div>
             </div>
           )}
         </DialogContent>

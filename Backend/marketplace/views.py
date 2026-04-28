@@ -24,6 +24,18 @@ def public_product_list(request):
     if category_slug:
         products = products.filter(category__slug=category_slug)
 
+    vendor_id = request.query_params.get('vendor_id')
+    if vendor_id:
+        products = products.filter(vendor_id=vendor_id)
+
+    min_price = request.query_params.get('min_price')
+    if min_price:
+        products = products.filter(price__gte=min_price)
+
+    max_price = request.query_params.get('max_price')
+    if max_price:
+        products = products.filter(price__lte=max_price)
+
     search = request.query_params.get('search')
     if search:
         products = products.filter(name__icontains=search)
@@ -41,6 +53,8 @@ def public_product_list(request):
         'id': p.id,
         'name': p.name,
         'price': str(p.price),
+        'quantity': p.quantity,
+        'discount': getattr(p, 'discount_percentage', 0),
         'image': request.build_absolute_uri(p.images.first().image.url) if p.images.exists() else None,
         'images': [request.build_absolute_uri(img.image.url) for img in p.images.all()],
         'vendor_name': p.vendor.business_name,
@@ -67,12 +81,13 @@ def public_product_detail(request, product_id):
         'description': product.description,
         'price': str(product.price),
         'quantity': product.quantity,
+        'discount': getattr(product, 'discount_percentage', 0),
         'category': product.category.name if product.category else None,
         'category_slug': product.category.slug if product.category else None,
         'vendor_name': product.vendor.business_name,
         'vendor_id': product.vendor.id,
         'images': [request.build_absolute_uri(img.image.url) for img in product.images.all()],
-        'videos': [request.build_absolute_uri(vid.video.url) for vid in product.videos.all()],
+        'videos': [{'id': vid.id, 'video': vid.video} for vid in product.videos.all()],
         'variants': [{
             'size': v.size,
             'color': v.color,

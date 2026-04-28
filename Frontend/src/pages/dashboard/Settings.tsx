@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Save, MessageCircle, CreditCard, Store, User, Power, PowerOff } from 'lucide-react';
+import { Save, MessageCircle, CreditCard, Store, User, Power, PowerOff, Upload, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,10 +10,23 @@ import { Switch } from '@/components/ui/switch';
 import { apiCall } from '@/lib/api';
 import { toast } from 'sonner';
 
+interface ShopSettings {
+  name: string;
+  phone: string;
+  whatsapp_number: string | null;
+  email: string;
+  address: string;
+  description: string;
+  logo: string | null;
+  is_active: boolean;
+}
+
 export default function Settings() {
   const [isSaving, setIsSaving] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [shopData, setShopData] = useState<any>(null);
+  const [shopData, setShopData] = useState<ShopSettings | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
   const fetchShopSettings = async () => {
     setLoading(true);
@@ -24,8 +37,16 @@ export default function Settings() {
         const details = await apiCall(`/vendors/shop/public/${status.shop_slug}/`, 'GET');
         setShopData({
           ...details,
+          name: details.name,
+          phone: details.phone,
+          whatsapp_number: details.whatsapp_number,
+          email: details.email,
+          address: details.address,
+          description: details.description,
+          logo: details.logo,
           is_active: status.shop_is_active
         });
+        if (details.logo) setLogoPreview(details.logo);
       }
     } catch (err) {
       console.error("Failed to load settings", err);
@@ -42,20 +63,38 @@ export default function Settings() {
     e.preventDefault();
     setIsSaving(true);
     try {
-      await apiCall('/vendors/shop/create/', 'PATCH', {
-        shop_name: shopData.name,
-        phone: shopData.phone,
-        email: shopData.email,
-        address: shopData.address,
-        description: shopData.description,
-        is_active: shopData.is_active
-      });
+      const formData = new FormData();
+      formData.append('shop_name', shopData.name || '');
+      formData.append('phone', shopData.phone || '');
+      formData.append('whatsapp_number', shopData.whatsapp_number || '');
+      formData.append('email', shopData.email || '');
+      formData.append('address', shopData.address || '');
+      formData.append('description', shopData.description || '');
+      formData.append('is_active', String(shopData.is_active));
+      
+      if (logoFile) {
+        formData.append('logo', logoFile);
+      }
+
+      await apiCall('/vendors/shop/create/', 'PATCH', formData);
       toast.success('Shop settings updated successfully');
       fetchShopSettings();
     } catch (error) {
       toast.error('Failed to update shop');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setLogoFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setLogoPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
     }
   };
 
@@ -107,29 +146,83 @@ export default function Settings() {
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleSaveShop} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="shopName">Store Name</Label>
-                    <Input 
-                      id="shopName" 
-                      value={shopData?.name || ''} 
-                      onChange={e => setShopData({...shopData, name: e.target.value})}
-                    />
+                  <div className="flex flex-col md:flex-row gap-6 items-start">
+                    <div className="space-y-4 shrink-0">
+                      <Label>Store Logo</Label>
+                      <div className="relative group">
+                        <div className="w-32 h-32 rounded-2xl bg-slate-100 border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden transition-all group-hover:border-primary/50">
+                          {logoPreview ? (
+                            <img src={logoPreview} alt="Logo" className="w-full h-full object-cover" />
+                          ) : (
+                            <Upload className="h-8 w-8 text-slate-400" />
+                          )}
+                        </div>
+                        <input 
+                          type="file" 
+                          id="logo-upload" 
+                          className="hidden" 
+                          accept="image/*"
+                          onChange={handleLogoChange}
+                        />
+                        <Button 
+                          type="button"
+                          variant="secondary" 
+                          size="sm" 
+                          className="absolute -bottom-2 -right-2 h-8 w-8 rounded-full p-0 shadow-lg"
+                          onClick={() => document.getElementById('logo-upload')?.click()}
+                        >
+                          <Upload className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="flex-1 space-y-4 w-full">
+                      <div className="space-y-2">
+                        <Label htmlFor="shopName">Store Name</Label>
+                        <Input 
+                          id="shopName" 
+                          placeholder="e.g. Maimoon Phone Repair & Accessories"
+                          value={shopData?.name || ''} 
+                          onChange={e => setShopData({...shopData, name: e.target.value})}
+                          className="h-11"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="email">Public Email</Label>
+                        <Input 
+                          id="email" 
+                          type="email"
+                          placeholder="shop@example.com"
+                          value={shopData?.email || ''} 
+                          onChange={e => setShopData({...shopData, email: e.target.value})}
+                          className="h-11"
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                     <div className="space-y-2">
-                      <Label htmlFor="phone">Business Phone</Label>
+                      <Label htmlFor="phone" className="flex items-center gap-2">
+                        <Phone className="h-3.5 w-3.5" /> Call Number
+                      </Label>
                       <Input 
                         id="phone" 
+                        placeholder="0800 000 0000"
                         value={shopData?.phone || ''} 
                         onChange={e => setShopData({...shopData, phone: e.target.value})}
+                        className="h-11"
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="email">Public Email</Label>
+                      <Label htmlFor="whatsapp" className="flex items-center gap-2">
+                        <MessageCircle className="h-3.5 w-3.5 text-green-600" /> WhatsApp Number (Optional)
+                      </Label>
                       <Input 
-                        id="email" 
-                        value={shopData?.email || ''} 
-                        onChange={e => setShopData({...shopData, email: e.target.value})}
+                        id="whatsapp" 
+                        placeholder="0800 000 0000"
+                        value={shopData?.whatsapp_number || ''} 
+                        onChange={e => setShopData({...shopData, whatsapp_number: e.target.value})}
+                        className="h-11 border-green-100 focus-visible:ring-green-500"
                       />
                     </div>
                   </div>
@@ -192,24 +285,34 @@ export default function Settings() {
         <TabsContent value="whatsapp">
           <Card className="border-border/50 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg font-black text-primary">WhatsApp Ordering</CardTitle>
-              <CardDescription>Direct-to-chat ordering settings.</CardDescription>
+              <CardTitle className="text-lg font-black text-primary">WhatsApp Strategy</CardTitle>
+              <CardDescription>Configure how customers interact with you via WhatsApp.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="whatsapp">WhatsApp Number</Label>
-                <Input id="whatsapp" defaultValue="+234 812 345 6789" placeholder="+234..." className="h-11" />
-                <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-tight">Include country code. Customers will message this number.</p>
+            <CardContent className="space-y-6">
+              <div className="p-4 bg-green-50 rounded-xl border border-green-100 flex gap-4 items-start">
+                <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center shrink-0">
+                  <MessageCircle className="h-5 w-5 text-green-600" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-green-900 text-sm">Direct-to-Chat Shopping</h4>
+                  <p className="text-xs text-green-700 mt-1">
+                    The WhatsApp number you set in <strong>Store Identity</strong> will be used for all "Chat with Vendor" buttons on your shop page.
+                  </p>
+                </div>
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="welcomeMsg">Auto-Welcome Template</Label>
                 <Textarea 
                   id="welcomeMsg" 
-                  rows={3} 
+                  rows={4} 
+                  placeholder="Hello! I'm interested in your products..."
                   defaultValue="Hello! Thanks for shopping with us. How can I help you today?" 
+                  className="resize-none"
                 />
+                <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-tight">This message will be pre-filled when a customer clicks your WhatsApp link.</p>
               </div>
-              <Button onClick={() => toast.success("WhatsApp synced")} className="font-bold">
+              <Button onClick={() => toast.success("WhatsApp template saved")} className="font-bold h-11 px-8">
                 <Save className="h-4 w-4 mr-2" /> Sync Template
               </Button>
             </CardContent>

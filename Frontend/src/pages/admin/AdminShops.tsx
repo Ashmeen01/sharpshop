@@ -23,12 +23,29 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 
+interface Shop {
+  id: number;
+  shop_name: string;
+  slug: string;
+  logo: string | null;
+  vendor_name: string;
+  vendor_email: string;
+  is_verified: boolean;
+  is_active: boolean;
+  is_premium: boolean;
+  products_count: number;
+  phone: string;
+  email: string;
+  address: string;
+  description: string;
+}
+
 export default function AdminShops() {
-  const [shops, setShops] = useState<any[]>([]);
+  const [shops, setShops] = useState<Shop[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [selectedShop, setSelectedShop] = useState<any>(null);
+  const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const itemsPerPage = 10;
@@ -58,7 +75,7 @@ export default function AdminShops() {
     fetchShops();
   }, []);
 
-  const handleToggleStatus = async (shop: any) => {
+  const handleToggleStatus = async (shop: Shop) => {
     try {
       await apiCall(`/vendors/admin/shops/${shop.id}/`, 'PATCH', { is_active: !shop.is_active });
       toast.success(`Shop ${shop.is_active ? 'deactivated' : 'activated'} successfully`);
@@ -68,7 +85,7 @@ export default function AdminShops() {
     }
   };
 
-  const handleEditClick = (shop: any) => {
+  const handleEditClick = (shop: Shop) => {
     setSelectedShop(shop);
     setEditForm({
       shop_name: shop.shop_name,

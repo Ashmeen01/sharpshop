@@ -55,7 +55,7 @@ export default function SignIn() {
       clearInterval(timer);
       clearInterval(imgTimer);
     };
-  }, []);
+  }, [adverts.length]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,20 +68,21 @@ export default function SignIn() {
       });
 
       if (response.access) {
-        localStorage.setItem('access_token', response.access);
+        sessionStorage.setItem('access_token', response.access);
         if (response.refresh) {
-          localStorage.setItem('refresh_token', response.refresh);
+          sessionStorage.setItem('refresh_token', response.refresh);
         }
         if (response.user) {
-          localStorage.setItem('user_info', JSON.stringify(response.user));
+          sessionStorage.setItem('user_info', JSON.stringify(response.user));
         }
         showToast.success('Welcome back! 🙌', 'Login successful. Redirecting you now...');
-        navigate('/');
+        window.location.href = '/';
       } else {
         throw new Error('Invalid response from server');
       }
-    } catch (err: any) {
-      showToast.error('Login Failed', err.message || 'Invalid credentials. Please try again.');
+    } catch (err: unknown) {
+      const error = err as Error;
+      showToast.error('Login Failed', error.message || 'Invalid credentials. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -151,7 +152,7 @@ export default function SignIn() {
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between ml-1">
                           <Label htmlFor="password" className="text-[11px] font-bold uppercase text-muted-foreground">Password</Label>
-                          <Link to="/forgot-password" size="sm" className="text-[11px] font-bold text-primary hover:text-primary/70 transition-colors">
+                          <Link to="/forgot-password"  className="text-[11px] font-bold text-primary hover:text-primary/70 transition-colors">
                             RECOVERY
                           </Link>
                         </div>

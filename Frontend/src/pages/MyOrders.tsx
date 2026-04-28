@@ -1,218 +1,378 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { MasterNavbar } from '@/components/layout/MasterNavbar';
 import { Footer } from '@/components/layout/Footer';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Search, Package, Truck, CheckCircle, Clock, XCircle, Eye } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
+import { 
+  Search, Package, Star, User, Ticket, Wallet, Store, 
+  History, MapPin, ShieldCheck, Key, Bell, ChevronRight, 
+  ChevronDown, MessageSquare, LayoutDashboard, ShoppingBag,
+  Filter, ArrowUpDown, Calendar, ExternalLink
+} from 'lucide-react';
 import { apiCall } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { cn } from '@/lib/utils';
+import { ReviewModal } from '@/components/products/ReviewModal';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
-const statusConfig = {
-  Pending: { icon: Clock, color: 'bg-yellow-500', text: 'text-yellow-600' },
-  Processing: { icon: Package, color: 'bg-blue-500', text: 'text-blue-600' },
-  Shipped: { icon: Truck, color: 'bg-purple-500', text: 'text-purple-600' },
-  Delivered: { icon: CheckCircle, color: 'bg-green-500', text: 'text-green-600' },
-  Cancelled: { icon: XCircle, color: 'bg-red-500', text: 'text-red-600' },
-};
+interface OrderItem {
+  product: number;
+  product_name: string;
+  product_image: string;
+  quantity: number;
+  price: string;
+  size?: string;
+  color?: string;
+}
 
-const statusFlow = ['Pending', 'Processing', 'Shipped', 'Delivered'];
+interface Order {
+  id: string | number;
+  status: string;
+  created_at: string;
+  total_amount: string;
+  items: OrderItem[];
+}
+
+const sidebarItems = [
+  { id: 'orders', label: 'My Orders', icon: ShoppingBag, active: true },
+  { id: 'reviews', label: 'My Reviews', icon: Star },
+  { id: 'profile', label: 'Profile', icon: User },
+  { id: 'coupons', label: 'Offers', icon: Ticket },
+  { id: 'credit', label: 'Wallet', icon: Wallet },
+  { id: 'history', label: 'History', icon: History },
+  { id: 'addresses', label: 'Addresses', icon: MapPin },
+  { id: 'security', label: 'Security', icon: ShieldCheck },
+  { id: 'notifications', label: 'Inbox', icon: Bell },
+];
 
 export default function MyOrders() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
-  const [orders, setOrders] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState('All');
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [reviewedProductIds, setReviewedProductIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
+  const [visibleCount, setVisibleCount] = useState(10);
+  
+  // Review Modal State
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [productToReview, setProductToReview] = useState<{ id: number; name: string } | null>(null);
+
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchOrders = async () => {
-      try {
-        const data = await apiCall('/orders/my-orders/', 'GET');
-        setOrders(data);
-      } catch (error) {
-        console.error('Failed to fetch orders', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    if (user) {
+    setVisibleCount(10);
+  }, [activeTab, searchQuery]);
+
+  const fetchOrders = useCallback(async () => {
+    try {
+      const [ordersData, reviewedData] = await Promise.all([
+        apiCall('/orders/my-orders/', 'GET'),
+        apiCall('/products/reviews/my-reviews/', 'GET')
+      ]);
+      setOrders(ordersData);
+      setReviewedProductIds(reviewedData);
+    } catch (error) {
+      console.error('Failed to fetch orders or reviews', error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authLoading) return; // Wait for auth to finish loading
+    if (user === null) {
+      setLoading(false);
+      navigate('/signin');
+    } else {
       fetchOrders();
     }
-  }, [user]);
+  }, [user, authLoading, fetchOrders, navigate]);
 
-  const filteredOrders = (Array.isArray(orders) ? orders : []).filter(o =>
-    (o.id?.toString() || '').includes(searchQuery.toLowerCase()) ||
-    o.items?.some((i: any) => (i.product_name?.toLowerCase() || '').includes(searchQuery.toLowerCase()))
-  );
+  const handleOpenReview = useCallback((product: { id: number; name: string }) => {
+    setProductToReview(product);
+    setReviewModalOpen(true);
+  }, []);
+
+  // Refactored useEffect to handle auto-review
+  useEffect(() => {
+    if (user && orders.length > 0 && reviewedProductIds.length >= 0) {
+       const params = new URLSearchParams(window.location.search);
+       if (params.get('review') === 'true') {
+         // Find first product that hasn't been reviewed
+         for (const order of orders) {
+           for (const item of order.items) {
+             if (!reviewedProductIds.includes(item.product)) {
+               handleOpenReview({ id: item.product, name: item.product_name });
+               // Remove param to avoid re-opening
+               navigate(window.location.pathname, { replace: true });
+               return;
+             }
+           }
+         }
+       }
+    }
+  }, [user, orders, reviewedProductIds, navigate, handleOpenReview]);
+
+  const filteredOrders = (Array.isArray(orders) ? orders : [])
+    .filter(o => {
+      if (activeTab === 'All') return true;
+      if (activeTab === 'Collected') return o.status === 'Processing' || o.status === 'Shipped' || o.status === 'Collected';
+      if (activeTab === 'Delivered') return o.status === 'Delivered';
+      return o.status === activeTab;
+    })
+    .filter(o =>
+      (o.id?.toString() || '').includes(searchQuery.toLowerCase()) ||
+      o.items?.some((i) => (i.product_name?.toLowerCase() || '').includes(searchQuery.toLowerCase()))
+    );
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'Delivered':
+        return <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none font-bold px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">Delivered</Badge>;
+      case 'Shipped':
+      case 'Collected':
+      case 'Processing':
+        return <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 border-none font-bold px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">Collected</Badge>;
+      case 'Pending':
+        return <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-none font-bold px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">Pending</Badge>;
+      default:
+        return <Badge className="bg-slate-100 text-slate-700 hover:bg-slate-100 border-none font-bold px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">{status}</Badge>;
+    }
+  };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col font-outfit bg-white selection:bg-primary/10">
       <MasterNavbar />
-      <main className="flex-1 bg-secondary/20">
-        <div className="container-main py-8">
-          <h1 className="text-2xl font-bold mb-2">My Orders</h1>
-          <p className="text-muted-foreground mb-6">Track and manage your orders</p>
-
-          {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
-            {Object.entries(statusConfig).map(([status, cfg]) => {
-              const count = orders.filter(o => o.status === status).length;
-              return (
-                <Card key={status}>
-                  <CardContent className="pt-4 pb-4 flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-full ${cfg.color} flex items-center justify-center`}>
-                      <cfg.icon className="h-4 w-4 text-white" />
+      
+      <main className="flex-1">
+        {/* Hero Header */}
+        <div className="bg-slate-50 border-b border-slate-100">
+            <div className="container-main py-12">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+                    <div className="space-y-1">
+                        <h1 className="text-4xl font-black text-slate-900 tracking-tight">Order Ledger</h1>
+                        <p className="text-slate-500 font-medium text-lg">Detailed history of your marketplace interactions.</p>
                     </div>
-                    <div>
-                      <p className="text-lg font-bold">{count}</p>
-                      <p className="text-xs text-muted-foreground">{status}</p>
+                    <div className="flex items-center gap-3">
+                        <div className="bg-white px-4 py-2 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-2">
+                            <ShoppingBag className="h-4 w-4 text-primary" />
+                            <span className="text-sm font-black text-slate-900">{orders.length} Total</span>
+                        </div>
+                        <div className="bg-white px-4 py-2 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-2">
+                            <Calendar className="h-4 w-4 text-slate-400" />
+                            <span className="text-sm font-bold text-slate-900">2026 Archive</span>
+                        </div>
                     </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+                </div>
+            </div>
+        </div>
 
-          {/* Search */}
-          <Card>
-            <CardHeader>
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <CardTitle>Order History</CardTitle>
-                <div className="relative w-full sm:w-64">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
+        <div className="container-main py-10">
+          <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-12">
+            {/* Minimalist Sidebar */}
+            <aside className="hidden lg:block space-y-1">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4 ml-4">Personal Hub</p>
+              {sidebarItems.map((item) => (
+                <div 
+                  key={item.id}
+                  className={cn(
+                    "flex items-center gap-4 px-4 py-3 rounded-2xl transition-all cursor-pointer group",
+                    item.active 
+                      ? "bg-primary text-white shadow-lg shadow-primary/20" 
+                      : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  )}
+                >
+                  <item.icon className={cn(
+                    "h-5 w-5",
+                    item.active ? "text-white" : "text-slate-400 group-hover:text-primary transition-colors"
+                  )} />
+                  <span className="text-sm font-bold">{item.label}</span>
+                </div>
+              ))}
+            </aside>
+
+            {/* Premium Table Content */}
+            <div className="space-y-8">
+              {/* Controls */}
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-slate-50/50 p-4 rounded-[2rem] border border-slate-100">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-auto">
+                  <TabsList className="bg-white rounded-2xl p-1 shadow-sm border border-slate-100">
+                    {['All', 'Collected', 'Delivered'].map(tab => (
+                      <TabsTrigger 
+                        key={tab} 
+                        value={tab}
+                        className="rounded-xl px-6 py-2 text-xs font-black uppercase tracking-widest data-[state=active]:bg-primary data-[state=active]:text-white transition-all"
+                      >
+                        {tab}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+
+                <div className="relative w-full md:w-80">
+                  <Input 
+                    placeholder="Search by Order ID or Product Name..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-9"
+                    className="pl-12 pr-4 h-12 bg-white border-none rounded-2xl text-sm font-medium focus-visible:ring-primary/20 shadow-sm"
                   />
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-300" />
                 </div>
               </div>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Order ID</TableHead>
-                    <TableHead>Items</TableHead>
-                    <TableHead>Total</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loading ? (
-                    <TableRow><TableCell colSpan={6} className="text-center py-4">Loading...</TableCell></TableRow>
-                  ) : filteredOrders.map(order => {
-                    const cfg = statusConfig[order.status as keyof typeof statusConfig] || statusConfig['Pending'];
-                    return (
-                      <TableRow key={order.id}>
-                        <TableCell className="font-medium">#ORD-{order.id}</TableCell>
-                        <TableCell>
-                          {order.items && order.items.length > 0 && (
-                            <div className="flex items-center gap-2">
-                              <img src={order.items[0].product_image || '/placeholder.png'} alt="" className="w-8 h-8 rounded object-cover" />
-                              <div>
-                                <p className="text-sm">{order.items[0].product_name}</p>
-                                {order.items.length > 1 && <p className="text-xs text-muted-foreground">+{order.items.length - 1} more</p>}
-                              </div>
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell>₦{parseFloat(order.total_amount || 0).toLocaleString()}</TableCell>
-                        <TableCell>
-                          <Badge className={cfg.color}>{order.status}</Badge>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">{new Date(order.created_at).toLocaleDateString()}</TableCell>
-                        <TableCell>
-                          <Button variant="ghost" size="sm" onClick={() => setSelectedOrder(order)}>
-                            <Eye className="h-4 w-4 mr-1" />
-                            Track
-                          </Button>
+
+              {/* Table Visualization */}
+              <div className="bg-white rounded-[2rem] border border-slate-100 overflow-hidden shadow-xl shadow-slate-100">
+                <Table>
+                  <TableHeader className="bg-slate-50/50">
+                    <TableRow className="hover:bg-transparent border-none">
+                      <TableHead className="w-[120px] font-black text-[10px] uppercase tracking-widest text-slate-400 pl-8">Order ID</TableHead>
+                      <TableHead className="font-black text-[10px] uppercase tracking-widest text-slate-400">Inventory & Details</TableHead>
+                      <TableHead className="font-black text-[10px] uppercase tracking-widest text-slate-400">Timeline</TableHead>
+                      <TableHead className="font-black text-[10px] uppercase tracking-widest text-slate-400">Fulfillment</TableHead>
+                      <TableHead className="font-black text-[10px] uppercase tracking-widest text-slate-400 text-right pr-8">Valuation</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {loading ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="h-64 text-center">
+                          <div className="flex flex-col items-center gap-4">
+                            <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                            <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">Synchronizing Ledger...</p>
+                          </div>
                         </TableCell>
                       </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-      <Footer />
-
-      {/* Order Detail Modal */}
-      <Dialog open={!!selectedOrder} onOpenChange={() => setSelectedOrder(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Order {selectedOrder?.id}</DialogTitle>
-          </DialogHeader>
-          {selectedOrder && (
-            <div className="space-y-4">
-              {/* Progress Tracker */}
-              {selectedOrder.status !== 'Cancelled' && (
-                <div className="flex items-center justify-between relative">
-                  <div className="absolute top-4 left-0 right-0 h-0.5 bg-border" />
-                  {statusFlow.map((step, i) => {
-                    const currentIdx = statusFlow.indexOf(selectedOrder.status);
-                    const done = i <= currentIdx;
-                    const cfg = statusConfig[step as keyof typeof statusConfig];
-                    return (
-                      <div key={step} className="relative flex flex-col items-center gap-1 z-10">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${done ? cfg.color : 'bg-muted'}`}>
-                          <cfg.icon className={`h-4 w-4 ${done ? 'text-white' : 'text-muted-foreground'}`} />
-                        </div>
-                        <span className={`text-[10px] ${done ? 'font-medium' : 'text-muted-foreground'}`}>{step}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-              {selectedOrder.status === 'Cancelled' && (
-                <div className="text-center py-4">
-                  <XCircle className="h-10 w-10 text-destructive mx-auto mb-2" />
-                  <p className="font-medium text-destructive">Order Cancelled</p>
-                </div>
-              )}
-
-              {/* Items */}
-              <div className="space-y-2">
-                <p className="text-sm font-medium">Items</p>
-                {selectedOrder.items.map((item: any, i: number) => (
-                  <div key={i} className="flex items-center gap-3 p-2 bg-secondary/50 rounded-lg">
-                    <img src={item.product_image || '/placeholder.png'} alt="" className="w-12 h-12 rounded object-cover" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">{item.product_name}</p>
-                      <div className="flex flex-wrap gap-2 text-xs text-muted-foreground mt-0.5">
-                        <span>Qty: {item.quantity}</span>
-                        {item.size && <span className="bg-background px-1.5 rounded">Size: {item.size}</span>}
-                        {item.color && <span className="bg-background px-1.5 rounded">Color: {item.color}</span>}
-                      </div>
-                    </div>
-                    <p className="text-sm font-medium">₦{parseFloat(item.price).toLocaleString()}</p>
-                  </div>
-                ))}
+                    ) : filteredOrders.length > 0 ? (
+                      filteredOrders.slice(0, visibleCount).map((order) => (
+                        <TableRow key={order.id} className="group hover:bg-slate-50/30 transition-colors border-slate-50">
+                          <TableCell className="pl-8">
+                            <span className="text-xs font-black text-slate-400 tabular-nums">#ORD-{order.id}</span>
+                          </TableCell>
+                          <TableCell className="py-6">
+                            <div className="flex items-center gap-4">
+                              <div className="flex -space-x-4">
+                                {order.items.slice(0, 3).map((item, i) => (
+                                  <div key={i} className="w-12 h-12 rounded-xl border-2 border-white overflow-hidden shadow-sm bg-white">
+                                    <img src={item.product_image || '/placeholder.png'} className="w-full h-full object-cover" alt="" />
+                                  </div>
+                                ))}
+                                {order.items.length > 3 && (
+                                  <div className="w-12 h-12 rounded-xl border-2 border-white bg-slate-900 flex items-center justify-center shadow-sm">
+                                    <span className="text-[10px] font-black text-white">+{order.items.length - 3}</span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="space-y-0.5">
+                                <p className="text-sm font-black text-slate-900 truncate max-w-[200px]">{order.items[0].product_name}</p>
+                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{order.items.length} Product{order.items.length > 1 ? 's' : ''}</p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-col gap-1">
+                                <span className="text-xs font-bold text-slate-700">{new Date(order.created_at).toLocaleDateString('en-US', { day: '2-digit', month: 'short' })}</span>
+                                <span className="text-[10px] font-medium text-slate-400">{new Date(order.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {getStatusBadge(order.status)}
+                          </TableCell>
+                          <TableCell className="text-right pr-8">
+                            <div className="flex flex-col items-end gap-2">
+                                <span className="text-sm font-black text-slate-900 tabular-nums">₦{parseFloat(order.total_amount).toLocaleString()}</span>
+                                <div className="flex gap-2">
+                                  {order.items.map((item) => (
+                                    !reviewedProductIds.includes(item.product) && (
+                                      <Button 
+                                        key={item.product}
+                                        variant="outline" 
+                                        size="sm" 
+                                        className="h-8 rounded-lg text-[10px] font-black uppercase tracking-widest text-amber-600 border-amber-200 hover:bg-amber-50 hover:text-amber-700 px-3 flex items-center gap-2"
+                                        onClick={() => handleOpenReview({ id: item.product, name: item.product_name })}
+                                      >
+                                          <Star className="h-3 w-3 fill-amber-500 text-amber-500" /> 
+                                          Review {order.items.length > 1 ? `(${item.product_name.slice(0, 10)}...)` : ''}
+                                      </Button>
+                                    )
+                                  ))}
+                                  <Button variant="ghost" size="sm" className="h-8 rounded-lg text-[10px] font-black uppercase tracking-widest text-primary hover:text-primary hover:bg-primary/10 px-3">
+                                      Track <ExternalLink className="ml-2 h-3 w-3" />
+                                  </Button>
+                                </div>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={5} className="h-64 text-center">
+                            <div className="flex flex-col items-center gap-4">
+                                <ShoppingBag className="h-12 w-12 text-slate-200" />
+                                <div>
+                                    <p className="text-slate-900 font-black">No Records Found</p>
+                                    <p className="text-slate-400 text-xs font-medium">Your order ledger is currently empty for this filter.</p>
+                                </div>
+                                <Button onClick={() => navigate('/')} className="rounded-xl h-10 px-6 font-black text-xs uppercase tracking-widest mt-2">Start Shopping</Button>
+                            </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
               </div>
 
-              <div className="flex justify-between font-bold text-lg border-t border-border pt-3">
-                <span>Total</span>
-                <span>₦{parseFloat(selectedOrder.total_amount || 0).toLocaleString()}</span>
-              </div>
-
-              {selectedOrder.status === 'Delivered' && (
-                <Link to={`/product/${selectedOrder.items[0].product}`}>
-                  <Button variant="outline" className="w-full">Write a Review</Button>
-                </Link>
+              {/* Load More Visualizer */}
+              {filteredOrders.length > visibleCount && (
+                <div className="flex justify-center pt-4">
+                  <Button 
+                    onClick={() => setVisibleCount(prev => prev + 10)}
+                    className="group relative h-14 px-12 bg-white text-slate-900 border-2 border-slate-100 rounded-3xl font-black uppercase tracking-[0.2em] text-[10px] hover:bg-primary hover:text-white hover:border-primary transition-all shadow-xl shadow-slate-200/50"
+                  >
+                    Load More Entries
+                    <ChevronDown className="ml-3 h-4 w-4 transition-transform group-hover:translate-y-1" />
+                  </Button>
+                </div>
               )}
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
+          </div>
+        </div>
+      </main>
+
+      {/* Review Modal */}
+      {productToReview && (
+        <ReviewModal
+          product={productToReview}
+          isOpen={reviewModalOpen}
+          onClose={() => setReviewModalOpen(false)}
+          onSuccess={fetchOrders}
+        />
+      )}
+
+      {/* Modern Floating Support */}
+      <div className="fixed right-8 bottom-8 flex flex-col gap-4 z-50">
+        <div className="bg-white p-2 rounded-[2rem] shadow-2xl border border-slate-100 flex flex-col gap-2">
+            <Button size="icon" className="h-14 w-14 rounded-full bg-slate-50 text-slate-600 hover:bg-primary hover:text-white transition-all shadow-sm">
+                <MessageSquare className="h-6 w-6" />
+            </Button>
+            <Button size="icon" className="h-14 w-14 rounded-full bg-slate-50 text-slate-600 hover:bg-emerald-500 hover:text-white transition-all shadow-sm">
+                <LayoutDashboard className="h-6 w-6" />
+            </Button>
+        </div>
+      </div>
+
+      <Footer />
     </div>
   );
 }

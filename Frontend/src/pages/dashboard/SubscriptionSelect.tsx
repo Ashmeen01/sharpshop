@@ -2,14 +2,27 @@ import { useState, useEffect } from 'react';
 import { apiCall } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, ShieldCheck, Zap } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, Zap, X } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { PaymentMethodSelector } from '@/components/payment/PaymentMethodSelector';
+
+interface Plan {
+  id: number;
+  name: string;
+  description: string;
+  price: string;
+  is_premium: boolean;
+}
 
 export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void }) {
-    const [plans, setPlans] = useState<any[]>([]);
+    const [plans, setPlans] = useState<Plan[]>([]);
     const [loading, setLoading] = useState(true);
     const [claiming, setClaiming] = useState(false);
     const [submitting, setSubmitting] = useState<number | null>(null);
+    const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
+    const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+    const [paymentMethod, setPaymentMethod] = useState('monnify');
     const { toast } = useToast();
 
     useEffect(() => {
@@ -19,15 +32,35 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
             .finally(() => setLoading(false));
     }, []);
 
-    const handleSubscribe = async (planId: number) => {
-        setSubmitting(planId);
+    const handlePlanClick = (plan: Plan) => {
+        setSelectedPlan(plan);
+        setIsPaymentModalOpen(true);
+    };
+
+    const handleSubscribe = async () => {
+        if (!selectedPlan) return;
+        setSubmitting(selectedPlan.id);
         try {
-            await apiCall('/subscription/subscribe/', 'POST', { plan_id: planId });
-            toast({
-                title: "Plan Selected",
-                description: "You have successfully locked in your plan. Redirecting to payment..."
+            const data = await apiCall('/payments/subscription/initiate/', 'POST', { 
+                plan_id: selectedPlan.id,
+                provider: paymentMethod
             });
-            setTimeout(() => onUpdate(), 1000);
+
+            if (data.checkout_url) {
+                toast({
+                    title: "Redirecting...",
+                    description: "Taking you to our secure payment gateway."
+                });
+                window.location.href = data.checkout_url;
+            } else if (data.provider === 'manual' || paymentMethod === 'manual') {
+                toast({
+                    title: "Action Required",
+                    description: "Please complete the bank transfer and contact support with your reference."
+                });
+                setIsPaymentModalOpen(false);
+                // Redirect to a specific instructions page or the verify page
+                window.location.href = `/payment/verify/${data.reference}`;
+            }
         } catch (err: any) {
             toast({ variant: "destructive", title: "Error", description: err.message });
         } finally {
@@ -44,8 +77,9 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
                 description: "Your 30-day free trial has been activated. Redirecting to dashboard..."
             });
             setTimeout(() => onUpdate(), 1500);
-        } catch (err: any) {
-            toast({ variant: "destructive", title: "Trial Error", description: err.message });
+        } catch (err: unknown) {
+            const error = err as Error;
+            toast({ variant: "destructive", title: "Trial Error", description: error.message });
         } finally {
             setClaiming(false);
         }
@@ -108,7 +142,7 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
                                     className="w-full h-12 text-base font-bold rounded-xl shadow-lg transition-transform active:scale-95" 
                                     variant={plan.is_premium ? 'default' : 'outline'}
                                     disabled={submitting !== null || claiming}
-                                    onClick={() => handleSubscribe(plan.id)}
+                                    onClick={() => handlePlanClick(plan)}
                                 >
                                     {submitting === plan.id ? (
                                         <div className="flex items-center gap-2">
@@ -142,6 +176,50 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
                     </p>
                 </div>
             </div>
+
+            {/* Payment Method Selection Modal */}
+            <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>
+                <DialogContent className="sm:max-w-[450px] p-0 overflow-hidden rounded-3xl border-none shadow-2xl">
+                    <DialogHeader className="p-8 bg-primary/5 pb-6">
+                        <div className="flex justify-between items-center mb-2">
+                             <DialogTitle className="text-2xl font-black italic tracking-tighter uppercase">Finalize Your Plan</DialogTitle>
+                        </div>
+                        <DialogDescription className="text-sm font-bold text-muted-foreground/80 leading-relaxed">
+                            You've chosen the <span className="text-primary">{selectedPlan?.name}</span> plan. 
+                            How would you like to handle the investment?
+                        </DialogDescription>
+                    </DialogHeader>
+                    
+                    <div className="p-8 pt-0 space-y-6">
+                        <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
+                        
+                        <div className="bg-slate-50 p-4 rounded-2xl border border-dashed border-border flex justify-between items-center">
+                             <div>
+                                <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Total to Invest</p>
+                                <p className="text-xl font-black italic">₦{parseInt(selectedPlan?.price || '0').toLocaleString()}</p>
+                             </div>
+                             <ShieldCheck className="h-8 w-8 text-primary/40" />
+                        </div>
+                    </div>
+
+                    <DialogFooter className="p-8 pt-0 flex-col sm:flex-row gap-3">
+                        <Button 
+                            variant="ghost" 
+                            onClick={() => setIsPaymentModalOpen(false)}
+                            className="font-bold rounded-xl"
+                        >
+                            Cancel
+                        </Button>
+                        <Button 
+                            onClick={handleSubscribe} 
+                            disabled={submitting !== null}
+                            className="flex-1 h-12 text-base font-black uppercase tracking-widest rounded-xl shadow-lg shadow-primary/20"
+                        >
+                            {submitting ? 'Processing...' : 'Confirm & Pay'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

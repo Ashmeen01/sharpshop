@@ -30,6 +30,7 @@ class Product(models.Model):
     description = models.TextField()
     price = models.DecimalField(max_digits=12, decimal_places=2)
     quantity = models.PositiveIntegerField(default=0)
+    discount_percentage = models.PositiveIntegerField(default=0)
     is_master_visible = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default='dashboard')
@@ -38,9 +39,9 @@ class Product(models.Model):
 
     def save(self, *args, **kwargs):
         # Business Logic:
-        # 1. If vendor subscription = Premium -> is_master_visible = True
+        # 1. If vendor subscription = Premium or Trial -> is_master_visible = True
         # 2. If uploaded by admin -> is_master_visible = True
-        if self.vendor.subscription_type == 'Premium' or self.source == 'admin':
+        if self.vendor.subscription_type in ['Premium', 'Trial'] or self.source == 'admin':
             self.is_master_visible = True
         else:
             self.is_master_visible = False
@@ -67,7 +68,7 @@ class ProductImage(models.Model):
 
 class ProductVideo(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='videos')
-    video = models.FileField(upload_to="products/videos/")
+    video = models.URLField(max_length=500)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

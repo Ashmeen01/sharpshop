@@ -18,11 +18,36 @@ import {
 import { toast } from 'sonner';
 import { apiCall } from '@/lib/api';
 
+interface OrderItem {
+  product_name: string;
+  quantity: number;
+  price: string;
+  size?: string;
+  color?: string;
+}
+
+interface Order {
+  id: number;
+  customer_name: string;
+  customer: string;
+  shop: string;
+  product: string;
+  amount: number;
+  total_amount: string;
+  method: string;
+  status: string;
+  created_at: string;
+  email: string;
+  phone: string;
+  address: string;
+  items: OrderItem[];
+}
+
 export default function AdminOrders() {
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewOrder, setViewOrder] = useState<any | null>(null);
-  const [statusOrder, setStatusOrder] = useState<any | null>(null);
+  const [viewOrder, setViewOrder] = useState<Order | null>(null);
+  const [statusOrder, setStatusOrder] = useState<Order | null>(null);
   const [newStatus, setNewStatus] = useState('');
 
   useEffect(() => {
@@ -120,7 +145,7 @@ export default function AdminOrders() {
               <TableRow className="bg-muted/50">
                 <TableCell className="text-primary uppercase">Summary</TableCell>
                 <TableCell colSpan={3} className="text-right uppercase">Total Volume</TableCell>
-                <TableCell className="text-primary text-lg">₦{orders.reduce((sum, o) => sum + parseFloat(o.total_amount || 0), 0).toLocaleString()}</TableCell>
+                <TableCell className="text-primary text-lg">₦{orders.reduce((sum, o) => sum + parseFloat(o.total_amount || '0'), 0).toLocaleString()}</TableCell>
                 <TableCell colSpan={3} />
               </TableRow>
             </TableFooter>
@@ -175,7 +200,7 @@ export default function AdminOrders() {
                 <div className="col-span-2">
                   <p className="text-muted-foreground mb-1">Products</p>
                   <div className="space-y-2 bg-secondary/10 p-2 rounded">
-                    {viewOrder.items?.map((item: any, i: number) => (
+                    {viewOrder.items?.map((item, i) => (
                       <div key={i} className="flex justify-between items-center border-b border-border last:border-0 pb-1">
                         <div>
                           <p className="font-medium">{item.product_name}</p>

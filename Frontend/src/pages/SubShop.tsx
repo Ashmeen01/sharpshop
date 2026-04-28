@@ -10,17 +10,26 @@ import { ProductCard } from '@/components/products/ProductCard';
 import { apiCall } from '@/lib/api';
 
 interface Shop {
+  id: number | string;
   name: string;
   slug: string;
   description: string;
   logo: string | null;
   phone: string;
+  whatsapp_number: string | null;
   email: string;
   address: string;
   rating: number;
   review_count: number;
   is_premium: boolean;
-  products: any[];
+  products: ProductType[];
+}
+
+interface ProductType {
+  id: number;
+  name: string;
+  price: string;
+  images: string[];
 }
 
 const defaultCategories = [
@@ -40,6 +49,7 @@ export default function SubShop() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
+  const [visibleCount, setVisibleCount] = useState(15);
 
   useEffect(() => {
     const fetchShop = async () => {
@@ -56,8 +66,9 @@ export default function SubShop() {
   }, [shopId]);
 
   const handleWhatsApp = () => {
-    if (shop?.phone) {
-      window.open(`https://wa.me/${shop.phone.replace(/[^0-9]/g, '')}`, '_blank');
+    const targetNumber = shop?.whatsapp_number || shop?.phone;
+    if (targetNumber) {
+      window.open(`https://wa.me/${targetNumber.replace(/[^0-9]/g, '')}`, '_blank');
     }
   };
 
@@ -232,12 +243,12 @@ export default function SubShop() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4">
               {(shop.products || []).length > 0 ? (
-                shop.products.map(product => (
+                shop.products.slice(0, visibleCount).map((product: ProductType) => (
                   <ProductCard
                     key={product.id}
                     {...product}
                     price={parseFloat(product.price)}
-                    previewImages={product.images}
+                    image={product.images[0]}
                     vendorId={shop.id.toString()}
                     vendorName={shop.name}
                     showCart={true}
@@ -249,6 +260,16 @@ export default function SubShop() {
                 </div>
               )}
             </div>
+            {visibleCount < (shop.products || []).length && (
+              <div className="mt-8 flex justify-center">
+                <button 
+                  onClick={() => setVisibleCount(prev => prev + 15)}
+                  className="inline-flex items-center justify-center rounded-full text-sm font-bold transition-all border-2 border-primary text-primary hover:bg-primary hover:text-white h-10 px-8"
+                >
+                  Show More
+                </button>
+              </div>
+            )}
           </div>
         </section>
 

@@ -1,23 +1,25 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingCart, MessageCircle, Play } from 'lucide-react';
+import { ShoppingCart, MessageCircle, Play, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useCart } from '@/contexts/CartContext';
+import { cn } from '@/lib/utils';
 
 interface ProductCardProps {
-  id: string;
+  id: string | number;
   name: string;
   price: number;
   image: string;
-  vendorId: string;
+  vendorId: string | number;
   vendorName: string;
   isPremium?: boolean;
   discount?: number;
   showCart?: boolean;
   video?: string; // MP4 URL for future use
   previewImages?: string[]; // Multiple images to cycle through like a gif
+  quantity?: number;
 }
 
 export function ProductCard({
@@ -32,6 +34,7 @@ export function ProductCard({
   showCart = true,
   video,
   previewImages,
+  quantity,
 }: ProductCardProps) {
   const { addItem } = useCart();
   const [isHovered, setIsHovered] = useState(false);
@@ -76,9 +79,13 @@ export function ProductCard({
     }
   }, [isHovered, video]);
 
+  const [isAdded, setIsAdded] = useState(false);
+
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     addItem({ id, name, price: discountedPrice, image, vendorId, vendorName });
+    setIsAdded(true);
+    setTimeout(() => setIsAdded(false), 2000);
   };
 
   const handleWhatsApp = (e: React.MouseEvent) => {
@@ -142,14 +149,14 @@ export function ProductCard({
             </div>
           )}
 
-          {discount && (
-            <Badge className="absolute top-2 left-2 bg-destructive">
+          {discount > 0 && (
+            <Badge className="absolute top-2 left-2 bg-destructive z-10 shadow-sm border-none font-bold">
               -{discount}%
             </Badge>
           )}
-          {isPremium && (
-            <Badge className="absolute top-2 right-2 bg-primary">
-              Premium
+          {quantity !== undefined && (
+            <Badge className="absolute top-2 right-2 bg-orange-500 z-10 shadow-sm border-none font-bold">
+              {quantity} left
             </Badge>
           )}
         </div>
@@ -168,9 +175,20 @@ export function ProductCard({
           </div>
           <div className="flex gap-2">
             {showCart && (
-              <Button size="sm" className="flex-1" onClick={handleAddToCart}>
-                <ShoppingCart className="h-4 w-4 mr-1" />
-                Add
+              <Button 
+                size="sm" 
+                className={`flex-1 transition-all duration-300 ${isAdded ? 'bg-success hover:bg-success text-white' : ''}`} 
+                onClick={handleAddToCart}
+                disabled={isAdded}
+              >
+                {isAdded ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <>
+                    <ShoppingCart className="h-4 w-4 mr-1" />
+                    Add
+                  </>
+                )}
               </Button>
             )}
             <Button

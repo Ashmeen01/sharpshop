@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CreditCard, Building2, MessageCircle, ShieldCheck } from 'lucide-react';
 import { MasterNavbar } from '@/components/layout/MasterNavbar';
@@ -10,11 +10,14 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { useCart } from '@/contexts/CartContext';
+import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { apiCall } from '@/lib/api';
+import { PaymentMethodSelector } from '@/components/payment/PaymentMethodSelector';
 
 export default function Checkout() {
   const { items, totalPrice, clearCart } = useCart();
+  const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [paymentMethod, setPaymentMethod] = useState('monnify');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -22,6 +25,20 @@ export default function Checkout() {
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', email: '', phone: '', address: '', city: '', state: '',
   });
+
+  useEffect(() => {
+    if (!loading && !user) {
+      navigate('/signin');
+    } else if (user && !formData.firstName) {
+      const names = user.full_name ? user.full_name.split(' ') : [];
+      setFormData(prev => ({
+        ...prev,
+        firstName: names[0] || '',
+        lastName: names.slice(1).join(' ') || '',
+        email: user.email || ''
+      }));
+    }
+  }, [user, loading, navigate]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -55,11 +72,31 @@ export default function Checkout() {
         }))
       };
 
-      await apiCall('/orders/create/', 'POST', orderData);
+      const createdOrders = await apiCall('/orders/create/', 'POST', orderData);
       
-      toast.success('Order placed successfully!');
-      clearCart();
-      navigate('/my-orders');
+      if (paymentMethod === 'whatsapp') {
+          handleWhatsAppCheckout();
+          toast.success('Order placed! Proceeding to WhatsApp...');
+          clearCart();
+          navigate('/my-orders?review=true');
+          return;
+      }
+
+      // Handle Automatic/Manual Payment for the first created order
+      // (Assuming multi-vendor split for now, we pay for the first one or we'd need a multi-order payment link)
+      const firstOrder = createdOrders[0];
+      const paymentData = await apiCall('/payments/order/initiate/', 'POST', {
+          order_id: firstOrder.id,
+          provider: paymentMethod
+      });
+
+      if (paymentData.checkout_url) {
+          window.location.href = paymentData.checkout_url;
+      } else {
+          toast.success('Order placed successfully! Please complete manual payment.');
+          clearCart();
+          navigate(`/payment/verify/${paymentData.reference}`);
+      }
     } catch (error: any) {
       toast.error(error.message || 'Failed to process order. Please try again.');
     } finally {
@@ -126,39 +163,12 @@ export default function Checkout() {
 
                 <Card>
                   <CardHeader><CardTitle className="text-lg">Payment Method</CardTitle></CardHeader>
-                  <CardContent>
-                    <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="space-y-3">
-                      <div className={`flex items-center space-x-3 p-4 rounded-lg border ${paymentMethod === 'monnify' ? 'border-primary bg-primary/5' : 'border-border'} cursor-pointer`}>
-                        <RadioGroupItem value="monnify" id="monnify" />
-                        <Label htmlFor="monnify" className="flex items-center gap-3 cursor-pointer flex-1">
-                          <CreditCard className="h-5 w-5 text-primary" />
-                          <div>
-                            <p className="font-medium">Pay with Monnify</p>
-                            <p className="text-sm text-muted-foreground">Instant account generated for secure payment</p>
-                          </div>
-                        </Label>
-                      </div>
-                      <div className={`flex items-center space-x-3 p-4 rounded-lg border ${paymentMethod === 'bank' ? 'border-primary bg-primary/5' : 'border-border'} cursor-pointer`}>
-                        <RadioGroupItem value="bank" id="bank" />
-                        <Label htmlFor="bank" className="flex items-center gap-3 cursor-pointer flex-1">
-                          <Building2 className="h-5 w-5 text-primary" />
-                          <div>
-                            <p className="font-medium">Bank Transfer</p>
-                            <p className="text-sm text-muted-foreground">Direct bank transfer or OPay</p>
-                          </div>
-                        </Label>
-                      </div>
-                      <div className={`flex items-center space-x-3 p-4 rounded-lg border ${paymentMethod === 'whatsapp' ? 'border-primary bg-primary/5' : 'border-border'} cursor-pointer`}>
-                        <RadioGroupItem value="whatsapp" id="whatsapp" />
-                        <Label htmlFor="whatsapp" className="flex items-center gap-3 cursor-pointer flex-1">
-                          <MessageCircle className="h-5 w-5 text-success" />
-                          <div>
-                            <p className="font-medium">WhatsApp Checkout</p>
-                            <p className="text-sm text-muted-foreground">Complete order via WhatsApp</p>
-                          </div>
-                        </Label>
-                      </div>
-                    </RadioGroup>
+                  <CardContent className="space-y-4">
+                    <PaymentMethodSelector 
+                      value={paymentMethod} 
+                      onChange={setPaymentMethod} 
+                      showWhatsApp={true}
+                    />
                   </CardContent>
                 </Card>
               </div>

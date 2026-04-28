@@ -18,13 +18,25 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 
+interface User {
+  id: number;
+  email: string;
+  full_name: string;
+  phone_number: string;
+  is_staff: boolean;
+  is_vendor: boolean;
+  is_active: boolean;
+  date_joined: string;
+  shop_name?: string;
+}
+
 export default function AdminUsers() {
-  const [users, setUsers] = useState<any[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -77,12 +89,13 @@ export default function AdminUsers() {
         is_staff: false,
         is_vendor: false
       });
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to create user');
+    } catch (error: unknown) {
+      const err = error as { message?: string };
+      toast.error(err.message || 'Failed to create user');
     }
   };
 
-  const handleEditClick = (user: any) => {
+  const handleEditClick = (user: User) => {
     setSelectedUser(user);
     setEditUser({
       full_name: user.full_name || '',
@@ -107,7 +120,7 @@ export default function AdminUsers() {
     }
   };
 
-  const handleToggleActive = async (user: any) => {
+  const handleToggleActive = async (user: User) => {
     try {
       await apiCall(`/auth/admin/users/${user.id}/`, 'PATCH', { is_active: !user.is_active });
       toast.success(`User ${user.is_active ? 'disabled' : 'enabled'} successfully`);

@@ -228,15 +228,25 @@ def setup_shop(request):
         
         shop = vendor.shop
         data = request.data
-        for field in ['shop_name', 'phone', 'email', 'address', 'description', 'is_active']:
+        for field in ['shop_name', 'phone', 'email', 'address', 'whatsapp_number', 'description', 'is_active']:
             if field in data:
-                setattr(shop, field, data[field])
+                value = data[field]
+                if field == 'is_active' and isinstance(value, str):
+                    value = value.lower() == 'true'
+                setattr(shop, field, value)
         
         if 'logo' in request.FILES:
             shop.logo = request.FILES['logo']
             
         shop.save()
-        return Response({'message': 'Shop updated successfully.'})
+
+        # Sync changes back to Vendor profile
+        vendor.business_name = shop.shop_name
+        vendor.phone = shop.phone
+        vendor.address = shop.address
+        vendor.save()
+
+        return Response({'message': 'Shop updated successfully and profile synced.'})
 
 
 # ─────────────────────────────────────────────
@@ -250,6 +260,7 @@ def list_public_shops(request):
     shops = VendorShop.objects.filter(is_active=True).select_related('vendor')
     return Response([{
         'id': s.id,
+        'vendor_id': s.vendor.id,
         'name': s.shop_name,
         'slug': s.slug,
         'logo': request.build_absolute_uri(s.logo.url) if s.logo else None,
@@ -274,6 +285,7 @@ def get_shop_details(request, slug):
             'phone': shop.phone,
             'email': shop.email,
             'address': shop.address,
+            'whatsapp_number': shop.whatsapp_number,
             'description': shop.description,
             'vendor_name': shop.vendor.business_name,
             'vendor_is_verified': shop.vendor.is_verified,
@@ -285,6 +297,7 @@ def get_shop_details(request, slug):
                 'name': p.name,
                 'price': str(p.price),
                 'quantity': p.quantity,
+                'discount': getattr(p, 'discount_percentage', 0),
                 'image': request.build_absolute_uri(p.images.first().image.url) if p.images.exists() else None,
                 'images': [request.build_absolute_uri(img.image.url) for img in p.images.all()],
                 'category_name': p.category.name if p.category else 'General'
@@ -328,13 +341,20 @@ def admin_vendor_list(request):
             current_plan = v.subscription_type or "None"
             
             active_sub = VendorSubscription.objects.filter(vendor=v, is_active=True).order_by('-end_date').first()
+            sub_start = None
+            sub_end = None
+            
             if active_sub:
                 days_left = max(0, (active_sub.end_date - timezone.now()).days)
                 current_plan = active_sub.plan.name if active_sub.plan else "Paid"
+                sub_start = active_sub.start_date
+                sub_end = active_sub.end_date
             elif v.free_trial_claimed and v.free_trial_start_date:
                 expiry = v.free_trial_start_date + timedelta(days=30)
                 days_left = max(0, int((expiry - timezone.now()).total_seconds() / 86400))
                 current_plan = "Free Trial"
+                sub_start = v.free_trial_start_date
+                sub_end = expiry
             
             shop_name = None
             shop_slug = None
@@ -360,6 +380,8 @@ def admin_vendor_list(request):
                 'has_subscription': v.has_subscription or (current_plan == "Free Trial" and days_left > 0),
                 'subscription_type': current_plan,
                 'subscription_days_left': days_left,
+                'subscription_start': sub_start,
+                'subscription_end': sub_end,
                 'can_setup_shop': v.can_setup_shop,
                 'has_shop': hasattr(v, 'shop'),
                 'shop_name': shop_name,
@@ -397,13 +419,20 @@ def admin_vendor_detail(request, vendor_id):
         days_left = 0
         current_plan = vendor.subscription_type or "None"
         active_sub = VendorSubscription.objects.filter(vendor=vendor, is_active=True).order_by('-end_date').first()
+        sub_start = None
+        sub_end = None
+
         if active_sub:
             days_left = max(0, (active_sub.end_date - timezone.now()).days)
             current_plan = active_sub.plan.name if active_sub.plan else "Paid"
+            sub_start = active_sub.start_date
+            sub_end = active_sub.end_date
         elif vendor.free_trial_claimed and vendor.free_trial_start_date:
             expiry = vendor.free_trial_start_date + timedelta(days=30)
             days_left = max(0, int((expiry - timezone.now()).total_seconds() / 86400))
             current_plan = "Free Trial"
+            sub_start = vendor.free_trial_start_date
+            sub_end = expiry
 
         shop_name = None
         if hasattr(vendor, 'shop'):
@@ -425,6 +454,8 @@ def admin_vendor_detail(request, vendor_id):
             'has_subscription': vendor.has_subscription or (current_plan == "Free Trial" and days_left > 0),
             'subscription_type': current_plan,
             'subscription_days_left': days_left,
+            'subscription_start': sub_start,
+            'subscription_end': sub_end,
             'can_setup_shop': vendor.can_setup_shop,
             'has_shop': hasattr(vendor, 'shop'),
             'shop_name': shop_name,
@@ -436,6 +467,18 @@ def admin_vendor_detail(request, vendor_id):
         for field in ['full_name', 'business_name', 'phone', 'state', 'local_government', 'address', 'is_verified', 'has_subscription', 'subscription_type', 'can_setup_shop']:
             if field in data:
                 setattr(vendor, field, data[field])
+        
+        # Handle manual days adjustment
+        if 'subscription_days_left' in data:
+            days = int(data['subscription_days_left'])
+            active_sub = VendorSubscription.objects.filter(vendor=vendor, is_active=True).order_by('-end_date').first()
+            if active_sub:
+                active_sub.end_date = timezone.now() + timedelta(days=days)
+                active_sub.save()
+            elif vendor.free_trial_claimed:
+                vendor.free_trial_start_date = timezone.now() - timedelta(days=30-days)
+                # This is a bit hacky for free trial but works
+        
         vendor.save()
         return Response({'message': 'Vendor updated successfully.'})
 
@@ -463,6 +506,7 @@ def admin_shop_list(request):
             'phone': s.phone,
             'email': s.email,
             'address': s.address,
+            'whatsapp_number': s.whatsapp_number,
             'description': s.description,
             'is_active': s.is_active,
             'vendor_id': s.vendor.id,
@@ -496,6 +540,7 @@ def admin_shop_detail(request, shop_id):
             'phone': shop.phone,
             'email': shop.email,
             'address': shop.address,
+            'whatsapp_number': shop.whatsapp_number,
             'description': shop.description,
             'is_active': shop.is_active,
             'vendor_id': shop.vendor.id,
@@ -508,7 +553,7 @@ def admin_shop_detail(request, shop_id):
 
     elif request.method in ['PUT', 'PATCH']:
         data = request.data
-        for field in ['shop_name', 'phone', 'email', 'address', 'description', 'is_active']:
+        for field in ['shop_name', 'phone', 'email', 'address', 'whatsapp_number', 'description', 'is_active']:
             if field in data:
                 setattr(shop, field, data[field])
         shop.save()

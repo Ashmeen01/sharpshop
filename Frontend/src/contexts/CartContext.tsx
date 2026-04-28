@@ -1,13 +1,13 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 export interface CartItem {
-  id: string; // This is the base product ID
+  id: string | number; // This is the base product ID
   cartItemId: string; // Unique ID for cart operations (id-size-color)
   name: string;
   price: number;
   image: string;
   quantity: number;
-  vendorId: string;
+  vendorId: string | number;
   vendorName: string;
   size?: string;
   color?: string;

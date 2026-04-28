@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Filter, SlidersHorizontal, PackageSearch } from 'lucide-react';
 import { MasterNavbar } from '@/components/layout/MasterNavbar';
 import { Footer } from '@/components/layout/Footer';
@@ -13,58 +13,191 @@ import { apiCall } from '@/lib/api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCart } from '@/contexts/CartContext';
 
-const categoryNames: Record<string, string> = {
-  'electronics': 'Electronics',
-  'fashion': 'Fashion',
-  'home-garden': 'Home & Garden',
-  'sports': 'Sports',
-  'beauty': 'Beauty',
-  'all': 'All Products',
-};
+interface CategoryType {
+  id: number;
+  name: string;
+  slug: string;
+}
 
-function FilterSidebar() {
+interface VendorType {
+  id: number;
+  vendor_id: number;
+  name: string;
+  slug: string;
+}
+
+interface FilterProps {
+  categories: CategoryType[];
+  vendors: VendorType[];
+  selectedCategory: string;
+  setSelectedCategory: (val: string) => void;
+  selectedVendor: string;
+  setSelectedVendor: (val: string) => void;
+  priceRange: string;
+  setPriceRange: (val: string) => void;
+  onApply: () => void;
+}
+
+function FilterSidebar({ 
+  categories, 
+  vendors, 
+  selectedCategory, 
+  setSelectedCategory, 
+  selectedVendor, 
+  setSelectedVendor, 
+  priceRange, 
+  setPriceRange,
+  onApply 
+}: FilterProps) {
   return (
     <div className="space-y-6">
+      {/* Category Filter */}
+      <div>
+        <h3 className="font-semibold mb-3">Categories</h3>
+        <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+          <SelectTrigger className="w-full bg-white border-border/50">
+            <SelectValue placeholder="All Categories" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Categories</SelectItem>
+            {categories.map(cat => (
+              <SelectItem key={cat.id} value={cat.slug}>{cat.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Vendor Filter */}
+      <div>
+        <h3 className="font-semibold mb-3">Vendors</h3>
+        <Select value={selectedVendor} onValueChange={setSelectedVendor}>
+          <SelectTrigger className="w-full bg-white border-border/50">
+            <SelectValue placeholder="All Vendors" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Vendors</SelectItem>
+            {vendors.map(v => (
+              <SelectItem key={v.id} value={v.vendor_id.toString()}>{v.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Price Range Filter */}
       <div>
         <h3 className="font-semibold mb-3">Price Range</h3>
         <div className="space-y-2">
-          {['Under ₦10,000', '₦10,000 - ₦25,000', '₦25,000 - ₦50,000', 'Above ₦50,000'].map(range => (
+          {['all', 'under-10k', '10k-25k', '25k-50k', 'above-50k'].map(range => (
             <div key={range} className="flex items-center space-x-2">
-              <Checkbox id={range} />
-              <Label htmlFor={range} className="text-sm font-normal cursor-pointer">{range}</Label>
+              <Checkbox 
+                id={range} 
+                checked={priceRange === range}
+                onCheckedChange={() => setPriceRange(range)}
+              />
+              <Label htmlFor={range} className="text-sm font-normal cursor-pointer capitalize">
+                {range === 'all' ? 'Any Price' : range.replace('-', ' ').replace('k', ',000')}
+              </Label>
             </div>
           ))}
         </div>
       </div>
-      <Button className="w-full font-bold">Apply Filters</Button>
+      <Button className="w-full font-bold" onClick={onApply}>Apply Filters</Button>
     </div>
   );
 }
 
+interface Product {
+  id: number;
+  name: string;
+  price: string;
+  image: string;
+  images: string[];
+  vendor_id: string;
+  vendor_name: string;
+  discount?: number;
+  quantity?: number;
+}
+
 export default function Category() {
   const { slug } = useParams();
-  const [products, setProducts] = useState<any[]>([]);
+  const navigate = useNavigate();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryType[]>([]);
+  const [vendors, setVendors] = useState<VendorType[]>([]);
   const [loading, setLoading] = useState(true);
-  const categoryName = categoryNames[slug || 'all'] || 'Products';
+  
+  // Filter States
+  const [selectedCategory, setSelectedCategory] = useState(slug || 'all');
+  const [selectedVendor, setSelectedVendor] = useState('all');
+  const [priceRange, setPriceRange] = useState('all');
 
   useEffect(() => {
-    const fetchProducts = async () => {
-      setLoading(true);
+    const fetchInitialData = async () => {
       try {
-        const endpoint = slug === 'all' || !slug 
-          ? '/marketplace/products/public/' 
-          : `/marketplace/products/public/?category=${slug}`;
-
-        const data = await apiCall(endpoint, 'GET');
-        setProducts(data);
+        const [cats, vends] = await Promise.all([
+          apiCall('/marketplace/categories/', 'GET'),
+          apiCall('/vendors/shops/public/', 'GET')
+        ]);
+        setCategories(cats);
+        setVendors(vends);
       } catch (error) {
-        console.error('Failed to fetch category products:', error);
-      } finally {
-        setLoading(false);
+        console.error('Failed to fetch filter data:', error);
       }
     };
-    fetchProducts();
+    fetchInitialData();
+  }, []);
+
+  useEffect(() => {
+    setSelectedCategory(slug || 'all');
   }, [slug]);
+
+  useEffect(() => {
+    if (selectedCategory !== (slug || 'all')) {
+      navigate(`/category/${selectedCategory}`);
+    }
+  }, [selectedCategory, navigate, slug]);
+
+  const fetchProducts = async () => {
+    setLoading(true);
+    try {
+      let endpoint = selectedCategory === 'all'
+        ? '/marketplace/products/public/' 
+        : `/marketplace/products/public/?category=${selectedCategory}`;
+
+      const params = new URLSearchParams();
+      if (selectedVendor !== 'all') params.append('vendor_id', selectedVendor);
+      
+      if (priceRange === 'under-10k') {
+        params.append('max_price', '10000');
+      } else if (priceRange === '10k-25k') {
+        params.append('min_price', '10000');
+        params.append('max_price', '25000');
+      } else if (priceRange === '25k-50k') {
+        params.append('min_price', '25000');
+        params.append('max_price', '50000');
+      } else if (priceRange === 'above-50k') {
+        params.append('min_price', '50000');
+      }
+
+      const queryString = params.toString();
+      if (queryString) {
+        endpoint += (endpoint.includes('?') ? '&' : '?') + queryString;
+      }
+
+      const data = await apiCall(endpoint, 'GET');
+      setProducts(data);
+    } catch (error) {
+      console.error('Failed to fetch products:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
+
+  const categoryName = categories.find(c => c.slug === selectedCategory)?.name || 'All Products';
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -89,7 +222,17 @@ export default function Category() {
                     <SheetTitle>Filters</SheetTitle>
                   </SheetHeader>
                   <div className="mt-6">
-                    <FilterSidebar />
+                    <FilterSidebar 
+                      categories={categories}
+                      vendors={vendors}
+                      selectedCategory={selectedCategory}
+                      setSelectedCategory={setSelectedCategory}
+                      selectedVendor={selectedVendor}
+                      setSelectedVendor={setSelectedVendor}
+                      priceRange={priceRange}
+                      setPriceRange={setPriceRange}
+                      onApply={fetchProducts}
+                    />
                   </div>
                 </SheetContent>
               </Sheet>
@@ -114,7 +257,17 @@ export default function Category() {
                   <Filter className="h-4 w-4 text-primary" />
                   <h2 className="font-bold text-sm uppercase tracking-widest">Filters</h2>
                 </div>
-                <FilterSidebar />
+                <FilterSidebar 
+                  categories={categories}
+                  vendors={vendors}
+                  selectedCategory={selectedCategory}
+                  setSelectedCategory={setSelectedCategory}
+                  selectedVendor={selectedVendor}
+                  setSelectedVendor={setSelectedVendor}
+                  priceRange={priceRange}
+                  setPriceRange={setPriceRange}
+                  onApply={fetchProducts}
+                />
               </div>
             </aside>
 
@@ -136,6 +289,8 @@ export default function Category() {
                     <ProductCard 
                       key={product.id} 
                       {...product} 
+                      vendorId={product.vendor_id}
+                      vendorName={product.vendor_name}
                       price={parseFloat(product.price)}
                       previewImages={product.images}
                     />

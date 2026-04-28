@@ -18,12 +18,34 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 
+interface Vendor {
+  id: number;
+  business_name: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  is_verified: boolean;
+  can_setup_shop: boolean;
+  has_shop: boolean;
+  shop_name: string;
+  shop_is_active: boolean;
+  subscription_type: string;
+  subscription_days_left: number;
+  subscription_start: string;
+  subscription_end: string;
+  products_count: number;
+  state: string;
+  local_government: string;
+  address: string;
+  has_subscription: boolean;
+}
+
 export default function AdminVendors() {
-  const [vendors, setVendors] = useState<any[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [selectedVendor, setSelectedVendor] = useState<any>(null);
+  const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -61,7 +83,7 @@ export default function AdminVendors() {
       toast.success(`${field.replace('_', ' ')} updated successfully`);
       fetchVendors();
       if (selectedVendor && selectedVendor.id === vendorId) {
-        setSelectedVendor({...selectedVendor, [field]: !currentValue});
+        setSelectedVendor({...selectedVendor, [field]: !currentValue} as Vendor);
       }
     } catch (error) {
       toast.error('Failed to update permission');
@@ -72,15 +94,36 @@ export default function AdminVendors() {
     try {
       await apiCall(`/vendors/admin/vendors/${vendorId}/`, 'PATCH', { 
         subscription_type: plan,
-        has_subscription: plan !== 'None'
+        has_subscription: plan !== 'None',
+        subscription_days_left: 30 // Reset to 30 days when changing plan
       });
       toast.success(`Plan updated to ${plan}`);
       fetchVendors();
       if (selectedVendor && selectedVendor.id === vendorId) {
-        setSelectedVendor({...selectedVendor, subscription_type: plan, has_subscription: plan !== 'None'});
+        setSelectedVendor({
+          ...selectedVendor, 
+          subscription_type: plan, 
+          has_subscription: plan !== 'None',
+          subscription_days_left: 30
+        } as Vendor);
       }
     } catch (error) {
       toast.error('Failed to update plan');
+    }
+  };
+
+  const handleAdjustDays = async (vendorId: number, days: number) => {
+    try {
+      await apiCall(`/vendors/admin/vendors/${vendorId}/`, 'PATCH', { 
+        subscription_days_left: days
+      });
+      toast.success(`Subscription adjusted to ${days} days`);
+      fetchVendors();
+      if (selectedVendor && selectedVendor.id === vendorId) {
+        setSelectedVendor({...selectedVendor, subscription_days_left: days} as Vendor);
+      }
+    } catch (error) {
+      toast.error('Failed to adjust days');
     }
   };
 
@@ -101,7 +144,8 @@ export default function AdminVendors() {
         local_government: '',
         address: ''
       });
-    } catch (error: any) {
+    } catch (err: unknown) {
+      const error = err as Error;
       toast.error(error.message || 'Failed to create vendor');
     }
   };
@@ -417,10 +461,36 @@ export default function AdminVendors() {
                       <Badge variant={selectedVendor.subscription_type === 'Premium' ? "default" : (selectedVendor.subscription_type === 'Free Trial' ? "secondary" : "outline")}>
                         {selectedVendor.subscription_type || 'NO ACTIVE PLAN'}
                       </Badge>
-                      <span className="text-xs font-bold text-primary">{selectedVendor.subscription_days_left} Days Left</span>
+                      <div className="text-right">
+                        <span className="text-xs font-bold text-primary block">{selectedVendor.subscription_days_left} Days Left</span>
+                        {selectedVendor.subscription_end && (
+                          <span className="text-[9px] text-muted-foreground">Expires: {new Date(selectedVendor.subscription_end).toLocaleDateString()}</span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-[9px] font-bold text-muted-foreground">START DATE</Label>
+                        <p className="text-xs font-medium">
+                          {selectedVendor.subscription_start ? new Date(selectedVendor.subscription_start).toLocaleDateString() : 'N/A'}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] font-bold text-muted-foreground">ADJUST DAYS</Label>
+                        <div className="flex gap-2">
+                          <Input 
+                            type="number" 
+                            className="h-7 text-xs w-20" 
+                            defaultValue={selectedVendor.subscription_days_left}
+                            onBlur={(e) => handleAdjustDays(selectedVendor.id, parseInt(e.target.value))}
+                          />
+                          <Button size="sm" variant="ghost" className="h-7 text-[10px] px-2 text-destructive" onClick={() => handleUpdatePlan(selectedVendor.id, 'None')}>Remove</Button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 pt-2 border-t border-primary/10">
                       <Label className="text-[9px] font-bold text-muted-foreground">SWITCH PLAN MANUALLY</Label>
                       <div className="grid grid-cols-3 gap-1">
                         <Button size="sm" variant={selectedVendor.subscription_type === 'Normal' ? 'default' : 'outline'} className="text-[9px] h-7" onClick={() => handleUpdatePlan(selectedVendor.id, 'Normal')}>Normal</Button>

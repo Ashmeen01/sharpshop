@@ -28,22 +28,26 @@ import { apiCall } from '@/lib/api';
 import { toast } from 'sonner';
 
 interface CategoryRow {
-  id: string;
+  id: string | number;
   name: string;
-  description: string;
+  slug: string;
+  description?: string;
+  image: string | null;
+  product_count: number;
   is_active: boolean;
+  created_at: string;
 }
 
 export default function Categories() {
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [editingCategory, setEditingCategory] = useState<any>(null);
+  const [editingCategory, setEditingCategory] = useState<CategoryRow | null>(null);
 
   // Bulk Add State
-  const [rows, setRows] = useState<CategoryRow[]>([
+  const [rows, setRows] = useState<any[]>([
     { id: '1', name: '', description: '', is_active: true }
   ]);
   const [submitting, setSubmitting] = useState(false);

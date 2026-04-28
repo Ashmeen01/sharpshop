@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Search, Eye, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,12 +29,30 @@ import {
 } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
-import { useEffect } from 'react';
 import { apiCall } from '@/lib/api';
 
+interface OrderItem {
+  product_name: string;
+  quantity: number;
+  price: string;
+  size?: string;
+  color?: string;
+}
 
-function OrderRow({ order, onStatusChange }: { order: any, onStatusChange: (id: string, status: string) => void }) {
-  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+interface Order {
+  id: string;
+  customer_name: string;
+  phone: string;
+  address: string;
+  total_amount: string;
+  status: string;
+  created_at: string;
+  items: OrderItem[];
+}
+
+
+function OrderRow({ order, onStatusChange }: { order: Order, onStatusChange: (id: string, status: string) => void }) {
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
   const handleWhatsApp = () => {
     const message = `Hi ${order.customer_name}! This is regarding your order #${order.id}.`;
@@ -42,7 +60,7 @@ function OrderRow({ order, onStatusChange }: { order: any, onStatusChange: (id: 
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank');
   };
 
-  const productNames = order.items?.map((i: any) => i.product_name).join(', ') || 'Unknown';
+  const productNames = order.items?.map((i) => i.product_name).join(', ') || 'Unknown';
 
   return (
     <TableRow>
@@ -95,7 +113,7 @@ function OrderRow({ order, onStatusChange }: { order: any, onStatusChange: (id: 
                   <div className="col-span-2">
                     <p className="text-sm text-muted-foreground">Products</p>
                     <div className="space-y-2 mt-1">
-                      {order.items?.map((item: any, i: number) => (
+                      {order.items?.map((item, i) => (
                         <div key={i} className="flex justify-between items-center bg-secondary/20 p-2 rounded">
                           <div>
                             <p className="font-medium text-sm">{item.product_name}</p>
@@ -145,7 +163,7 @@ function OrderRow({ order, onStatusChange }: { order: any, onStatusChange: (id: 
 }
 
 export default function Orders() {
-  const [ordersList, setOrdersList] = useState<any[]>([]);
+  const [ordersList, setOrdersList] = useState<Order[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
@@ -170,13 +188,13 @@ export default function Orders() {
   const pendingOrders = ordersList.filter(o => o.status === 'Pending');
   const completedOrders = ordersList.filter(o => o.status === 'Completed');
 
-  const filterOrders = (list: any[]) =>
+  const filterOrders = (list: Order[]) =>
     (Array.isArray(list) ? list : []).filter(order =>
       (order.customer_name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
       (order.id?.toString() || '').includes(searchQuery)
     );
 
-  const getPaginatedData = (list: any[]) => {
+  const getPaginatedData = (list: Order[]) => {
     const filtered = filterOrders(list);
     return {
       data: filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage),
@@ -309,7 +327,13 @@ export default function Orders() {
   );
 }
 
-function PaginationSection({ totalPages, currentPage, setCurrentPage }: any) {
+interface PaginationSectionProps {
+  totalPages: number;
+  currentPage: number;
+  setCurrentPage: (page: number | ((p: number) => number)) => void;
+}
+
+function PaginationSection({ totalPages, currentPage, setCurrentPage }: PaginationSectionProps) {
   if (totalPages <= 1) return null;
   return (
     <div className="mt-4">

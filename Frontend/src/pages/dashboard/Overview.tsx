@@ -43,13 +43,44 @@ import {
   Legend
 } from 'recharts';
 
+interface RecentOrder {
+  id: number;
+  customer_name: string;
+  total_amount: string | number;
+  status: string;
+}
+
+interface DashboardVendor {
+  id: number;
+  business_name: string;
+  is_verified: boolean;
+  subscription_type: string;
+  has_subscription: boolean;
+}
+
+interface Product {
+  id: number;
+  name: string;
+  quantity: number;
+  price: string;
+  category_name: string;
+  images: string[];
+}
+
 interface DashboardStats {
   total_revenue: number;
   total_orders: number;
   total_products: number;
-  recent_orders: any[];
-  low_stock_products: any[];
-  vendors?: any[];
+  recent_orders: RecentOrder[];
+  low_stock_products: Product[];
+  vendors?: DashboardVendor[];
+}
+
+interface VendorDashboardData {
+  is_staff: boolean;
+  subscription_type: string;
+  days_remaining: number;
+  has_subscription: boolean;
 }
 
 const COLORS = ['#042D54', '#211', '#0ea5e9', '#f59e0b', '#10b981'];
@@ -69,7 +100,7 @@ export default function Overview() {
   const { user } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [vendorDashboardData, setVendorDashboardData] = useState<any>(null);
+  const [vendorDashboardData, setVendorDashboardData] = useState<VendorDashboardData | null>(null);
 
   const fetchAllData = useCallback(async () => {
     setLoading(true);
@@ -251,8 +282,7 @@ export default function Overview() {
           </Card>
         )}
       </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 gap-8">
         {/* RECENT ORDERS - FOR BOTH */}
         <Card className="border border-border/50 shadow-sm bg-white overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 bg-slate-50/50">
@@ -290,78 +320,6 @@ export default function Overview() {
             </Table>
           </CardContent>
         </Card>
-
-        {/* ADMIN VENDOR LIST OR VENDOR CHAT */}
-        {isStaff ? (
-          <Card className="border border-border/50 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 bg-slate-50/50">
-              <CardTitle className="text-lg font-black text-primary">Vendor Management</CardTitle>
-              <Button variant="link" size="sm" className="text-primary font-bold" onClick={() => navigate('/dashboard/vendors')}>
-                Manage Vendors
-              </Button>
-            </CardHeader>
-            <CardContent className="p-4">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50/50">
-                    <TableHead className="font-bold text-slate-500 uppercase text-[10px]">Business Name</TableHead>
-                    <TableHead className="font-bold text-slate-500 uppercase text-[10px]">Plan</TableHead>
-                    <TableHead className="text-center font-bold text-slate-500 uppercase text-[10px]">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {stats?.vendors?.slice(0, 5).map((vendor) => (
-                    <TableRow key={vendor.id} className="hover:bg-slate-50/30">
-                      <TableCell className="font-bold text-primary">{vendor.business_name}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-[10px] uppercase font-bold">
-                          {vendor.subscription_type === 'Free Trial' || !vendor.has_subscription ? 'FREE' : 'PAID'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge className={`font-bold ${vendor.is_verified ? 'bg-blue-500' : 'bg-amber-500'}`}>
-                          {vendor.is_verified ? 'Verified' : 'Pending'}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card className="border border-border/50 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 bg-slate-50/50">
-              <CardTitle className="text-lg font-black text-primary">Customer Support Chat</CardTitle>
-              <Button variant="ghost" size="icon" className="text-primary">
-                <MessageSquare className="w-5 h-5" />
-              </Button>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="space-y-6">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-start gap-4 p-3 rounded-2xl hover:bg-slate-50 transition-colors cursor-pointer group">
-                    <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center shrink-0 border border-border">
-                      <Users className="w-6 h-6 text-slate-400" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-1">
-                        <p className="font-bold text-primary">Customer #{1024 + i}</p>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">12m ago</span>
-                      </div>
-                      <p className="text-sm text-muted-foreground truncate font-medium">
-                        Hello, I would like to inquire about my order #ORD-00{i}...
-                      </p>
-                    </div>
-                  </div>
-                ))}
-                <Button className="w-full bg-primary hover:bg-primary/90 font-black h-12" onClick={() => navigate('/dashboard/chats')}>
-                  GO TO CHAT CENTER
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
       </div>
     </div>
   );

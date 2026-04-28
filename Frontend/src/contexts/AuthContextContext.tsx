@@ -1,0 +1,19 @@
+import { createContext } from 'react';
+
+export interface User {
+  id: number;
+  email: string;
+  full_name: string;
+  is_staff: boolean;
+  role?: string;
+}
+
+export interface AuthContextType {
+  user: User | null;
+  isStaff: boolean;
+  loading: boolean;
+  signOut: () => void;
+  refreshUser: () => void;
+}
+
+export const AuthContext = createContext<AuthContextType | undefined>(undefined);

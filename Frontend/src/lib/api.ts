@@ -1,7 +1,7 @@
 const API_BASE = '/api';
 
-export const apiCall = async (endpoint: string, method: string = 'GET', data: any = null) => {
-    const token = localStorage.getItem('access_token');
+export const apiCall = async (endpoint: string, method: string = 'GET', data: unknown = null) => {
+    const token = sessionStorage.getItem('access_token');
     
     const headers: Record<string, string> = {};
     

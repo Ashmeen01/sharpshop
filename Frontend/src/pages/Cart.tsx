@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, Minus, Plus, ShoppingBag, MessageCircle, ArrowLeft } from 'lucide-react';
 import { MasterNavbar } from '@/components/layout/MasterNavbar';
 import { Footer } from '@/components/layout/Footer';
@@ -6,11 +6,18 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useCart } from '@/contexts/CartContext';
 import { normaliseColorName, colorNameToHex } from '@/lib/colorNames';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function Cart() {
   const { items, removeItem, updateQuantity, totalPrice, clearCart } = useCart();
+  const { user } = useAuth();
+  const navigate = useNavigate();
 
   const handleWhatsAppCheckout = () => {
+    if (!user) {
+      navigate('/signin');
+      return;
+    }
     const itemsList = items.map(item =>
       `• ${item.name} x${item.quantity} - ₦${(item.price * item.quantity).toLocaleString()}`
     ).join('\n');
@@ -186,7 +193,7 @@ export default function Cart() {
                     </div>
                   </div>
                   <div className="space-y-3">
-                    <Link to="/checkout" className="block">
+                    <Link to={user ? "/checkout" : "/signin"} className="block">
                       <Button className="w-full" size="lg">
                         Proceed to Checkout
                       </Button>
