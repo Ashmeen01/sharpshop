@@ -167,7 +167,7 @@ export function ProductCard({
           </h3>
           <div className="flex items-center gap-2 mb-3">
             <span className="font-bold text-lg">₦{discountedPrice.toLocaleString()}</span>
-            {discount && (
+            {discount > 0 && (
               <span className="text-sm text-muted-foreground line-through">
                 ₦{price.toLocaleString()}
               </span>

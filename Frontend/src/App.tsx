@@ -43,6 +43,8 @@ import Categories from "./pages/dashboard/Categories";
 import ShopCustomers from "./pages/dashboard/ShopCustomers";
 import ShopPayments from "./pages/dashboard/ShopPayments";
 import ShopDebtors from "./pages/dashboard/ShopDebtors";
+import ShopAccountType from "./pages/dashboard/ShopAccountType";
+import NewSale from "./pages/dashboard/NewSale";
 
 // Admin Dashboard (Legacy/Reference)
 import AdminShops from "./pages/admin/AdminShops";
@@ -104,6 +106,8 @@ const App = () => (
                       <Route path="shop-customers" element={<ShopCustomers />} />
                       <Route path="shop-payments" element={<ShopPayments />} />
                       <Route path="shop-debtors" element={<ShopDebtors />} />
+                      <Route path="shop-account-type" element={<ShopAccountType />} />
+                      <Route path="new-sale/:customerId" element={<NewSale />} />
                     </Route>
 
                     {/* Admin Specific Routes (Unified) */}

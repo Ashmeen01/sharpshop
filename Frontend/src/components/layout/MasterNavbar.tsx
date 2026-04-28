@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, Menu, X, Sun, Moon, LogOut, LayoutDashboard, User, Package, Settings, ShieldCheck, Star, Ticket, Wallet, Store, History, MapPin, Key, Bell, Users, ChevronDown } from 'lucide-react';
+import { Search, ShoppingCart, Menu, X, Sun, Moon, LogOut, LayoutDashboard, User, Package, ShieldCheck, Star, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { 
@@ -14,7 +14,15 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useTheme } from '@/contexts/ThemeContext';
 import { useCart } from '@/contexts/CartContext';
-import { useToast } from '@/components/ui/use-toast';
+import { 
+  Sheet, 
+  SheetContent, 
+  SheetHeader, 
+  SheetTitle, 
+  SheetTrigger 
+} from "@/components/ui/sheet";
+import { useAuth } from '@/hooks/useAuth';
+import { showToast } from '@/lib/toast';
 
 interface UserInfo {
   full_name: string;
@@ -27,20 +35,12 @@ export function MasterNavbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [user, setUser] = useState<UserInfo | null>(null);
+  const { user, isStaff, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { totalItems } = useCart();
-  const { toast } = useToast();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const rawUser = sessionStorage.getItem('user_info');
-    if (rawUser) {
-      setUser(JSON.parse(rawUser));
-    } else {
-      setUser(null);
-    }
-  }, []);
+  // Auth handled by useAuth hook now
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,14 +50,8 @@ export function MasterNavbar() {
   };
 
   const handleLogout = () => {
-    sessionStorage.removeItem('access_token');
-    sessionStorage.removeItem('refresh_token');
-    sessionStorage.removeItem('user_info');
-    setUser(null);
-    toast({
-      title: "Logged out",
-      description: "You have been signed out.",
-    });
+    signOut();
+    showToast.success("Logged out", "You have been signed out.");
     navigate('/');
     setIsMenuOpen(false);
   };
@@ -167,46 +161,6 @@ export function MasterNavbar() {
                           <User className="mr-3 h-4 w-4 text-slate-500" />
                           <span className="font-medium">Your profile</span>
                         </DropdownMenuItem>
-
-                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
-                          <Ticket className="mr-3 h-4 w-4 text-slate-500" />
-                          <span className="font-medium">Coupons & offers</span>
-                        </DropdownMenuItem>
-
-                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
-                          <Wallet className="mr-3 h-4 w-4 text-slate-500" />
-                          <span className="font-medium">Credit balance</span>
-                        </DropdownMenuItem>
-
-                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
-                          <Store className="mr-3 h-4 w-4 text-slate-500" />
-                          <span className="font-medium">Followed stores</span>
-                        </DropdownMenuItem>
-
-                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
-                          <History className="mr-3 h-4 w-4 text-slate-500" />
-                          <span className="font-medium">Browsing history</span>
-                        </DropdownMenuItem>
-
-                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
-                          <MapPin className="mr-3 h-4 w-4 text-slate-500" />
-                          <span className="font-medium">Addresses</span>
-                        </DropdownMenuItem>
-
-                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
-                          <ShieldCheck className="mr-3 h-4 w-4 text-slate-500" />
-                          <span className="font-medium">Account security</span>
-                        </DropdownMenuItem>
-
-                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
-                          <Key className="mr-3 h-4 w-4 text-slate-500" />
-                          <span className="font-medium">Permissions</span>
-                        </DropdownMenuItem>
-
-                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
-                          <Bell className="mr-3 h-4 w-4 text-slate-500" />
-                          <span className="font-medium">Notifications</span>
-                        </DropdownMenuItem>
                       </div>
 
                       <DropdownMenuSeparator className="my-2" />
@@ -225,11 +179,6 @@ export function MasterNavbar() {
                             <span className="font-bold">Shop Dashboard</span>
                           </DropdownMenuItem>
                         )}
-
-                        <DropdownMenuItem className="rounded-lg py-2 cursor-pointer">
-                          <Users className="mr-3 h-4 w-4 text-slate-500" />
-                          <span className="font-medium">Switch accounts</span>
-                        </DropdownMenuItem>
 
                         <DropdownMenuItem 
                           className="rounded-lg py-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/5" 
@@ -255,118 +204,95 @@ export function MasterNavbar() {
             </div>
 
             {/* Mobile menu button */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="lg:hidden"
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-            >
-              {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </Button>
+            <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+              <SheetTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="lg:hidden"
+                >
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-[300px] sm:w-[350px] p-0 border-none">
+                <div className="flex flex-col h-full bg-white dark:bg-slate-950">
+                  {user ? (
+                    <>
+                      <div className="p-6 bg-slate-50 dark:bg-slate-900/50 border-b border-border/50">
+                        <div className="flex items-center gap-4 mb-4">
+                          <Avatar className="h-14 w-14 border-2 border-white shadow-md">
+                            <AvatarFallback className="bg-primary text-primary-foreground font-black text-xl">
+                              {getUserInitials(user.full_name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="flex flex-col">
+                            <p className="text-lg font-black text-primary leading-tight">{user.full_name}</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                              {isStaff ? 'System Administrator' : user.is_vendor ? 'Verified Vendor' : 'Valued Customer'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex-1 overflow-y-auto py-4 px-2 space-y-0.5">
+                        <div className="px-4 py-2 text-[10px] font-black text-muted-foreground uppercase tracking-widest">Navigation</div>
+                        <button onClick={() => { navigate('/my-orders'); setIsMenuOpen(false); }} className="w-full flex items-center gap-4 px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors">
+                          <Package className="h-5 w-5 text-slate-500" />
+                          <span className="font-bold text-slate-700">Your orders</span>
+                        </button>
+                        <button onClick={() => { navigate('/my-reviews'); setIsMenuOpen(false); }} className="w-full flex items-center gap-4 px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors">
+                          <Star className="h-5 w-5 text-slate-500" />
+                          <span className="font-bold text-slate-700">Your reviews</span>
+                        </button>
+                        <button onClick={() => { navigate('/settings'); setIsMenuOpen(false); }} className="w-full flex items-center gap-4 px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors">
+                          <User className="h-5 w-5 text-slate-500" />
+                          <span className="font-bold text-slate-700">Your profile</span>
+                        </button>
+
+                        <div className="pt-4 mt-4 border-t border-border/50">
+                          {isStaff && (
+                            <button onClick={() => { navigate('/master-admin'); setIsMenuOpen(false); }} className="w-full flex items-center gap-4 px-4 py-4 rounded-2xl bg-primary/5 text-primary mb-2 transition-all hover:bg-primary/10">
+                              <ShieldCheck className="h-6 w-6" />
+                              <span className="font-black uppercase tracking-wider">Admin Dashboard</span>
+                            </button>
+                          )}
+                          {user.is_vendor && (
+                            <button onClick={() => { navigate('/dashboard'); setIsMenuOpen(false); }} className="w-full flex items-center gap-4 px-4 py-4 rounded-2xl bg-primary/5 text-primary mb-2 transition-all hover:bg-primary/10">
+                              <LayoutDashboard className="h-6 w-6" />
+                              <span className="font-black uppercase tracking-wider">Shop Dashboard</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-4 border-t border-border/50">
+                        <Button 
+                          variant="ghost" 
+                          className="w-full justify-start text-destructive hover:bg-destructive/5 font-black uppercase tracking-widest text-xs h-12 rounded-xl" 
+                          onClick={handleLogout}
+                        >
+                          <LogOut className="mr-3 h-5 w-5" />
+                          Sign Out
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="p-6 space-y-4">
+                      <div className="flex flex-col gap-3">
+                        <Link to="/signin" className="w-full" onClick={() => setIsMenuOpen(false)}>
+                          <Button className="w-full h-12 font-black uppercase tracking-widest text-xs">Sign In</Button>
+                        </Link>
+                        <Link to="/signup" className="w-full" onClick={() => setIsMenuOpen(false)}>
+                          <Button variant="outline" className="w-full h-12 font-black uppercase tracking-widest text-xs">Create Account</Button>
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </SheetContent>
+            </Sheet>
           </div>
         </div>
-
-        {/* Mobile Menu */}
-        {isMenuOpen && (
-          <div className="lg:hidden py-4 border-t border-border animate-fade-in">
-            <form onSubmit={handleSearch} className="mb-4">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  type="search"
-                  placeholder="Search products..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 bg-secondary border-0"
-                />
-              </div>
-            </form>
-            <nav className="flex flex-col gap-2">
-              {user ? (
-                <>
-                  <div className="flex items-center gap-3 px-1 py-3 border-b border-border mb-2">
-                    <Avatar className="h-10 w-10 border border-muted">
-                      <AvatarFallback className="bg-primary/10 text-primary font-medium">
-                        {getUserInitials(user.full_name)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex flex-col">
-                      <p className="text-sm font-semibold">{user.full_name}</p>
-                      <p className="text-xs text-muted-foreground italic">
-                        {user.is_staff ? 'Administrator' : user.is_vendor ? 'Vendor' : 'Customer'}
-                      </p>
-                    </div>
-                  </div>
-                  
-                  {user.is_staff && (
-                    <Link to="/master-admin" className="flex items-center gap-2 py-2 text-sm font-medium" onClick={() => setIsMenuOpen(false)}>
-                      <ShieldCheck className="h-4 w-4" /> Admin Dashboard
-                    </Link>
-                  )}
-                  {user.is_vendor && (
-                    <Link to="/dashboard" className="flex items-center gap-2 py-2 text-sm font-medium" onClick={() => setIsMenuOpen(false)}>
-                      <LayoutDashboard className="h-4 w-4" /> Shop Dashboard
-                    </Link>
-                  )}
-                  {!user.is_staff && (
-                    <Link to="/my-orders" className="flex items-center gap-2 py-2 text-sm font-medium" onClick={() => setIsMenuOpen(false)}>
-                      <Package className="h-4 w-4" /> My Orders
-                    </Link>
-                  )}
-                  <Link to="/settings" className="flex items-center gap-2 py-2 text-sm font-medium" onClick={() => setIsMenuOpen(false)}>
-                    <Settings className="h-4 w-4" /> Account Settings
-                  </Link>
-
-                  <div className="pt-2 border-t border-border mt-2">
-                    <Button variant="ghost" className="w-full justify-start text-destructive gap-2 pl-0" onClick={handleLogout}>
-                      <LogOut className="h-4 w-4" />
-                      Sign Out
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <Link
-                    to="/help"
-                    className="py-2 text-sm font-medium hover:text-primary transition-colors"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    Help Center
-                  </Link>
-                  <Link
-                    to="/contact"
-                    className="py-2 text-sm font-medium hover:text-primary transition-colors"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    Contact Us
-                  </Link>
-                  <div className="flex gap-2 pt-4 border-t border-border mt-2">
-                    <Link to="/signin" className="flex-1">
-                      <Button variant="outline" className="w-full" onClick={() => setIsMenuOpen(false)}>
-                        Sign In
-                      </Button>
-                    </Link>
-                    <Link to="/signup" className="flex-1">
-                      <Button className="w-full" onClick={() => setIsMenuOpen(false)}>
-                        Create Account
-                      </Button>
-                    </Link>
-                  </div>
-                </>
-              )}
-              
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={toggleTheme}
-                className="justify-start mt-2"
-              >
-                {theme === 'light' ? <Moon className="h-4 w-4 mr-2" /> : <Sun className="h-4 w-4 mr-2" />}
-                {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
-              </Button>
-            </nav>
-          </div>
-        )}
       </div>
     </header>
   );

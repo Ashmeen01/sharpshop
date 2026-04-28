@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Filter, SlidersHorizontal, PackageSearch } from 'lucide-react';
 import { MasterNavbar } from '@/components/layout/MasterNavbar';
@@ -95,7 +95,9 @@ function FilterSidebar({
                 onCheckedChange={() => setPriceRange(range)}
               />
               <Label htmlFor={range} className="text-sm font-normal cursor-pointer capitalize">
-                {range === 'all' ? 'Any Price' : range.replace('-', ' ').replace('k', ',000')}
+                {range === 'all' 
+                  ? 'Any Price' 
+                  : range.split('-').map(part => part.replace('k', ',000')).join(' - ')}
               </Label>
             </div>
           ))}
@@ -157,7 +159,7 @@ export default function Category() {
     }
   }, [selectedCategory, navigate, slug]);
 
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     setLoading(true);
     try {
       let endpoint = selectedCategory === 'all'
@@ -191,7 +193,7 @@ export default function Category() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedCategory, selectedVendor, priceRange]);
 
   useEffect(() => {
     fetchProducts();
@@ -207,7 +209,9 @@ export default function Category() {
           <div className="flex items-center justify-between mb-6">
             <div>
               <h1 className="text-2xl font-black text-primary tracking-tight">{categoryName}</h1>
-              <p className="text-sm text-muted-foreground font-medium">{products.length} products available</p>
+              <p className="text-sm text-muted-foreground font-medium">
+                {products.length} {products.length === 1 ? 'product' : 'products'} available
+              </p>
             </div>
             <div className="flex items-center gap-3">
               <Sheet>

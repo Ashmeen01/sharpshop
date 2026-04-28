@@ -91,11 +91,12 @@ const menuGroups: MenuGroup[] = [
         icon: Users, 
         label: 'Customer', 
         path: '/dashboard/shop-customers', 
-        roles: ['vendor'],
+        roles: ['admin', 'vendor'],
         children: [
-          { label: 'Customers', path: '/dashboard/shop-customers', roles: ['vendor'] },
-          { label: 'Payments', path: '/dashboard/shop-payments', roles: ['vendor'] },
-          { label: 'Debtors', path: '/dashboard/shop-debtors', roles: ['vendor'] }
+          { label: 'Customers', path: '/dashboard/shop-customers', roles: ['admin', 'vendor'] },
+          { label: 'Payments', path: '/dashboard/shop-payments', roles: ['admin', 'vendor'] },
+          { label: 'Account Type', path: '/dashboard/shop-account-type', roles: ['admin', 'vendor'] },
+          { label: 'Debtors', path: '/dashboard/shop-debtors', roles: ['admin', 'vendor'] }
         ]
       },
     ]

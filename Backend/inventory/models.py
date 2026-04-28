@@ -89,3 +89,24 @@ class ShopPayment(models.Model):
 
     def __str__(self):
         return f"Payment ₦{self.amount} from {self.customer.name}"
+
+
+class InventoryMovement(models.Model):
+    MOVEMENT_TYPES = [
+        ('purchase', 'Purchase / Stock In'),
+        ('sale', 'Sale / Stock Out'),
+        ('adjustment', 'Manual Adjustment'),
+        ('return', 'Return'),
+    ]
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='movements')
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name='inventory_movements', null=True, blank=True)
+    movement_type = models.CharField(max_length=20, choices=MOVEMENT_TYPES)
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    reference_id = models.CharField(max_length=100, blank=True)  # invoice no or reference
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.product.name} - {self.movement_type} ({self.quantity})"
+
