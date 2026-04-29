@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, X, ShoppingCart, Trash2, Receipt, ArrowRight, Loader2, Edit2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -47,7 +47,7 @@ export default function NewSale() {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const [customerData, productsData] = await Promise.all([
         apiCall(`/customers/list/${customerId}/`, 'GET'),
@@ -61,7 +61,7 @@ export default function NewSale() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [customerId, navigate]);
 
   useEffect(() => {
     fetchData();
@@ -70,7 +70,7 @@ export default function NewSale() {
     if (savedCart) {
       setCart(JSON.parse(savedCart));
     }
-  }, [customerId]);
+  }, [customerId, fetchData]);
 
   // Sync cart to localStorage
   useEffect(() => {
@@ -87,7 +87,7 @@ export default function NewSale() {
     setInputRows(inputRows.filter((_, i) => i !== index));
   };
 
-  const updateRow = (index: number, field: string, value: any) => {
+  const updateRow = (index: number, field: string, value: string | number) => {
     const newRows = [...inputRows];
     if (field === 'product') {
       const prod = availableProducts.find(p => p.id.toString() === value);
@@ -159,6 +159,11 @@ export default function NewSale() {
     toast.info('Editing item...');
   };
 
+  const removeFromCart = (index: number) => {
+    setCart(cart.filter((_, i) => i !== index));
+    toast.info('Item removed');
+  };
+
   const clearCart = () => {
     if (window.confirm('Are you sure you want to clear the cart?')) {
       setCart([]);
@@ -187,8 +192,9 @@ export default function NewSale() {
       });
       toast.success('Sale recorded successfully');
       navigate('/dashboard/shop-customers');
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to record sale');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to record sale';
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }

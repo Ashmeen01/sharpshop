@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Customer, Sale, SaleItem, Payment, CustomerLedger
+from .models import Customer, Sale, SaleItem, Payment, CustomerLedger, AccountType
 
 class CustomerSerializer(serializers.ModelSerializer):
     name = serializers.SerializerMethodField()
@@ -30,7 +30,33 @@ class SaleSerializer(serializers.ModelSerializer):
         model = Sale
         fields = '__all__'
 
+class AccountTypeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AccountType
+        fields = '__all__'
+
 class PaymentSerializer(serializers.ModelSerializer):
+    customer_name = serializers.CharField(source='customer.get_full_name', read_only=True)
+    customer_phone = serializers.CharField(source='customer.phone_no', read_only=True)
+    account_name = serializers.CharField(source='account_type.name', read_only=True)
+    account_number = serializers.CharField(source='account_type.account_number', read_only=True)
+    staff_name = serializers.SerializerMethodField()
+    date_formatted = serializers.DateTimeField(source='created_at', format='%d-%b-%y', read_only=True)
+
     class Meta:
         model = Payment
-        fields = '__all__'
+        fields = [
+            'id', 'customer', 'customer_name', 'customer_phone', 
+            'sale', 'account_type', 'account_name', 'account_number',
+            'amount', 'reference_no', 'description', 
+            'created_by', 'staff_name', 'created_at', 'date_formatted'
+        ]
+        extra_kwargs = {
+            'reference_no': {'read_only': True},
+            'created_by': {'read_only': True}
+        }
+
+    def get_staff_name(self, obj):
+        if obj.created_by:
+            return f"{obj.created_by.first_name} {obj.created_by.last_name}"
+        return "System"

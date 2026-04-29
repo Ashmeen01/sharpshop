@@ -3,6 +3,7 @@ import { Search, Wallet, Loader2, ArrowRight, User, AlertCircle, Phone, CreditCa
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { apiCall } from '@/lib/api';
@@ -71,41 +72,35 @@ export default function ShopDebtors() {
   );
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <h1 className="text-3xl font-black text-primary tracking-tight italic">Debt Management</h1>
-          <p className="text-muted-foreground font-medium flex items-center gap-2 mt-1">
-            <AlertCircle className="h-4 w-4 text-red-500" />
-            Active accounts with outstanding balances
-          </p>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <div className="relative max-w-xs flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input 
+            placeholder="Search debtors..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
+          />
         </div>
-        <div className="bg-red-50 px-6 py-3 rounded-2xl border border-red-100 flex items-center gap-4">
-          <div className="h-10 w-10 rounded-xl bg-red-500 flex items-center justify-center text-white shadow-lg shadow-red-200">
-            <DollarSign className="h-6 w-6" />
-          </div>
+        <div className="flex items-center gap-4 bg-muted/50 px-4 py-2 rounded-lg border border-border">
+          <DollarSign className="h-4 w-4 text-primary" />
           <div>
-            <p className="text-[10px] font-black text-red-400 uppercase tracking-widest">Total Exposure</p>
-            <p className="text-xl font-black text-red-600">₦{debtors.reduce((acc, d) => acc + parseFloat(d.balance), 0).toLocaleString()}</p>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Total Exposure</p>
+            <p className="text-sm font-bold text-primary">₦{debtors.reduce((acc, d) => acc + parseFloat(d.balance), 0).toLocaleString()}</p>
           </div>
         </div>
       </div>
 
-      {/* Table Section */}
-      <div className="bg-white rounded-[2rem] border border-slate-100 shadow-xl shadow-slate-100 overflow-hidden">
-        <div className="p-6 border-b border-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest">Debtors Registry</h3>
-          <div className="relative w-full md:w-80">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <Input 
-              placeholder="Search debtors..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-12 h-11 bg-slate-50 border-none rounded-xl"
-            />
-          </div>
-        </div>
+      <Card>
+        <CardContent>
+          <div className="p-4">
+            <div className="flex justify-center mb-4">
+              <Button variant="link" className="text-primary font-normal uppercase tracking-widest text-xs underline decoration-2 underline-offset-4">
+                Debtors Report
+              </Button>
+            </div>
+
 
         {loading ? (
           <div className="p-20 text-center space-y-4">
@@ -166,7 +161,9 @@ export default function ShopDebtors() {
             </TableBody>
           </Table>
         )}
-      </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Record Payment Modal */}
       <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>

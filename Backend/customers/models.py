@@ -31,6 +31,9 @@ class Customer(models.Model):
     def __str__(self):
         return f"{self.customer_code} - {self.first_name} {self.last_name}"
 
+    def get_full_name(self):
+        return f"{self.first_name} {self.last_name}"
+
     def save(self, *args, **kwargs):
         if not self.customer_code:
             self.customer_code = generate_next_code("CUS", Customer, "customer_code")
@@ -229,7 +232,25 @@ class SaleItem(models.Model):
     def __str__(self):
         return f"{self.product_id} Qty {self.quantity}"
  
-# ===================================================PAYMENT METHOD MODEL==================================================>
+# ===================================================ACCOUNT TYPE MODEL==================================================>
+class AccountType(models.Model):
+    name = models.CharField(max_length=100, unique=True, db_index=True)
+    account_number = models.CharField(max_length=50, null=True, blank=True)
+    description = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["name"]
+        indexes = [
+            models.Index(fields=["name"]),
+        ]
+
+    def __str__(self):
+        if self.account_number:
+            return f"{self.name} ({self.account_number})"
+        return self.name
+
+# ===================================================PAYMENT METHOD MODEL (DEPRECATED)==================================================>
 class PaymentMethod(models.Model):
     name = models.CharField(max_length=50, unique=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -247,7 +268,8 @@ class PaymentMethod(models.Model):
 class Payment(models.Model):
     customer = models.ForeignKey( "Customer", on_delete=models.CASCADE, related_name="payments", db_index=True)
     sale = models.ForeignKey("Sale", on_delete=models.SET_NULL, null=True, blank=True, related_name="payments")
-    method = models.ForeignKey(PaymentMethod, on_delete=models.PROTECT, related_name="payments", null=True, blank=True, db_index=True)
+    method = models.ForeignKey(PaymentMethod, on_delete=models.SET_NULL, related_name="payments", null=True, blank=True, db_index=True)
+    account_type = models.ForeignKey(AccountType, on_delete=models.PROTECT, related_name="payments", null=True, blank=True, db_index=True)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     reference_no = models.CharField(max_length=50, null=True, blank=True, db_index=True)
     description = models.TextField(null=True, blank=True)
@@ -259,6 +281,7 @@ class Payment(models.Model):
         indexes = [
             models.Index(fields=["customer", "id"]),
             models.Index(fields=["method"]),
+            models.Index(fields=["account_type"]),
         ]
 
     def __str__(self):
@@ -266,17 +289,15 @@ class Payment(models.Model):
 
     def save(self, *args, **kwargs):
         is_new = self.pk is None
-        if not self.method_id:
-            # Try to find "Cash Payment" or default to first available
-            cash_method = PaymentMethod.objects.filter(name__icontains="Cash").first()
-            if cash_method:
-                self.method_id = cash_method.id
+        if not self.account_type_id:
+            # Try to find "Cash" or default to first available
+            cash_account = AccountType.objects.filter(name__icontains="Cash").first()
+            if cash_account:
+                self.account_type_id = cash_account.id
             else:
-                # Fallback to ID 5 or whatever is available if it exists
-                # This is a bit risky but keeping as per user request
-                first_method = PaymentMethod.objects.first()
-                if first_method:
-                    self.method_id = first_method.id
+                first_account = AccountType.objects.first()
+                if first_account:
+                    self.account_type_id = first_account.id
         
         super().save(*args, **kwargs)
         
