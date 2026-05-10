@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Plus, X, ShoppingCart, Trash2, Receipt, ArrowRight, Loader2, Edit2 } from 'lucide-react';
+import { ArrowLeft, Plus, X, ShoppingCart, Trash2, Receipt, ArrowRight, Loader2, Edit2, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,25 +9,34 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { apiCall } from '@/lib/api';
 import { toast } from 'sonner';
+import { CurrencyInput } from '@/components/CurrencyInput';
 
 interface Product {
   id: number;
   name: string;
   price: string;
   quantity: number;
+  barcode?: string;
 }
 
 interface Customer {
   id: number;
   name: string;
+  balance: number; // positive = owes money, negative = has credit
 }
 
 interface CartItem {
-  product: string;
+  product_id: number;
   product_name: string;
   quantity: number;
   unit_price: number;
-  total: number;
+  subtotal: number;
+}
+
+interface AccountType {
+  id: number;
+  name: string;
+  account_number: string;
 }
 
 export default function NewSale() {
@@ -35,11 +44,12 @@ export default function NewSale() {
   const navigate = useNavigate();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
+  const [accountTypes, setAccountTypes] = useState<AccountType[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // Current input rows
-  const [inputRows, setInputRows] = useState<{product: string, quantity: number, unit_price: number}[]>([
-    { product: '', quantity: 1, unit_price: 0 }
+  // Current input rows (using string for inputs to allow clearing 0)
+  const [inputRows, setInputRows] = useState<{product: string, quantity: string | number, unit_price: string | number}[]>([
+    { product: '', quantity: 1, unit_price: '' }
   ]);
   
   // Cart items
@@ -47,14 +57,34 @@ export default function NewSale() {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Payment details (using string for inputs to allow clearing 0)
+  const [paymentDetails, setPaymentDetails] = useState({
+    amount_paid: '' as string | number,
+    discount: '' as string | number,
+    payment_method: 'Cash Payment',
+    account_type: ''
+  });
+
   const fetchData = useCallback(async () => {
     try {
-      const [customerData, productsData] = await Promise.all([
+      const [customerData, productsData, accountTypesData] = await Promise.all([
         apiCall(`/customers/list/${customerId}/`, 'GET'),
-        apiCall('/products/vendor/', 'GET')
+        apiCall('/products/in-stock/', 'GET'),
+        apiCall('/customers/account-types/', 'GET')
       ]);
       setCustomer(customerData);
       setAvailableProducts(productsData);
+      setAccountTypes(accountTypesData);
+      
+      // Auto-select "Cash" account if exists
+      if (accountTypesData.length > 0) {
+        const cashAcc = accountTypesData.find((a: AccountType) => a.name.toLowerCase().includes('cash'));
+        if (cashAcc) {
+          setPaymentDetails(prev => ({ ...prev, account_type: cashAcc.id.toString() }));
+        } else {
+          setPaymentDetails(prev => ({ ...prev, account_type: accountTypesData[0].id.toString() }));
+        }
+      }
     } catch (err) {
       toast.error('Failed to load data');
       navigate('/dashboard/shop-customers');
@@ -65,10 +95,25 @@ export default function NewSale() {
 
   useEffect(() => {
     fetchData();
-    // Load from localStorage
+    // Load from localStorage with validation
     const savedCart = localStorage.getItem(`sharpshop_cart_${customerId}`);
     if (savedCart) {
-      setCart(JSON.parse(savedCart));
+      try {
+        const parsed = JSON.parse(savedCart);
+        // Basic validation to prevent crashes from old versions
+        if (Array.isArray(parsed)) {
+          const validated = parsed.filter(item => 
+            item && typeof item.product_id === 'number' && typeof item.subtotal === 'number'
+          );
+          if (validated.length !== parsed.length) {
+            console.warn('Filtered out incompatible cart items');
+          }
+          setCart(validated);
+        }
+      } catch (e) {
+        console.error('Failed to parse saved cart', e);
+        localStorage.removeItem(`sharpshop_cart_${customerId}`);
+      }
     }
   }, [customerId, fetchData]);
 
@@ -80,20 +125,39 @@ export default function NewSale() {
   }, [cart, customerId, loading]);
 
   const addRow = () => {
-    setInputRows([...inputRows, { product: '', quantity: 1, unit_price: 0 }]);
+    setInputRows([...inputRows, { product: '', quantity: 1, unit_price: '' }]);
   };
 
   const removeRow = (index: number) => {
-    setInputRows(inputRows.filter((_, i) => i !== index));
+    if (inputRows.length > 1) {
+      setInputRows(inputRows.filter((_, i) => i !== index));
+    } else {
+      setInputRows([{ product: '', quantity: 1, unit_price: '' }]);
+    }
   };
 
   const updateRow = (index: number, field: string, value: string | number) => {
     const newRows = [...inputRows];
     if (field === 'product') {
-      const prod = availableProducts.find(p => p.id.toString() === value);
-      if (prod) {
-        newRows[index] = { ...newRows[index], product: value, unit_price: parseFloat(prod.price) };
+      const targetProduct = availableProducts.find(p => {
+        const displayString = `${p.name} -- ${p.barcode || 'None'} -- ${p.quantity} -- ${p.price}`;
+        return displayString === value;
+      }) || availableProducts.find(p => p.id.toString() === String(value));
+
+      if (targetProduct) {
+        newRows[index] = { ...newRows[index], product: value, unit_price: targetProduct.price };
+      } else {
+        newRows[index] = { ...newRows[index], product: value };
       }
+    } else if (field === 'quantity') {
+      const prodId = newRows[index].product;
+      if (prodId) {
+        const prod = availableProducts.find(p => p.id.toString() === prodId);
+        if (prod && Number(value) > prod.quantity) {
+          toast.warning(`Only ${prod.quantity} items available in stock`);
+        }
+      }
+      newRows[index] = { ...newRows[index], [field]: value };
     } else {
       newRows[index] = { ...newRows[index], [field]: value };
     }
@@ -101,60 +165,82 @@ export default function NewSale() {
   };
 
   const addToCart = () => {
-    const validRows = inputRows.filter(row => row.product !== '');
+    const validRows = inputRows.filter(row => row.product !== '' && Number(row.quantity) > 0);
     if (validRows.length === 0) {
-      toast.error('Please select at least one product');
+      toast.error('Please select at least one product with quantity > 0');
       return;
     }
 
-    const newCartItems: CartItem[] = validRows.map(row => {
-      const prod = availableProducts.find(p => p.id.toString() === row.product);
-      return {
-        product: row.product,
-        product_name: prod?.name || 'Unknown',
-        quantity: row.quantity,
-        unit_price: row.unit_price,
-        total: row.quantity * row.unit_price
-      };
-    });
+    try {
+      const newCartItems: CartItem[] = validRows.map(row => {
+        const targetProduct = availableProducts.find(p => {
+          const displayString = `${p.name} -- ${p.barcode || 'None'} -- ${p.quantity} -- ${p.price}`;
+          return displayString === row.product;
+        }) || availableProducts.find(p => p.id.toString() === String(row.product));
 
-    if (editingIndex !== null) {
-      // Replace existing item (Standard update)
-      const updatedCart = [...cart];
-      updatedCart[editingIndex] = newCartItems[0];
-      setCart(updatedCart);
-      setEditingIndex(null);
-      toast.success('Item updated in cart');
-    } else {
-      // Merge logic: Check if item already exists in cart
-      setCart(prevCart => {
-        const updatedCart = [...prevCart];
-        newCartItems.forEach(newItem => {
-          const existingIndex = updatedCart.findIndex(item => item.product === newItem.product);
-          if (existingIndex !== -1) {
-            // Update quantity of existing item
-            updatedCart[existingIndex] = {
-              ...updatedCart[existingIndex],
-              quantity: updatedCart[existingIndex].quantity + newItem.quantity,
-              total: (updatedCart[existingIndex].quantity + newItem.quantity) * updatedCart[existingIndex].unit_price
-            };
-          } else {
-            // Add as new row
-            updatedCart.push(newItem);
-          }
-        });
-        return updatedCart;
+        const qty = Number(row.quantity);
+        const price = Number(row.unit_price) || 0;
+        
+        if (targetProduct && qty > targetProduct.quantity) {
+          throw new Error(`${targetProduct.name}: Only ${targetProduct.quantity} available in stock`);
+        }
+
+        return {
+          product_id: targetProduct?.id || parseInt(row.product),
+          product_name: targetProduct?.name || 'Unknown',
+          quantity: qty,
+          unit_price: price,
+          subtotal: qty * price
+        };
       });
-      toast.success('Cart updated');
-    }
 
-    setInputRows([{ product: '', quantity: 1, unit_price: 0 }]);
+      if (editingIndex !== null) {
+        // Replace existing item
+        const updatedCart = [...cart];
+        updatedCart[editingIndex] = newCartItems[0];
+        setCart(updatedCart);
+        setEditingIndex(null);
+        toast.success('Item updated in cart');
+      } else {
+        // Merge logic
+        setCart(prevCart => {
+          const updatedCart = [...prevCart];
+          newCartItems.forEach(newItem => {
+            const existingIndex = updatedCart.findIndex(item => item.product_id === newItem.product_id);
+            if (existingIndex !== -1) {
+              const newQty = updatedCart[existingIndex].quantity + newItem.quantity;
+              
+              // Validation for merged quantity
+              const prod = availableProducts.find(p => p.id === newItem.product_id);
+              if (prod && newQty > prod.quantity) {
+                 toast.error(`Cannot add more ${prod.name}. Max stock reached.`);
+                 return;
+              }
+
+              updatedCart[existingIndex] = {
+                ...updatedCart[existingIndex],
+                quantity: newQty,
+                subtotal: newQty * updatedCart[existingIndex].unit_price
+              };
+            } else {
+              updatedCart.push(newItem);
+            }
+          });
+          return updatedCart;
+        });
+        toast.success('Cart updated');
+      }
+
+      setInputRows([{ product: '', quantity: 1, unit_price: '' }]);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Validation error';
+      toast.error(message);
+    }
   };
 
   const editCartItem = (index: number) => {
     const item = cart[index];
-    // Add to input rows
-    setInputRows([{ product: item.product, quantity: item.quantity, unit_price: item.unit_price }]);
+    setInputRows([{ product: item.product_id.toString(), quantity: item.quantity, unit_price: item.unit_price }]);
     setEditingIndex(index);
     toast.info('Editing item...');
   };
@@ -173,8 +259,20 @@ export default function NewSale() {
   };
 
   const calculateTotal = () => {
-    return cart.reduce((acc, item) => acc + item.total, 0);
+    return cart.reduce((acc, item) => acc + item.subtotal, 0);
   };
+
+  const calculateNetTotal = () => {
+    return calculateTotal() - Number(paymentDetails.discount || 0);
+  };
+
+  // How much the customer still owes for THIS sale
+  const balanceDue = calculateNetTotal() - Number(paymentDetails.amount_paid || 0);
+
+  // What their account balance will be after this sale is recorded
+  // positive = they owe money, negative = they have credit
+  const currentBalance = customer?.balance || 0;
+  const newCustomerBalance = currentBalance + balanceDue;
 
   const handleSubmit = async () => {
     if (cart.length === 0) {
@@ -187,11 +285,16 @@ export default function NewSale() {
       await apiCall('/customers/sales/', 'POST', {
         customer: customerId,
         items: cart,
-        total_amount: calculateTotal(),
+        total_amount: calculateTotal(), // Send Gross Total
+        amount_paid: Number(paymentDetails.amount_paid || 0),
+        discount: Number(paymentDetails.discount || 0),
+        payment_method: paymentDetails.payment_method,
+        account_type: paymentDetails.account_type || null,
         status: 'Confirmed'
       });
       toast.success('Sale recorded successfully');
-      navigate('/dashboard/shop-customers');
+      localStorage.removeItem(`sharpshop_cart_${customerId}`);
+      navigate('/dashboard/billing');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to record sale';
       toast.error(message);
@@ -209,61 +312,69 @@ export default function NewSale() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in duration-500 pb-20">
+    <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in duration-500 pb-20">
       {/* Header */}
       <div className="flex items-start gap-4">
         <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="mt-1">
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">New Sale</h1>
-          <p className="text-slate-500 font-medium text-sm">
-            Ordering for: <span className="text-slate-900 font-bold">{customer?.name}</span>
+          <h1 className="text-xl font-medium text-slate-800 tracking-tight">New Sale</h1>
+          <p className="text-slate-500 font-medium text-xs">
+            Ordering for: <span className="text-slate-900 font-medium">{customer?.name}</span>
           </p>
         </div>
       </div>
 
       {/* Add Items Card */}
       <Card className="border-slate-200 shadow-sm">
-        <CardContent className="p-6 space-y-6">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Add Items</h2>
+        <CardContent className="p-4 space-y-4">
+          <h2 className="text-xs font-medium text-slate-800 uppercase tracking-wider">Add Items</h2>
           
           <div className="space-y-4">
             {inputRows.map((row, index) => (
               <div key={index} className="grid grid-cols-12 gap-4 items-end">
                 <div className="col-span-12 md:col-span-7 space-y-1.5">
-                  <Label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Item</Label>
-                  <Select value={row.product} onValueChange={(val) => updateRow(index, 'product', val)}>
-                    <SelectTrigger className="bg-slate-50 border-slate-100 h-11 rounded-lg">
-                      <SelectValue placeholder="Select product..." />
-                    </SelectTrigger>
-                    <SelectContent>
+                  <Label className="text-[10px] font-medium text-slate-400 uppercase tracking-widest">Item</Label>
+                  <div className="relative">
+                    <Input
+                      list={`sale-item-list-${index}`}
+                      value={row.product}
+                      onChange={(e) => updateRow(index, 'product', e.target.value)}
+                      placeholder="Search name or barcode..."
+                      className="bg-slate-50 border-slate-100 h-10 rounded-lg text-xs"
+                    />
+                    <datalist id={`sale-item-list-${index}`}>
                       {availableProducts.map(p => (
-                        <SelectItem key={p.id} value={p.id.toString()}>{p.name}</SelectItem>
+                        <option 
+                          key={p.id} 
+                          value={`${p.name} -- ${p.barcode || 'None'} -- ${p.quantity} -- ${p.price}`}
+                        />
                       ))}
-                    </SelectContent>
-                  </Select>
+                    </datalist>
+                  </div>
                 </div>
                 <div className="col-span-5 md:col-span-2 space-y-1.5">
-                  <Label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Qty</Label>
+                  <Label className="text-[10px] font-medium text-slate-400 uppercase tracking-widest">Qty</Label>
                   <Input 
                     type="number" 
                     value={row.quantity} 
-                    onChange={e => updateRow(index, 'quantity', parseInt(e.target.value))}
-                    className="bg-slate-50 border-slate-100 h-11 rounded-lg"
+                    onFocus={(e) => e.target.select()}
+                    onChange={e => updateRow(index, 'quantity', e.target.value)}
+                    className="bg-slate-50 border-slate-100 h-10 rounded-lg"
                   />
                 </div>
-                <div className="col-span-5 md:col-span-2 space-y-1.5">
-                  <Label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Price (₦)</Label>
-                  <Input 
-                    type="number" 
-                    value={row.unit_price} 
-                    onChange={e => updateRow(index, 'unit_price', parseFloat(e.target.value))}
-                    className="bg-slate-50 border-slate-100 h-11 rounded-lg"
+                <div className="col-span-5 md:col-span-2 space-y-1">
+                  <Label className="text-[10px] font-medium text-slate-400 uppercase tracking-widest">Price (₦)</Label>
+                  <CurrencyInput
+                    placeholder="0.00"
+                    value={row.unit_price}
+                    onValueChange={(val) => updateRow(index, 'unit_price', val)}
+                    className="bg-slate-50 border-slate-100 h-10 rounded-lg text-xs w-full px-3"
                   />
                 </div>
-                <div className="col-span-2 md:col-span-1 flex justify-end pb-1.5">
-                  <Button variant="ghost" size="icon" onClick={() => removeRow(index)} className="text-red-300 hover:text-red-500 h-8 w-8">
+                <div className="col-span-2 md:col-span-1 flex justify-end pb-1">
+                  <Button variant="ghost" size="icon" onClick={() => removeRow(index)} className="text-slate-300 hover:text-red-500 h-8 w-8 transition-colors">
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
@@ -271,17 +382,17 @@ export default function NewSale() {
             ))}
           </div>
 
-          <div className="flex gap-3 pt-2">
-            <Button variant="outline" onClick={addRow} className="h-10 px-6 rounded-lg font-bold text-xs gap-2 border-slate-200">
-              <Plus className="h-4 w-4" />
+          <div className="flex gap-3 pt-1">
+            <Button variant="outline" onClick={addRow} className="h-9 px-4 rounded-lg font-medium text-[11px] gap-2 border-slate-200">
+              <Plus className="h-3.5 w-3.5" />
               Add Row
             </Button>
-            <Button onClick={addToCart} className="h-10 px-6 rounded-lg font-bold text-xs gap-2 bg-primary hover:bg-primary/90 text-primary-foreground">
-              <ShoppingCart className="h-4 w-4" />
+            <Button onClick={addToCart} className="h-9 px-4 rounded-lg font-medium text-[11px] gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm">
+              <ShoppingCart className="h-3.5 w-3.5" />
               {editingIndex !== null ? 'Update Cart' : 'Add to Cart'}
             </Button>
             {editingIndex !== null && (
-              <Button variant="ghost" onClick={() => { setEditingIndex(null); setInputRows([{ product: '', quantity: 1, unit_price: 0 }]); }} className="h-10 px-4 rounded-lg font-bold text-xs text-slate-500">
+              <Button variant="ghost" onClick={() => { setEditingIndex(null); setInputRows([{ product: '', quantity: 1, unit_price: '' }]); }} className="h-9 px-3 rounded-lg font-medium text-[11px] text-slate-500">
                 Cancel Edit
               </Button>
             )}
@@ -292,36 +403,36 @@ export default function NewSale() {
       {/* Cart Card */}
       <Card className="border-slate-200 shadow-sm overflow-hidden">
         <CardContent className="p-0">
-          <div className="p-6">
-            <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Cart ({cart.length} items)</h2>
+          <div className="px-6 py-4 border-b border-slate-100">
+            <h2 className="text-xs font-medium text-slate-800 uppercase tracking-wider">Cart ({cart.length} items)</h2>
           </div>
           
           <Table>
-            <TableHeader className="bg-slate-50 border-y border-slate-100">
-              <TableRow>
-                <TableHead className="text-[10px] font-bold text-slate-500 uppercase tracking-widest h-10 w-16">SN</TableHead>
-                <TableHead className="text-[10px] font-bold text-slate-500 uppercase tracking-widest h-10">Item</TableHead>
-                <TableHead className="text-[10px] font-bold text-slate-500 uppercase tracking-widest h-10">Qty</TableHead>
-                <TableHead className="text-[10px] font-bold text-slate-500 uppercase tracking-widest h-10">Price</TableHead>
-                <TableHead className="text-[10px] font-bold text-slate-500 uppercase tracking-widest h-10">Total</TableHead>
-                <TableHead className="text-[10px] font-bold text-slate-500 uppercase tracking-widest h-10 text-center">Action</TableHead>
+            <TableHeader className="bg-slate-50">
+              <TableRow className="border-none">
+                <TableHead className="text-[10px] font-medium text-slate-500 uppercase tracking-widest h-9 w-16">SN</TableHead>
+                <TableHead className="text-[10px] font-medium text-slate-500 uppercase tracking-widest h-9">Item</TableHead>
+                <TableHead className="text-[10px] font-medium text-slate-500 uppercase tracking-widest h-9">Qty</TableHead>
+                <TableHead className="text-[10px] font-medium text-slate-500 uppercase tracking-widest h-9">Price</TableHead>
+                <TableHead className="text-[10px] font-medium text-slate-500 uppercase tracking-widest h-9">Total</TableHead>
+                <TableHead className="text-[10px] font-medium text-slate-500 uppercase tracking-widest h-9 text-center">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {cart.map((item, index) => (
-                <TableRow key={index} className={`border-b border-slate-50 ${editingIndex === index ? 'bg-amber-50' : ''}`}>
-                  <TableCell className="py-4 text-slate-500">{index + 1}</TableCell>
-                  <TableCell className="py-4 font-normal text-slate-800">{item.product_name}</TableCell>
-                  <TableCell className="py-4 text-slate-600">{item.quantity}</TableCell>
-                  <TableCell className="py-4 text-slate-600">₦{item.unit_price.toLocaleString()}</TableCell>
-                  <TableCell className="py-4 text-slate-900 font-medium">₦{item.total.toLocaleString()}</TableCell>
-                  <TableCell className="py-4 text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <Button variant="ghost" size="icon" onClick={() => editCartItem(index)} className="text-amber-500 hover:text-amber-600">
-                        <Edit2 className="h-4 w-4" />
+                <TableRow key={index} className={`border-b border-slate-50 ${editingIndex === index ? 'bg-primary/5' : ''}`}>
+                  <TableCell className="py-3 text-slate-500 text-xs">{index + 1}</TableCell>
+                  <TableCell className="py-3 font-normal text-slate-800 text-xs">{item.product_name}</TableCell>
+                  <TableCell className="py-3 text-slate-600 text-xs">{item.quantity}</TableCell>
+                  <TableCell className="py-3 text-slate-600 text-xs">₦{(item.unit_price || 0).toLocaleString()}</TableCell>
+                  <TableCell className="py-3 text-slate-900 font-medium text-xs">₦{(item.subtotal || 0).toLocaleString()}</TableCell>
+                  <TableCell className="py-3 text-center">
+                    <div className="flex items-center justify-center gap-1">
+                      <Button variant="ghost" size="icon" onClick={() => editCartItem(index)} className="text-primary hover:text-primary/80 h-7 w-7 transition-colors">
+                        <Edit2 className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => removeFromCart(index)} className="text-red-400 hover:text-red-500">
-                        <Trash2 className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" onClick={() => removeFromCart(index)} className="text-slate-400 hover:text-red-500 h-7 w-7 transition-colors">
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </TableCell>
@@ -329,7 +440,7 @@ export default function NewSale() {
               ))}
               {cart.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-32 text-center text-slate-400 font-medium text-sm">
+                  <TableCell colSpan={6} className="h-24 text-center text-slate-400 font-medium text-xs">
                     Cart is empty
                   </TableCell>
                 </TableRow>
@@ -338,30 +449,149 @@ export default function NewSale() {
             {cart.length > 0 && (
               <TableFooter className="bg-slate-50 border-t border-slate-100">
                 <TableRow className="hover:bg-slate-50">
-                  <TableCell colSpan={4} className="h-12 font-medium uppercase tracking-widest text-[10px] text-slate-500 pl-6">Total Amount</TableCell>
-                  <TableCell className="h-12 text-base font-semibold text-slate-900">₦{calculateTotal().toLocaleString()}</TableCell>
+                  <TableCell colSpan={4} className="h-10 font-medium uppercase tracking-widest text-[9px] text-slate-500 pl-6">Subtotal</TableCell>
+                  <TableCell className="h-10 text-sm font-medium text-slate-900">₦{(calculateTotal() || 0).toLocaleString()}</TableCell>
                   <TableCell />
                 </TableRow>
               </TableFooter>
             )}
           </Table>
+
+          {cart.length > 0 && (
+            <div className="p-6 border-t border-slate-100 bg-white">
+              <div className="flex items-center gap-2 mb-6">
+                <div className="h-1 w-8 bg-primary rounded-full" />
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-[0.2em]">Payment Handling</h3>
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                {/* Discount Section - Separated visually */}
+                <div className="space-y-2 p-3 bg-slate-50/50 rounded-lg border border-slate-100">
+                  <Label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+                    <Info className="h-3 w-3 text-primary" /> Discount (₦)
+                  </Label>
+                  <CurrencyInput 
+                    value={paymentDetails.discount}
+                    onValueChange={val => setPaymentDetails({...paymentDetails, discount: val})}
+                    className="bg-white border-slate-200 h-10 rounded-sm font-bold text-xs text-primary focus-visible:ring-primary/20"
+                    placeholder="0.00"
+                  />
+                  <p className="text-[9px] text-slate-400 font-medium leading-relaxed italic">Reduces the total amount owed.</p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Amount Paid (₦)</Label>
+                  <CurrencyInput 
+                    value={paymentDetails.amount_paid}
+                    onValueChange={val => setPaymentDetails({...paymentDetails, amount_paid: val})}
+                    className="bg-white border-slate-200 h-10 rounded-sm font-bold text-slate-900 text-xs focus-visible:ring-primary/20"
+                    placeholder="0.00"
+                  />
+                  <p className="text-[9px] text-slate-400 font-medium">Actual cash/transfer received.</p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Method</Label>
+                  <Select 
+                    value={paymentDetails.payment_method} 
+                    onValueChange={(val) => setPaymentDetails({...paymentDetails, payment_method: val})}
+                  >
+                    <SelectTrigger className="bg-white border-slate-200 h-10 rounded-sm font-semibold text-xs focus:ring-primary/20">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Cash Payment">Cash Payment</SelectItem>
+                      <SelectItem value="Bank Transfer">Bank Transfer</SelectItem>
+                      <SelectItem value="Card Payment">Card Payment</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Account/Bank</Label>
+                  <Select 
+                    value={paymentDetails.account_type} 
+                    onValueChange={(val) => setPaymentDetails({...paymentDetails, account_type: val})}
+                  >
+                    <SelectTrigger className="bg-white border-slate-200 h-10 rounded-sm font-semibold text-xs focus:ring-primary/20">
+                      <SelectValue placeholder="Select account..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accountTypes.map(acc => (
+                        <SelectItem key={acc.id} value={acc.id.toString()}>
+                          {acc.name} {acc.account_number ? `(${acc.account_number})` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="mt-6 rounded-lg border border-primary/10 overflow-hidden">
+                {/* Existing credit notice */}
+                {currentBalance < 0 && (
+                  <div className="px-4 py-3 bg-emerald-50 border-b border-emerald-100 flex justify-between items-center">
+                    <div>
+                      <p className="text-[9px] font-medium text-emerald-700/70 uppercase tracking-widest">Wallet Credit</p>
+                      <p className="text-base font-semibold text-emerald-700">₦{Math.abs(currentBalance).toLocaleString()}</p>
+                    </div>
+                    <p className="text-[9px] text-emerald-600 font-medium max-w-[160px] text-right">Will be applied automatically when they don't pay in full</p>
+                  </div>
+                )}
+                {/* Existing debt notice */}
+                {currentBalance > 0 && (
+                  <div className="px-4 py-3 bg-red-50 border-b border-red-100 flex justify-between items-center">
+                    <div>
+                      <p className="text-[9px] font-medium text-red-600/70 uppercase tracking-widest">Outstanding Debt</p>
+                      <p className="text-base font-semibold text-red-600">₦{currentBalance.toLocaleString()}</p>
+                    </div>
+                    <p className="text-[9px] text-red-500 font-medium max-w-[160px] text-right">New sale will add to this balance</p>
+                  </div>
+                )}
+
+                <div className="p-4 bg-primary/5 flex justify-between items-center">
+                  <div className="space-y-0.5">
+                    <p className="text-[9px] font-medium text-primary/60 uppercase tracking-widest">Net Total Due</p>
+                    <p className="text-xl font-semibold text-primary">₦{(calculateNetTotal() || 0).toLocaleString()}</p>
+                    {Number(paymentDetails.amount_paid || 0) > 0 && (
+                      <p className="text-[9px] text-slate-500 font-medium">Paid: ₦{Number(paymentDetails.amount_paid).toLocaleString()} &nbsp;&bull;&nbsp; Still owes: ₦{Math.max(0, balanceDue).toLocaleString()}</p>
+                    )}
+                  </div>
+                  <div className="text-right space-y-0.5">
+                    <p className="text-[9px] font-medium text-slate-400 uppercase tracking-widest">New Account Balance</p>
+                    <p className={`text-base font-bold ${
+                      newCustomerBalance > 0 ? 'text-red-600' :
+                      newCustomerBalance < 0 ? 'text-emerald-600' :
+                      'text-slate-900'
+                    }`}>
+                      {newCustomerBalance > 0
+                        ? `–₦${newCustomerBalance.toLocaleString()}`
+                        : newCustomerBalance < 0
+                        ? `+₦${Math.abs(newCustomerBalance).toLocaleString()} credit`
+                        : '₦0 (Settled)'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
           
-          <div className="p-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row justify-start gap-4">
+          <div className="p-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row justify-start gap-3">
             <Button 
               onClick={handleSubmit} 
               disabled={isSubmitting || cart.length === 0}
-              className="h-12 px-8 rounded-xl font-bold text-sm gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20"
+              className="h-10 px-6 rounded-lg font-medium text-xs gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm"
             >
-              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-              Confirm Order
+              {isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />}
+              Confirm Sale
             </Button>
             <Button 
               variant="outline"
               onClick={clearCart} 
               disabled={isSubmitting || cart.length === 0}
-              className="h-12 px-8 rounded-xl font-bold text-sm gap-2 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+              className="h-10 px-6 rounded-lg font-medium text-xs gap-2 border-slate-200 text-slate-500 hover:bg-red-50 hover:text-red-600 transition-all shadow-sm"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-3.5 w-3.5" />
               Cancel
             </Button>
           </div>

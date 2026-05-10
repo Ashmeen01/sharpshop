@@ -39,7 +39,7 @@ export default function AdminAnalytics() {
     <div className="space-y-6">
       {/* Header Removed */}
       <div className="flex justify-center">
-        <Button variant="link" className="text-primary font-black uppercase tracking-widest text-xs underline decoration-2 underline-offset-4">
+        <Button variant="link" className="text-primary font-medium uppercase tracking-widest text-xs underline decoration-2 underline-offset-4">
           Detailed Analytics Report
         </Button>
       </div>
@@ -55,7 +55,7 @@ export default function AdminAnalytics() {
                 +{shopGrowth}%
               </span>
             </div>
-            <p className="text-3xl font-bold">{currentMonth.shops}</p>
+            <p className="text-3xl font-medium">{currentMonth.shops}</p>
             <p className="text-sm text-muted-foreground">Total Shops (This Month)</p>
           </CardContent>
         </Card>
@@ -68,7 +68,7 @@ export default function AdminAnalytics() {
                 +{orderGrowth}%
               </span>
             </div>
-            <p className="text-3xl font-bold">{currentMonth.orders}</p>
+            <p className="text-3xl font-medium">{currentMonth.orders}</p>
             <p className="text-sm text-muted-foreground">Orders (This Month)</p>
           </CardContent>
         </Card>
@@ -81,7 +81,7 @@ export default function AdminAnalytics() {
                 +{revenueGrowth}%
               </span>
             </div>
-            <p className="text-3xl font-bold">₦{(currentMonth.revenue / 1000000).toFixed(1)}M</p>
+            <p className="text-3xl font-medium">₦{(currentMonth.revenue / 1000000).toFixed(1)}M</p>
             <p className="text-sm text-muted-foreground">Revenue (This Month)</p>
           </CardContent>
         </Card>

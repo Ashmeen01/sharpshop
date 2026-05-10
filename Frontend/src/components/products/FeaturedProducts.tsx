@@ -8,7 +8,7 @@ interface Product {
   name: string;
   price: string;
   image: string;
-  images: string[];
+  images: (string | { image: string })[];
   vendor_id: string;
   vendor_name: string;
   quantity?: number;

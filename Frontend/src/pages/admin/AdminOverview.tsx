@@ -59,7 +59,7 @@ export default function AdminOverview() {
                   {stat.change}
                 </span>
               </div>
-              <p className="text-2xl font-bold">{stat.value}</p>
+              <p className="text-2xl font-medium">{stat.value}</p>
               <p className="text-xs text-muted-foreground">{stat.label}</p>
             </CardContent>
           </Card>
@@ -69,96 +69,99 @@ export default function AdminOverview() {
       {/* Recent Shops & Orders */}
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Recent Shops */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+        <Card className="border border-border/50 shadow-sm bg-white overflow-hidden">
+          <CardHeader className="bg-slate-50/50 border-b border-border/50 flex flex-row items-center justify-between py-3 px-4">
             <div>
-              <CardTitle>Recent Shops</CardTitle>
-              <CardDescription>Newly registered shops</CardDescription>
+              <CardTitle className="text-sm font-medium text-primary uppercase tracking-wider">Recent Shops</CardTitle>
+              <CardDescription className="text-[10px]">Newly registered shops</CardDescription>
             </div>
             <Link to="/master-admin/shops">
-              <Button variant="ghost" size="sm">
-                View All <ArrowRight className="h-4 w-4 ml-1" />
+              <Button variant="ghost" size="sm" className="h-8 text-[10px] text-slate-500 font-medium">
+                View All <ArrowRight className="h-3 w-3 ml-1" />
               </Button>
             </Link>
           </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Shop</TableHead>
-                  <TableHead>Plan</TableHead>
-                  <TableHead>Products</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentShops.map((shop) => (
-                  <TableRow key={shop.id}>
-                    <TableCell>
-                      <div>
-                        <p className="text-primary">{shop.name}</p>
-                        <p className="text-xs text-muted-foreground">{shop.owner}</p>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={shop.plan === 'Premium' ? 'default' : 'secondary'}>
-                        {shop.plan}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{shop.products}</TableCell>
-                    <TableCell>
-                      <Badge variant={shop.status === 'Active' ? 'outline' : 'secondary'}>
-                        {shop.status}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          <CardContent className="p-0">
+            <div className="w-full">
+              <table className="w-full table-fixed text-sm">
+                <thead>
+                  <tr className="border-b border-border/60 bg-white">
+                    <th className="text-left px-3 py-2.5 text-[10px] font-semibold text-slate-600 border-r border-border/30 w-[40%]">Shop</th>
+                    <th className="text-left px-3 py-2.5 text-[10px] font-semibold text-slate-600 border-r border-border/30 w-[20%]">Plan</th>
+                    <th className="text-left px-3 py-2.5 text-[10px] font-semibold text-slate-600 border-r border-border/30 w-[20%]">Products</th>
+                    <th className="text-center px-3 py-2.5 text-[10px] font-semibold text-slate-600 w-[20%]">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentShops.map((shop) => (
+                    <tr key={shop.id} className="border-b border-border/30 hover:bg-slate-50/50 transition-colors">
+                      <td className="px-3 py-2 border-r border-border/20 overflow-hidden">
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <p className="text-xs font-medium text-primary truncate">{shop.name}</p>
+                          <p className="text-[10px] text-muted-foreground truncate">{shop.owner}</p>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 border-r border-border/20 text-center">
+                        <Badge variant={shop.plan === 'Premium' ? 'default' : 'secondary'} className="text-[9px]">
+                          {shop.plan}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2 text-xs text-slate-600 border-r border-border/20 text-center">{shop.products}</td>
+                      <td className="px-3 py-2 text-center">
+                        <Badge variant={shop.status === 'Active' ? 'outline' : 'secondary'} className={`text-[9px] ${shop.status === 'Active' ? 'border-green-500 text-green-500 bg-green-50' : ''}`}>
+                          {shop.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
 
         {/* Recent Orders */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+        <Card className="border border-border/50 shadow-sm bg-white overflow-hidden">
+          <CardHeader className="bg-slate-50/50 border-b border-border/50 flex flex-row items-center justify-between py-3 px-4">
             <div>
-              <CardTitle>Recent Orders</CardTitle>
-              <CardDescription>Latest platform orders</CardDescription>
+              <CardTitle className="text-sm font-medium text-primary uppercase tracking-wider">Recent Orders</CardTitle>
+              <CardDescription className="text-[10px]">Latest platform orders</CardDescription>
             </div>
             <Link to="/master-admin/orders">
-              <Button variant="ghost" size="sm">
-                View All <ArrowRight className="h-4 w-4 ml-1" />
+              <Button variant="ghost" size="sm" className="h-8 text-[10px] text-slate-500 font-medium">
+                View All <ArrowRight className="h-3 w-3 ml-1" />
               </Button>
             </Link>
           </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Order</TableHead>
-                  <TableHead>Shop</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentOrders.map((order) => (
-                  <TableRow key={order.id}>
-                    <TableCell className="text-primary">{order.id}</TableCell>
-                    <TableCell>{order.shop}</TableCell>
-                    <TableCell>₦{order.amount.toLocaleString()}</TableCell>
-                    <TableCell>
-                      <Badge 
-                        variant={order.status === 'Completed' ? 'default' : order.status === 'Pending' ? 'secondary' : 'outline'}
-                        className={order.status === 'Completed' ? 'bg-green-500' : ''}
-                      >
-                        {order.status}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          <CardContent className="p-0">
+            <div className="w-full">
+              <table className="w-full table-fixed text-sm">
+                <thead>
+                  <tr className="border-b border-border/60 bg-white">
+                    <th className="text-left px-3 py-2.5 text-[10px] font-semibold text-slate-600 border-r border-border/30 w-[25%]">Order</th>
+                    <th className="text-left px-3 py-2.5 text-[10px] font-semibold text-slate-600 border-r border-border/30 w-[35%]">Shop</th>
+                    <th className="text-left px-3 py-2.5 text-[10px] font-semibold text-slate-600 border-r border-border/30 w-[20%]">Amount</th>
+                    <th className="text-center px-3 py-2.5 text-[10px] font-semibold text-slate-600 w-[20%]">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentOrders.map((order) => (
+                    <tr key={order.id} className="border-b border-border/30 hover:bg-slate-50/50 transition-colors">
+                      <td className="px-3 py-2 text-xs font-medium text-primary border-r border-border/20 truncate">{order.id}</td>
+                      <td className="px-3 py-2 text-xs text-slate-600 border-r border-border/20 truncate">{order.shop}</td>
+                      <td className="px-3 py-2 text-xs font-medium text-slate-700 border-r border-border/20 truncate">₦{order.amount.toLocaleString()}</td>
+                      <td className="px-3 py-2 text-center">
+                        <Badge 
+                          className={`text-[9px] ${order.status === 'Completed' ? 'bg-green-500' : order.status === 'Pending' ? 'bg-yellow-500' : 'bg-blue-500'}`}
+                        >
+                          {order.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
       </div>

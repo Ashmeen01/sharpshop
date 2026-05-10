@@ -91,3 +91,27 @@ def customer_orders(request):
     orders = Order.objects.filter(customer=request.user).order_by('-created_at')
     serializer = OrderSerializer(orders, many=True, context={'request': request})
     return Response(serializer.data)
+
+@api_view(['PATCH'])
+@permission_classes([permissions.IsAuthenticated])
+def update_order_status(request, order_id):
+    order = get_object_or_404(Order, id=order_id)
+    
+    # Permission check: admin can update any, vendor can only update theirs
+    user = request.user
+    if not user.is_staff:
+        if not hasattr(user, 'vendor_profile') or order.vendor != user.vendor_profile:
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            
+    new_status = request.data.get('status')
+    if new_status:
+        # Check if it's a valid choice
+        valid_choices = [c[0] for c in Order.STATUS_CHOICES]
+        if new_status not in valid_choices:
+            return Response({'error': f'Invalid status. Valid choices are {valid_choices}'}, status=status.HTTP_400_BAD_REQUEST)
+            
+        order.status = new_status
+        order.save()
+        
+    serializer = OrderSerializer(order, context={'request': request})
+    return Response(serializer.data)

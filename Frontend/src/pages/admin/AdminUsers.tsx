@@ -143,141 +143,201 @@ export default function AdminUsers() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="relative w-full sm:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input 
-            value={searchQuery} 
-            onChange={(e) => setSearchQuery(e.target.value)} 
-            className="pl-9" 
-            placeholder="Search users..." 
-          />
-        </div>
-        <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Add New User
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Create New User Account</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleCreateUser} className="space-y-4 pt-4">
-              <div className="space-y-2">
-                <Label>Full Name</Label>
-                <Input required value={newUser.full_name} onChange={e => setNewUser({...newUser, full_name: e.target.value})} />
-              </div>
-              <div className="space-y-2">
-                <Label>Email Address</Label>
-                <Input type="email" required value={newUser.email} onChange={e => setNewUser({...newUser, email: e.target.value})} />
-              </div>
-              <div className="space-y-2">
-                <Label>Phone Number</Label>
-                <Input required value={newUser.phone_number} onChange={e => setNewUser({...newUser, phone_number: e.target.value})} />
-              </div>
-              <div className="space-y-2">
-                <Label>Password</Label>
-                <Input type="password" required value={newUser.password} onChange={e => setNewUser({...newUser, password: e.target.value})} />
-              </div>
-              <div className="flex flex-col gap-3 pt-2">
-                <div className="flex items-center gap-2">
-                  <input type="checkbox" id="add_staff" checked={newUser.is_staff} onChange={e => setNewUser({...newUser, is_staff: e.target.checked})} />
-                  <Label htmlFor="add_staff">Grant Admin Access</Label>
+      <Card className="border border-border/50 shadow-sm bg-white overflow-hidden">
+        <CardHeader className="bg-slate-50/50 border-b border-border/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-4">
+          <div>
+            <CardTitle className="text-lg font-medium text-primary tracking-tight">Platform Users</CardTitle>
+            <p className="mt-1 text-xs text-muted-foreground">Manage platform access and privileges.</p>
+          </div>
+          <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" className="h-9 px-4 font-semibold bg-primary hover:bg-primary/90 text-white rounded-sm">
+                <Plus className="h-4 w-4 mr-2" />
+                Add New User
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px] rounded-[2rem] p-8">
+              <DialogHeader className="space-y-3">
+                <div className="w-16 h-16 bg-primary/10 rounded-3xl flex items-center justify-center">
+                  <UserIcon className="w-8 h-8 text-primary" />
                 </div>
-                <div className="flex items-center gap-2">
-                  <input type="checkbox" id="add_vendor" checked={newUser.is_vendor} onChange={e => setNewUser({...newUser, is_vendor: e.target.checked})} />
-                  <Label htmlFor="add_vendor">Register as Vendor</Label>
+                <DialogTitle className="text-3xl font-medium text-primary tracking-tight">Create User</DialogTitle>
+                <p className="text-slate-500 font-medium text-sm">Provision a new account on the platform.</p>
+              </DialogHeader>
+              <form onSubmit={handleCreateUser} className="space-y-4 py-4">
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-medium uppercase tracking-widest text-slate-400">Full Name</Label>
+                  <Input required value={newUser.full_name} onChange={e => setNewUser({...newUser, full_name: e.target.value})} className="h-12 rounded-xl bg-slate-50 border-none" />
                 </div>
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>Cancel</Button>
-                <Button type="submit">Create User</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-medium uppercase tracking-widest text-slate-400">Email Address</Label>
+                  <Input type="email" required value={newUser.email} onChange={e => setNewUser({...newUser, email: e.target.value})} className="h-12 rounded-xl bg-slate-50 border-none" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-medium uppercase tracking-widest text-slate-400">Phone Number</Label>
+                  <Input required value={newUser.phone_number} onChange={e => setNewUser({...newUser, phone_number: e.target.value})} className="h-12 rounded-xl bg-slate-50 border-none" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-medium uppercase tracking-widest text-slate-400">Password</Label>
+                  <Input type="password" required value={newUser.password} onChange={e => setNewUser({...newUser, password: e.target.value})} className="h-12 rounded-xl bg-slate-50 border-none" />
+                </div>
+                <div className="flex items-center gap-6 pt-2">
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" id="add_staff" checked={newUser.is_staff} onChange={e => setNewUser({...newUser, is_staff: e.target.checked})} className="rounded-sm border-slate-300 text-primary focus:ring-primary/20" />
+                    <Label htmlFor="add_staff" className="text-xs font-medium text-slate-600">Admin Staff</Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" id="add_vendor" checked={newUser.is_vendor} onChange={e => setNewUser({...newUser, is_vendor: e.target.checked})} className="rounded-sm border-slate-300 text-primary focus:ring-primary/20" />
+                    <Label htmlFor="add_vendor" className="text-xs font-medium text-slate-600">Is Vendor</Label>
+                  </div>
+                </div>
+                <DialogFooter className="pt-4">
+                  <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)} className="h-12 rounded-xl flex-1 font-medium">Cancel</Button>
+                  <Button type="submit" className="h-12 rounded-xl flex-1 font-medium bg-primary text-white">Create User</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </CardHeader>
 
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex justify-center mb-6">
-            <span className="text-xs font-bold tracking-widest text-primary uppercase border-b-2 border-primary pb-1">
-              User Directory
-            </span>
+        <CardContent className="p-0">
+          {/* Top Toolbar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-4 border-b border-slate-100">
+            <div className="relative max-w-xs flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input 
+                value={searchQuery} 
+                onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }} 
+                className="pl-9 h-10 bg-slate-50 border-slate-100 rounded-sm focus-visible:ring-1 focus-visible:ring-primary/20 text-xs w-full" 
+                placeholder="Search by name or email..." 
+              />
+            </div>
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="sm" className="h-9 px-3 text-[10px] uppercase font-semibold rounded-sm border-slate-200 text-slate-500 hover:bg-slate-50" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}>First</Button>
+              {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                const page = i + 1;
+                return (
+                  <Button key={page} variant={currentPage === page ? 'default' : 'outline'} size="sm" className={`h-9 w-9 p-0 text-xs font-semibold rounded-sm border-slate-200 ${currentPage === page ? 'bg-primary text-white border-primary' : 'text-slate-500 hover:bg-slate-50'}`} onClick={() => setCurrentPage(page)}>{page}</Button>
+                );
+              })}
+              <Button variant="outline" size="sm" className="h-9 px-3 text-[10px] uppercase font-semibold rounded-sm border-slate-200 text-slate-500 hover:bg-slate-50" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages}>Last</Button>
+            </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>User Identity</TableHead>
-                  <TableHead>Role Type</TableHead>
-                  <TableHead>Entity Status</TableHead>
-                  <TableHead>Member Since</TableHead>
-                  <TableHead>Account Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+          {/* Report Link */}
+          <div className="flex justify-center py-6 border-b border-border/30">
+            <Button variant="link" className="text-primary font-medium uppercase tracking-widest text-[10px] underline decoration-2 underline-offset-8">
+              User Directory Report
+            </Button>
+          </div>
+
+          {/* Table */}
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[1000px] text-sm">
+              <thead>
+                <tr className="border-b border-border/60 bg-white">
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-10">#</th>
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-[30%]">User Identity</th>
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-[18%]">Role & Access</th>
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-[14%]">Entity Status</th>
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-[12%]">Member Since</th>
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-[8%]">Status</th>
+                  <th className="text-center px-3 py-3 text-[11px] font-semibold text-slate-600 w-[10%]">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
                 {loading ? (
-                  <TableRow><TableCell colSpan={6} className="text-center py-10">Loading users...</TableCell></TableRow>
+                  <tr>
+                    <td colSpan={7} className="text-center py-16">
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-primary border-t-transparent" />
+                        <span className="text-xs text-muted-foreground font-medium">Scanning directory...</span>
+                      </div>
+                    </td>
+                  </tr>
                 ) : paginatedUsers.length === 0 ? (
-                  <TableRow><TableCell colSpan={6} className="text-center py-10">No users found.</TableCell></TableRow>
+                  <tr>
+                    <td colSpan={7} className="text-center py-16">
+                      <div className="flex flex-col items-center gap-2">
+                        <UserIcon className="h-10 w-10 text-muted-foreground/25" />
+                        <span className="text-sm text-muted-foreground italic">No matching users found.</span>
+                      </div>
+                    </td>
+                  </tr>
                 ) : (
-                  paginatedUsers.map((user) => (
-                    <TableRow key={user.id} className="group">
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="font-bold text-primary">{user.full_name}</span>
-                          <span className="text-xs text-muted-foreground">{user.email}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          {user.is_staff && (
-                            <Badge variant="default" className="text-[10px] w-fit bg-red-500">
-                              <ShieldAlert className="h-3 w-3 mr-1" /> Staff
+                  paginatedUsers.map((user, index) => {
+                    const rowNum = (currentPage - 1) * itemsPerPage + index + 1;
+                    return (
+                      <tr key={user.id} className="border-b border-border/30 hover:bg-slate-50/60 transition-colors">
+                        <td className="px-3 py-2.5 text-xs text-slate-500 font-medium border-r border-border/20">{rowNum}</td>
+                        <td className="px-3 py-2.5 border-r border-border/20 overflow-hidden">
+                          <div className="flex flex-col min-w-0">
+                            <span className="text-xs font-medium text-primary truncate block">{user.full_name}</span>
+                            <span className="text-[10px] text-muted-foreground truncate block">{user.email}</span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 border-r border-border/20 overflow-hidden">
+                          <div className="flex flex-wrap gap-1">
+                            {user.is_staff && (
+                              <Badge className="text-[9px] bg-red-500 hover:bg-red-600 h-4 px-1.5 font-bold uppercase tracking-tighter">Admin</Badge>
+                            )}
+                            <Badge variant={user.is_vendor ? "default" : "outline"} className={`text-[9px] h-4 px-1.5 font-bold uppercase tracking-tighter ${user.is_vendor ? 'bg-primary' : 'text-slate-500 border-slate-200'}`}>
+                              {user.is_vendor ? 'Vendor' : 'Customer'}
                             </Badge>
-                          )}
-                          <Badge variant={user.is_vendor ? "secondary" : "outline"} className="text-[10px] w-fit">
-                            {user.is_vendor ? <Store className="h-3 w-3 mr-1" /> : <UserIcon className="h-3 w-3 mr-1" />}
-                            {user.is_vendor ? 'Vendor' : 'Customer'}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-xs text-slate-600 border-r border-border/20 overflow-hidden">
+                          <span className="block truncate">{user.is_vendor ? (user.shop_name || 'Pending Shop') : 'Public User'}</span>
+                        </td>
+                        <td className="px-3 py-2.5 text-xs text-slate-500 border-r border-border/20 whitespace-nowrap">
+                          {user.date_joined ? new Date(user.date_joined).toLocaleDateString() : 'N/A'}
+                        </td>
+                        <td className="px-3 py-2.5 border-r border-border/20 text-center">
+                          <Badge variant="outline" className={`text-[9px] h-4 px-1.5 font-bold uppercase tracking-tighter ${user.is_active ? 'border-green-500 text-green-600 bg-green-50' : 'border-red-500 text-red-600 bg-red-50'}`}>
+                            {user.is_active ? 'Active' : 'Banned'}
                           </Badge>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-xs font-bold text-slate-500">
-                          {user.is_vendor ? (user.shop_name || 'No Shop Assigned') : 'Public User'}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {user.date_joined ? new Date(user.date_joined).toLocaleDateString() : 'N/A'}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={user.is_active ? 'border-green-500 text-green-500 bg-green-50' : 'border-red-500 text-red-500 bg-red-50'}>
-                          {user.is_active ? 'Active' : 'Banned'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-8 w-8"
-                            onClick={() => handleToggleActive(user)}
-                          >
-                            {user.is_active ? <Ban className="h-4 w-4 text-destructive" /> : <CheckCircle className="h-4 w-4 text-green-500" />}
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditClick(user)}><Pencil className="h-4 w-4" /></Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                        </td>
+                        <td className="px-3 py-2.5 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-7 w-7 text-slate-400 hover:text-primary"
+                              onClick={() => handleToggleActive(user)}
+                              title={user.is_active ? 'Deactivate User' : 'Activate User'}
+                            >
+                              {user.is_active ? <Ban className="h-3.5 w-3.5 text-destructive" /> : <CheckCircle className="h-3.5 w-3.5 text-green-500" />}
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-primary" onClick={() => handleEditClick(user)} title="Edit Privileges">
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
-              </TableBody>
-            </Table>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Bottom Toolbar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-4 border-t border-slate-100 bg-white">
+            <div className="hidden sm:block">
+              <p className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">
+                Showing {paginatedUsers.length} of {filteredUsers.length} platform users
+              </p>
+            </div>
+            <div className="flex items-center gap-1 ml-auto">
+              <Button variant="outline" size="sm" className="h-9 px-3 text-[10px] uppercase font-semibold rounded-sm border-slate-200 text-slate-500 hover:bg-slate-50" onClick={() => { setCurrentPage(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === 1}>First</Button>
+              {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                const page = i + 1;
+                return (
+                  <Button key={page} variant={currentPage === page ? 'default' : 'outline'} size="sm" className={`h-9 w-9 p-0 text-xs font-semibold rounded-sm border-slate-200 ${currentPage === page ? 'bg-primary text-white border-primary' : 'text-slate-500 hover:bg-slate-50'}`} onClick={() => { setCurrentPage(page); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{page}</Button>
+                );
+              })}
+              <Button variant="outline" size="sm" className="h-9 px-3 text-[10px] uppercase font-semibold rounded-sm border-slate-200 text-slate-500 hover:bg-slate-50" onClick={() => { setCurrentPage(totalPages); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === totalPages}>Last</Button>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -300,14 +360,14 @@ export default function AdminUsers() {
             <div className="space-y-4 pt-2 border-t">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-bold">Vendor Status</p>
+                  <p className="text-sm font-medium">Vendor Status</p>
                   <p className="text-[10px] text-muted-foreground">Grants access to vendor dashboard tools</p>
                 </div>
                 <input type="checkbox" checked={editUser.is_vendor} onChange={e => setEditUser({...editUser, is_vendor: e.target.checked})} />
               </div>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-bold">Staff Privileges</p>
+                  <p className="text-sm font-medium">Staff Privileges</p>
                   <p className="text-[10px] text-muted-foreground">Full platform administrative access</p>
                 </div>
                 <input type="checkbox" checked={editUser.is_staff} onChange={e => setEditUser({...editUser, is_staff: e.target.checked})} />

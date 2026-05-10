@@ -38,13 +38,30 @@ import Orders from "./pages/dashboard/Orders";
 import Expenses from "./pages/dashboard/Expenses";
 import Reports from "./pages/dashboard/Reports";
 import Settings from "./pages/dashboard/Settings";
-import Chats from "./pages/dashboard/Chats";
 import Categories from "./pages/dashboard/Categories";
+import Shelves from "./pages/dashboard/Shelves";
+import ShelfDetails from "./pages/dashboard/ShelfDetails";
+import ShelfItemHistory from "./pages/dashboard/ShelfItemHistory";
 import ShopCustomers from "./pages/dashboard/ShopCustomers";
 import ShopPayments from "./pages/dashboard/ShopPayments";
 import ShopDebtors from "./pages/dashboard/ShopDebtors";
 import ShopAccountType from "./pages/dashboard/ShopAccountType";
+import CustomerDetail from "./pages/dashboard/CustomerDetail";
 import NewSale from "./pages/dashboard/NewSale";
+import Billing from "./pages/dashboard/Billing";
+import SaleDetail from "./pages/dashboard/SaleDetail";
+import Items from "./pages/dashboard/Items";
+import NewItem from "./pages/dashboard/NewItem";
+import InventoryCategories from "./pages/dashboard/InventoryCategories";
+import Profit from "./pages/dashboard/Profit";
+import MostSoldItem from "./pages/dashboard/MostSoldItem";
+import Suppliers from "./pages/dashboard/Suppliers";
+import Purchases from "./pages/dashboard/Purchases";
+import NewPurchase from "./pages/dashboard/NewPurchase";
+import PurchaseDetail from "./pages/dashboard/PurchaseDetail";
+import SupplierPayments from "./pages/dashboard/SupplierPayments";
+import SupplierCreditors from "./pages/dashboard/SupplierCreditors";
+import Production from "./pages/dashboard/Production";
 
 // Admin Dashboard (Legacy/Reference)
 import AdminShops from "./pages/admin/AdminShops";
@@ -93,11 +110,18 @@ const App = () => (
                       <Route index element={<Overview />} />
                       <Route path="products" element={<Products />} />
                       <Route path="categories" element={<Categories />} />
+                      <Route path="shelves" element={<Shelves />} />
+                      <Route path="shelves/:id" element={<ShelfDetails />} />
+                      <Route path="shelves/items/:id/history" element={<ShelfItemHistory />} />
+                      <Route path="items" element={<Items />} />
+                      <Route path="items/new" element={<NewItem />} />
+                      <Route path="inventory-categories" element={<InventoryCategories />} />
+                      <Route path="profit" element={<Profit />} />
+                      <Route path="most-sold-items" element={<MostSoldItem />} />
                       <Route path="orders" element={<Orders />} />
                       <Route path="expenses" element={<Expenses />} />
                       <Route path="reports" element={<Reports />} />
                       <Route path="settings" element={<Settings />} />
-                      <Route path="chats" element={<Chats />} />
                       <Route path="vendors" element={<AdminVendors />} />
                       <Route path="shops" element={<AdminShops />} />
                       <Route path="users" element={<AdminUsers />} />
@@ -107,7 +131,17 @@ const App = () => (
                       <Route path="shop-payments" element={<ShopPayments />} />
                       <Route path="shop-debtors" element={<ShopDebtors />} />
                       <Route path="shop-account-type" element={<ShopAccountType />} />
+                      <Route path="shop-customers/:id" element={<CustomerDetail />} />
+                      <Route path="billing" element={<Billing />} />
+                      <Route path="billing/:id" element={<SaleDetail />} />
                       <Route path="new-sale/:customerId" element={<NewSale />} />
+                      <Route path="suppliers" element={<Suppliers />} />
+                      <Route path="new-purchase/:supplierId" element={<NewPurchase />} />
+                      <Route path="purchases" element={<Purchases />} />
+                      <Route path="purchases/:id" element={<PurchaseDetail />} />
+                      <Route path="supplier-payments" element={<SupplierPayments />} />
+                      <Route path="supplier-creditors" element={<SupplierCreditors />} />
+                      <Route path="production" element={<Production />} />
                     </Route>
 
                     {/* Admin Specific Routes (Unified) */}

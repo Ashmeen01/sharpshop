@@ -21,7 +21,7 @@ export default function Reports() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold">Reports</h2>
+          <h2 className="text-2xl font-medium">Reports</h2>
           <p className="text-muted-foreground">View your business performance</p>
         </div>
         <Select defaultValue="this-month">
@@ -46,7 +46,7 @@ export default function Reports() {
                 <TrendingUp className="h-6 w-6 text-success" />
               </div>
             </div>
-            <p className="text-3xl font-bold">₦{monthlyData.revenue.toLocaleString()}</p>
+            <p className="text-3xl font-medium">₦{monthlyData.revenue.toLocaleString()}</p>
             <p className="text-sm text-muted-foreground mt-1">Total Revenue</p>
           </CardContent>
         </Card>
@@ -58,7 +58,7 @@ export default function Reports() {
                 <TrendingDown className="h-6 w-6 text-destructive" />
               </div>
             </div>
-            <p className="text-3xl font-bold">₦{monthlyData.expenses.toLocaleString()}</p>
+            <p className="text-3xl font-medium">₦{monthlyData.expenses.toLocaleString()}</p>
             <p className="text-sm text-muted-foreground mt-1">Total Expenses</p>
           </CardContent>
         </Card>
@@ -70,7 +70,7 @@ export default function Reports() {
                 <DollarSign className="h-6 w-6 text-primary" />
               </div>
             </div>
-            <p className="text-3xl font-bold text-success">₦{monthlyData.profit.toLocaleString()}</p>
+            <p className="text-3xl font-medium text-success">₦{monthlyData.profit.toLocaleString()}</p>
             <p className="text-sm text-muted-foreground mt-1">Net Profit</p>
           </CardContent>
         </Card>
@@ -85,7 +85,7 @@ export default function Reports() {
                 <ShoppingCart className="h-6 w-6 text-primary" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{monthlyData.orders}</p>
+                <p className="text-2xl font-medium">{monthlyData.orders}</p>
                 <p className="text-sm text-muted-foreground">Total Orders</p>
               </div>
             </div>
@@ -99,7 +99,7 @@ export default function Reports() {
                 <Package className="h-6 w-6 text-primary" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{monthlyData.products}</p>
+                <p className="text-2xl font-medium">{monthlyData.products}</p>
                 <p className="text-sm text-muted-foreground">Active Products</p>
               </div>
             </div>
@@ -123,8 +123,8 @@ export default function Reports() {
               <span className="font-medium text-destructive">-₦{monthlyData.expenses.toLocaleString()}</span>
             </div>
             <div className="flex items-center justify-between py-3">
-              <span className="font-semibold text-lg">Net Profit</span>
-              <span className="font-bold text-lg text-success">₦{monthlyData.profit.toLocaleString()}</span>
+              <span className="font-medium text-lg">Net Profit</span>
+              <span className="font-medium text-lg text-success">₦{monthlyData.profit.toLocaleString()}</span>
             </div>
           </div>
 

@@ -15,6 +15,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='orderitem',
             name='product',
-            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='products.product'),
+            field=models.ForeignKey(null=True, on_delete=models.deletion.SET_NULL, to='products.product'),
         ),
     ]

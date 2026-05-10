@@ -2,7 +2,7 @@ from django.db import models
 from django.conf import settings
 
 class Vendor(models.Model):
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='vendor_profile')
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.deletion.CASCADE, related_name='vendor_profile')
     full_name = models.CharField(max_length=255)
     business_name = models.CharField(max_length=255)
     phone = models.CharField(max_length=15)
@@ -30,7 +30,7 @@ class Vendor(models.Model):
         return self.business_name
 
 class VendorShop(models.Model):
-    vendor = models.OneToOneField(Vendor, on_delete=models.CASCADE, related_name='shop')
+    vendor = models.OneToOneField(Vendor, on_delete=models.deletion.CASCADE, related_name='shop')
     shop_name = models.CharField(max_length=255)
     slug = models.SlugField(max_length=255, unique=True)
     logo = models.ImageField(upload_to='vendor_shops/logos/', blank=True, null=True)

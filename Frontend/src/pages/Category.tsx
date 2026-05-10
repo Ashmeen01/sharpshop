@@ -113,7 +113,7 @@ interface Product {
   name: string;
   price: string;
   image: string;
-  images: string[];
+  images: (string | { image: string })[];
   vendor_id: string;
   vendor_name: string;
   discount?: number;
@@ -296,7 +296,7 @@ export default function Category() {
                       vendorId={product.vendor_id}
                       vendorName={product.vendor_name}
                       price={parseFloat(product.price)}
-                      previewImages={product.images}
+                      previewImages={typeof product.images === 'object' ? product.images : []}
                     />
                   ))}
                 </div>

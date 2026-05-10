@@ -17,7 +17,7 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('video', models.FileField(upload_to='products/videos/')),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('product', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='videos', to='products.product')),
+                ('product', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='videos', to='products.product')),
             ],
         ),
     ]

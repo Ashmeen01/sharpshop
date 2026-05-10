@@ -41,9 +41,9 @@ class Migration(migrations.Migration):
                 ('source', models.CharField(choices=[('dashboard', 'Dashboard'), ('whatsapp', 'WhatsApp')], default='dashboard', max_length=20)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
-                ('category', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='products', to='products.category')),
-                ('shop', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='products', to='vendors.vendorshop')),
-                ('vendor', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='product_items', to='vendors.vendor')),
+                ('category', models.ForeignKey(null=True, on_delete=models.deletion.SET_NULL, related_name='products', to='products.category')),
+                ('shop', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='products', to='vendors.vendorshop')),
+                ('vendor', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='product_items', to='vendors.vendor')),
             ],
         ),
         migrations.CreateModel(
@@ -52,7 +52,7 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('image', models.ImageField(upload_to='products/')),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('product', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='images', to='products.product')),
+                ('product', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='images', to='products.product')),
             ],
         ),
         migrations.CreateModel(
@@ -62,7 +62,7 @@ class Migration(migrations.Migration):
                 ('size', models.CharField(blank=True, max_length=50, null=True)),
                 ('color', models.CharField(blank=True, max_length=50, null=True)),
                 ('quantity', models.PositiveIntegerField(default=0)),
-                ('product', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='variants', to='products.product')),
+                ('product', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='variants', to='products.product')),
             ],
         ),
     ]

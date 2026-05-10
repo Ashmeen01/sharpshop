@@ -54,7 +54,7 @@ export default function AdminLayout() {
             <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
               <Shield className="h-4 w-4 text-primary-foreground" />
             </div>
-            <span className="font-bold">Admin</span>
+            <span className="font-medium">Admin</span>
           </Link>
           <Button variant="ghost" size="icon" onClick={toggleTheme}>
             {theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
@@ -85,7 +85,7 @@ export default function AdminLayout() {
                   <Shield className="h-4 w-4 text-primary-foreground" />
                 </div>
                 <div>
-                  <span className="font-bold text-sm">SharpShop</span>
+                  <span className="font-medium text-sm">SharpShop</span>
                   <span className="text-xs text-muted-foreground block">Master Admin</span>
                 </div>
               </Link>
@@ -140,7 +140,7 @@ export default function AdminLayout() {
         <main className="flex-1 min-h-screen">
           {/* Desktop Header */}
           <header className="hidden lg:flex h-16 items-center justify-between px-8 border-b border-border bg-background">
-            <h1 className="text-lg font-semibold">
+            <h1 className="text-lg font-medium">
               {menuItems.find(item => item.path === location.pathname)?.label || 'Admin Dashboard'}
             </h1>
             <div className="flex items-center gap-4">

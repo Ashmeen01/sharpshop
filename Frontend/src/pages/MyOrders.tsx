@@ -140,15 +140,15 @@ export default function MyOrders() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'Delivered':
-        return <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none font-bold px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">Delivered</Badge>;
+        return <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none font-medium px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">Delivered</Badge>;
       case 'Shipped':
       case 'Collected':
       case 'Processing':
-        return <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 border-none font-bold px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">Collected</Badge>;
+        return <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 border-none font-medium px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">Collected</Badge>;
       case 'Pending':
-        return <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-none font-bold px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">Pending</Badge>;
+        return <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-none font-medium px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">Pending</Badge>;
       default:
-        return <Badge className="bg-slate-100 text-slate-700 hover:bg-slate-100 border-none font-bold px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">{status}</Badge>;
+        return <Badge className="bg-slate-100 text-slate-700 hover:bg-slate-100 border-none font-medium px-3 py-1 rounded-full text-[10px] uppercase tracking-wider">{status}</Badge>;
     }
   };
 
@@ -162,17 +162,17 @@ export default function MyOrders() {
             <div className="container-main py-12">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                     <div className="space-y-1">
-                        <h1 className="text-4xl font-black text-slate-900 tracking-tight">Order Ledger</h1>
+                        <h1 className="text-4xl font-medium text-slate-900 tracking-tight">Order Ledger</h1>
                         <p className="text-slate-500 font-medium text-lg">Detailed history of your marketplace interactions.</p>
                     </div>
                     <div className="flex items-center gap-3">
                         <div className="bg-white px-4 py-2 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-2">
                             <ShoppingBag className="h-4 w-4 text-primary" />
-                            <span className="text-sm font-black text-slate-900">{orders.length} Total</span>
+                            <span className="text-sm font-medium text-slate-900">{orders.length} Total</span>
                         </div>
                         <div className="bg-white px-4 py-2 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-2">
                             <Calendar className="h-4 w-4 text-slate-400" />
-                            <span className="text-sm font-bold text-slate-900">2026 Archive</span>
+                            <span className="text-sm font-medium text-slate-900">2026 Archive</span>
                         </div>
                     </div>
                 </div>
@@ -183,7 +183,7 @@ export default function MyOrders() {
           <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-12">
             {/* Minimalist Sidebar */}
             <aside className="hidden lg:block space-y-1">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4 ml-4">Personal Hub</p>
+              <p className="text-[10px] font-medium text-slate-400 uppercase tracking-[0.2em] mb-4 ml-4">Personal Hub</p>
               {sidebarItems.map((item) => (
                 <div 
                   key={item.id}
@@ -198,7 +198,7 @@ export default function MyOrders() {
                     "h-5 w-5",
                     item.active ? "text-white" : "text-slate-400 group-hover:text-primary transition-colors"
                   )} />
-                  <span className="text-sm font-bold">{item.label}</span>
+                  <span className="text-sm font-medium">{item.label}</span>
                 </div>
               ))}
             </aside>
@@ -213,7 +213,7 @@ export default function MyOrders() {
                       <TabsTrigger 
                         key={tab} 
                         value={tab}
-                        className="rounded-xl px-6 py-2 text-xs font-black uppercase tracking-widest data-[state=active]:bg-primary data-[state=active]:text-white transition-all"
+                        className="rounded-xl px-6 py-2 text-xs font-medium uppercase tracking-widest data-[state=active]:bg-primary data-[state=active]:text-white transition-all"
                       >
                         {tab}
                       </TabsTrigger>
@@ -237,11 +237,11 @@ export default function MyOrders() {
                 <Table>
                   <TableHeader className="bg-slate-50/50">
                     <TableRow className="hover:bg-transparent border-none">
-                      <TableHead className="w-[120px] font-black text-[10px] uppercase tracking-widest text-slate-400 pl-8">Order ID</TableHead>
-                      <TableHead className="font-black text-[10px] uppercase tracking-widest text-slate-400">Inventory & Details</TableHead>
-                      <TableHead className="font-black text-[10px] uppercase tracking-widest text-slate-400">Timeline</TableHead>
-                      <TableHead className="font-black text-[10px] uppercase tracking-widest text-slate-400">Fulfillment</TableHead>
-                      <TableHead className="font-black text-[10px] uppercase tracking-widest text-slate-400 text-right pr-8">Valuation</TableHead>
+                      <TableHead className="w-[120px] font-medium text-[10px] uppercase tracking-widest text-slate-400 pl-8">Order ID</TableHead>
+                      <TableHead className="font-medium text-[10px] uppercase tracking-widest text-slate-400">Inventory & Details</TableHead>
+                      <TableHead className="font-medium text-[10px] uppercase tracking-widest text-slate-400">Timeline</TableHead>
+                      <TableHead className="font-medium text-[10px] uppercase tracking-widest text-slate-400">Fulfillment</TableHead>
+                      <TableHead className="font-medium text-[10px] uppercase tracking-widest text-slate-400 text-right pr-8">Valuation</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -250,7 +250,7 @@ export default function MyOrders() {
                         <TableCell colSpan={5} className="h-64 text-center">
                           <div className="flex flex-col items-center gap-4">
                             <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-                            <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">Synchronizing Ledger...</p>
+                            <p className="text-slate-400 font-medium uppercase tracking-widest text-[10px]">Synchronizing Ledger...</p>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -258,7 +258,7 @@ export default function MyOrders() {
                       filteredOrders.slice(0, visibleCount).map((order) => (
                         <TableRow key={order.id} className="group hover:bg-slate-50/30 transition-colors border-slate-50">
                           <TableCell className="pl-8">
-                            <span className="text-xs font-black text-slate-400 tabular-nums">#ORD-{order.id}</span>
+                            <span className="text-xs font-medium text-slate-400 tabular-nums">#ORD-{order.id}</span>
                           </TableCell>
                           <TableCell className="py-6">
                             <div className="flex items-center gap-4">
@@ -270,19 +270,19 @@ export default function MyOrders() {
                                 ))}
                                 {order.items.length > 3 && (
                                   <div className="w-12 h-12 rounded-xl border-2 border-white bg-slate-900 flex items-center justify-center shadow-sm">
-                                    <span className="text-[10px] font-black text-white">+{order.items.length - 3}</span>
+                                    <span className="text-[10px] font-medium text-white">+{order.items.length - 3}</span>
                                   </div>
                                 )}
                               </div>
                               <div className="space-y-0.5">
-                                <p className="text-sm font-black text-slate-900 truncate max-w-[200px]">{order.items[0].product_name}</p>
-                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{order.items.length} Product{order.items.length > 1 ? 's' : ''}</p>
+                                <p className="text-sm font-medium text-slate-900 truncate max-w-[200px]">{order.items[0].product_name}</p>
+                                <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">{order.items.length} Product{order.items.length > 1 ? 's' : ''}</p>
                               </div>
                             </div>
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-col gap-1">
-                                <span className="text-xs font-bold text-slate-700">{new Date(order.created_at).toLocaleDateString('en-US', { day: '2-digit', month: 'short' })}</span>
+                                <span className="text-xs font-medium text-slate-700">{new Date(order.created_at).toLocaleDateString('en-US', { day: '2-digit', month: 'short' })}</span>
                                 <span className="text-[10px] font-medium text-slate-400">{new Date(order.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
                             </div>
                           </TableCell>
@@ -291,7 +291,7 @@ export default function MyOrders() {
                           </TableCell>
                           <TableCell className="text-right pr-8">
                             <div className="flex flex-col items-end gap-2">
-                                <span className="text-sm font-black text-slate-900 tabular-nums">₦{parseFloat(order.total_amount).toLocaleString()}</span>
+                                <span className="text-sm font-medium text-slate-900 tabular-nums">₦{parseFloat(order.total_amount).toLocaleString()}</span>
                                 <div className="flex gap-2">
                                   {order.items.map((item) => (
                                     !reviewedProductIds.includes(item.product) && (
@@ -299,7 +299,7 @@ export default function MyOrders() {
                                         key={item.product}
                                         variant="outline" 
                                         size="sm" 
-                                        className="h-8 rounded-lg text-[10px] font-black uppercase tracking-widest text-amber-600 border-amber-200 hover:bg-amber-50 hover:text-amber-700 px-3 flex items-center gap-2"
+                                        className="h-8 rounded-lg text-[10px] font-medium uppercase tracking-widest text-amber-600 border-amber-200 hover:bg-amber-50 hover:text-amber-700 px-3 flex items-center gap-2"
                                         onClick={() => handleOpenReview({ id: item.product, name: item.product_name })}
                                       >
                                           <Star className="h-3 w-3 fill-amber-500 text-amber-500" /> 
@@ -307,7 +307,7 @@ export default function MyOrders() {
                                       </Button>
                                     )
                                   ))}
-                                  <Button variant="ghost" size="sm" className="h-8 rounded-lg text-[10px] font-black uppercase tracking-widest text-primary hover:text-primary hover:bg-primary/10 px-3">
+                                  <Button variant="ghost" size="sm" className="h-8 rounded-lg text-[10px] font-medium uppercase tracking-widest text-primary hover:text-primary hover:bg-primary/10 px-3">
                                       Track <ExternalLink className="ml-2 h-3 w-3" />
                                   </Button>
                                 </div>
@@ -321,10 +321,10 @@ export default function MyOrders() {
                             <div className="flex flex-col items-center gap-4">
                                 <ShoppingBag className="h-12 w-12 text-slate-200" />
                                 <div>
-                                    <p className="text-slate-900 font-black">No Records Found</p>
+                                    <p className="text-slate-900 font-medium">No Records Found</p>
                                     <p className="text-slate-400 text-xs font-medium">Your order ledger is currently empty for this filter.</p>
                                 </div>
-                                <Button onClick={() => navigate('/')} className="rounded-xl h-10 px-6 font-black text-xs uppercase tracking-widest mt-2">Start Shopping</Button>
+                                <Button onClick={() => navigate('/')} className="rounded-xl h-10 px-6 font-medium text-xs uppercase tracking-widest mt-2">Start Shopping</Button>
                             </div>
                         </TableCell>
                       </TableRow>
@@ -338,7 +338,7 @@ export default function MyOrders() {
                 <div className="flex justify-center pt-4">
                   <Button 
                     onClick={() => setVisibleCount(prev => prev + 10)}
-                    className="group relative h-14 px-12 bg-white text-slate-900 border-2 border-slate-100 rounded-3xl font-black uppercase tracking-[0.2em] text-[10px] hover:bg-primary hover:text-white hover:border-primary transition-all shadow-xl shadow-slate-200/50"
+                    className="group relative h-14 px-12 bg-white text-slate-900 border-2 border-slate-100 rounded-3xl font-medium uppercase tracking-[0.2em] text-[10px] hover:bg-primary hover:text-white hover:border-primary transition-all shadow-xl shadow-slate-200/50"
                   >
                     Load More Entries
                     <ChevronDown className="ml-3 h-4 w-4 transition-transform group-hover:translate-y-1" />

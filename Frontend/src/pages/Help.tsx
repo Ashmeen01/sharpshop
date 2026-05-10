@@ -38,7 +38,7 @@ const faqs = [
   },
   {
     question: 'How long does delivery take?',
-    answer: 'Delivery times depend on the seller and your location. Check with the seller via WhatsApp for specific delivery information.',
+    answer: 'delivery times depend on the seller and your location. Check with the seller via WhatsApp for specific delivery information.',
   },
 ];
 
@@ -51,7 +51,7 @@ export default function Help() {
         <div className="container-main py-12">
           {/* Header */}
           <div className="text-center mb-12">
-            <h1 className="text-3xl md:text-4xl font-bold mb-4">Help Center</h1>
+            <h1 className="text-3xl md:text-4xl font-medium mb-4">Help Center</h1>
             <p className="text-muted-foreground max-w-xl mx-auto">
               Find answers to common questions or reach out to our support team.
             </p>
@@ -74,7 +74,7 @@ export default function Help() {
 
           {/* FAQs */}
           <div className="max-w-3xl mx-auto">
-            <h2 className="text-2xl font-bold mb-6">Frequently Asked Questions</h2>
+            <h2 className="text-2xl font-medium mb-6">Frequently Asked Questions</h2>
             <Accordion type="single" collapsible className="mb-8">
               {faqs.map((faq, idx) => (
                 <AccordionItem key={idx} value={`item-${idx}`}>

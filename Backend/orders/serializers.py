@@ -22,11 +22,12 @@ class OrderItemSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     customer_name = serializers.SerializerMethodField()
+    vendor_name = serializers.ReadOnlyField(source='vendor.business_name')
 
     class Meta:
         model = Order
         fields = [
-            'id', 'vendor', 'customer', 'customer_name', 'full_name', 'email', 
+            'id', 'vendor', 'vendor_name', 'customer', 'customer_name', 'full_name', 'email', 
             'phone', 'address', 'total_amount', 'status', 'items', 
             'created_at', 'updated_at'
         ]

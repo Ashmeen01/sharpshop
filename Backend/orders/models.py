@@ -12,8 +12,8 @@ class Order(models.Model):
         ('Cancelled', 'Cancelled'),
     )
     
-    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name='orders')
-    customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='orders')
+    vendor = models.ForeignKey(Vendor, on_delete=models.deletion.CASCADE, related_name='orders')
+    customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.deletion.SET_NULL, null=True, related_name='orders')
     full_name = models.CharField(max_length=255)
     email = models.EmailField()
     phone = models.CharField(max_length=20)
@@ -26,9 +26,45 @@ class Order(models.Model):
     def __str__(self):
         return f"Order #{self.id} for {self.vendor.business_name}"
 
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        old_status = None
+        
+        if not is_new:
+            try:
+                old_instance = Order.objects.get(pk=self.pk)
+                old_status = old_instance.status
+            except Order.DoesNotExist:
+                pass
+                
+        super().save(*args, **kwargs)
+        
+        # Deduct stock when the order is Confirmed
+        if self.status == 'Confirmed' and old_status != 'Confirmed':
+            from inventory.services import reduce_stock_fifo
+            from inventory.models import InventoryMovement
+            
+            for item in self.items.all():
+                if item.product:
+                    # Check if movement already exists to prevent double deduction
+                    movement_exists = InventoryMovement.objects.filter(
+                        reference_id=f"Order-{self.id}",
+                        product=item.product,
+                        movement_type='sale'
+                    ).exists()
+                    
+                    if not movement_exists:
+                        reduce_stock_fifo(
+                            user=self.customer,  # Can be None for guest checkout
+                            product=item.product,
+                            quantity=item.quantity,
+                            reference_id=f"Order-{self.id}"
+                        )
+
+
 class OrderItem(models.Model):
-    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
-    product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True)
+    order = models.ForeignKey(Order, on_delete=models.deletion.CASCADE, related_name='items')
+    product = models.ForeignKey(Product, on_delete=models.deletion.SET_NULL, null=True)
     quantity = models.PositiveIntegerField(default=1)
     price = models.DecimalField(max_digits=12, decimal_places=2) # Price at time of order
     size = models.CharField(max_length=50, blank=True, null=True)

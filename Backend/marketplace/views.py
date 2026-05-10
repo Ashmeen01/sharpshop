@@ -105,7 +105,7 @@ def public_product_detail(request, product_id):
         'can_review': OrderItem.objects.filter(
             order__customer=request.user, 
             product=product, 
-            order__status='Delivered'
+            order__status='delivered'
         ).exists() if request.user.is_authenticated else False
     })
 
@@ -121,7 +121,7 @@ def submit_review(request, product_id):
     has_purchased = OrderItem.objects.filter(
         order__customer=request.user, 
         product=product, 
-        order__status='Delivered'
+        order__status='delivered'
     ).exists()
     
     if not has_purchased:
@@ -208,9 +208,15 @@ def product_detail(request, product_id):
         })
     
     elif request.method == 'DELETE':
+        from orders.models import OrderItem
+        from customers.models import SaleItem
+        
+        if OrderItem.objects.filter(product=product).exists() or SaleItem.objects.filter(product_id=product).exists():
+            return Response({'error': 'Cannot delete product: It has been sold in orders or sales.'}, status=status.HTTP_400_BAD_REQUEST)
+            
         try:
             product.delete()
-            return Response({'status': 'success', 'message': 'Product deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            return Response({'status': 'success', 'message': 'Product deleted successfully'}, status=status.HTTP_200_OK)
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 

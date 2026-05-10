@@ -23,8 +23,8 @@ class VendorSubscription(models.Model):
         ('rejected', 'Rejected'),
     )
     
-    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name='subscriptions')
-    plan = models.ForeignKey(SubscriptionPlan, on_delete=models.SET_NULL, null=True, related_name='subscribers')
+    vendor = models.ForeignKey(Vendor, on_delete=models.deletion.CASCADE, related_name='subscriptions')
+    plan = models.ForeignKey(SubscriptionPlan, on_delete=models.deletion.SET_NULL, null=True, related_name='subscribers')
     payment_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     start_date = models.DateTimeField(auto_now_add=True)
     end_date = models.DateTimeField(blank=True, null=True)

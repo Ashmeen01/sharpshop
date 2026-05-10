@@ -20,8 +20,23 @@ import {
   Search,
   Maximize2,
   RefreshCw,
-  MessageSquare,
   AlertCircle,
+  Receipt,
+  List,
+  PlusCircle,
+  Tag,
+  Layers,
+  Hammer,
+  TrendingUp,
+  FileText,
+  CreditCard,
+  UserCheck,
+  UserPlus,
+  UserMinus,
+  Building2,
+  ShoppingBag,
+  History,
+  FileCheck,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -42,11 +57,11 @@ import PendingVerification from './PendingVerification';
 import ShopSetupForm from './ShopSetupForm';
 
 interface MenuItem {
-  icon: any;
+  icon: React.ElementType;
   label: string;
   path: string;
   roles: string[];
-  children?: { label: string; path: string; roles: string [] }[];
+  children?: { label: string; path: string; roles: string[]; icon: React.ElementType }[];
 }
 
 interface MenuGroup {
@@ -56,7 +71,7 @@ interface MenuGroup {
 
 const menuGroups: MenuGroup[] = [
   {
-    title: 'NAVIGATION',
+    title: 'E-SHOP',
     items: [
       { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard', roles: ['admin', 'vendor'] },
       { icon: ShoppingCart, label: 'Orders', path: '/dashboard/orders', roles: ['admin', 'vendor'] },
@@ -66,39 +81,54 @@ const menuGroups: MenuGroup[] = [
         path: '/dashboard/products', 
         roles: ['admin', 'vendor'],
         children: [
-          { label: 'Product List', path: '/dashboard/products', roles: ['admin', 'vendor'] },
-          { label: 'Categories', path: '/dashboard/categories', roles: ['admin', 'vendor'] }
+          { label: 'Product List', path: '/dashboard/products', roles: ['admin', 'vendor'], icon: List },
+          { label: 'Categories', path: '/dashboard/categories', roles: ['admin', 'vendor'], icon: Tag }
         ]
       },
-      { 
-        icon: Users, 
-        label: 'Vendors', 
-        path: '/dashboard/vendors', 
-        roles: ['admin'],
-        children: [
-          { label: 'All Vendors', path: '/dashboard/vendors', roles: ['admin'] },
-          { label: 'Shops', path: '/dashboard/shops', roles: ['admin'] }
-        ]
-      },
-      { icon: Users, label: 'Users', path: '/dashboard/users', roles: ['admin'] },
-      { icon: MessageSquare, label: 'Chats', path: '/dashboard/chats', roles: ['admin', 'vendor'] },
     ]
   },
   {
-    title: 'CUSTOMER',
+    title: 'INVENTORY & SHOP',
     items: [
+      { 
+        icon: Store, 
+        label: 'Inventory', 
+        path: '/dashboard/items', 
+        roles: ['vendor'],
+        children: [
+          { label: 'Items', path: '/dashboard/items', roles: ['vendor'], icon: List },
+          { label: 'Categories', path: '/dashboard/inventory-categories', roles: ['vendor'], icon: Tag },
+          { label: 'Shelves', path: '/dashboard/shelves', roles: ['vendor'], icon: Layers },
+          { label: 'Production', path: '/dashboard/production', roles: ['vendor'], icon: Hammer },
+          { label: 'Profit', path: '/dashboard/profit', roles: ['vendor'], icon: TrendingUp },
+          { label: 'Most Sold Items', path: '/dashboard/most-sold-items', roles: ['vendor'], icon: ShoppingBag }
+        ]
+      },
       { 
         icon: Users, 
         label: 'Customer', 
         path: '/dashboard/shop-customers', 
-        roles: ['admin', 'vendor'],
+        roles: ['vendor'],
         children: [
-          { label: 'Customers', path: '/dashboard/shop-customers', roles: ['admin', 'vendor'] },
-          { label: 'Payments', path: '/dashboard/shop-payments', roles: ['admin', 'vendor'] },
-          { label: 'Account Type', path: '/dashboard/shop-account-type', roles: ['admin', 'vendor'] },
-          { label: 'Debtors', path: '/dashboard/shop-debtors', roles: ['admin', 'vendor'] }
+          { label: 'Customers', path: '/dashboard/shop-customers', roles: ['vendor'], icon: Users },
+          { label: 'Payments', path: '/dashboard/shop-payments', roles: ['vendor'], icon: CreditCard },
+          { label: 'Account Type', path: '/dashboard/shop-account-type', roles: ['vendor'], icon: Building2 },
+          { label: 'Debtors', path: '/dashboard/shop-debtors', roles: ['vendor'], icon: UserMinus }
         ]
       },
+      { 
+        icon: UserPlus, 
+        label: 'Supplier', 
+        path: '/dashboard/suppliers', 
+        roles: ['vendor'],
+        children: [
+          { label: 'Purchase', path: '/dashboard/purchases', roles: ['vendor'], icon: FileText },
+          { label: 'Suppliers', path: '/dashboard/suppliers', roles: ['vendor'], icon: Users },
+          { label: 'Payments', path: '/dashboard/supplier-payments', roles: ['vendor'], icon: CreditCard },
+          { label: 'Creditors', path: '/dashboard/supplier-creditors', roles: ['vendor'], icon: UserPlus }
+        ]
+      },
+      { icon: Receipt, label: 'Billing', path: '/dashboard/billing', roles: ['vendor'] },
     ]
   },
   {
@@ -108,6 +138,17 @@ const menuGroups: MenuGroup[] = [
       { icon: BarChart3, label: 'Reports', path: '/dashboard/reports', roles: ['admin', 'vendor'] },
       { icon: ShieldCheck, label: 'Subscriptions', path: '/dashboard/subscriptions', roles: ['admin'] },
       { icon: SettingsIcon, label: 'Settings', path: '/dashboard/settings', roles: ['admin', 'vendor'] },
+      { 
+        icon: Users, 
+        label: 'Admin Controls', 
+        path: '/dashboard/vendors', 
+        roles: ['admin'],
+        children: [
+          { label: 'All Vendors', path: '/dashboard/vendors', roles: ['admin'], icon: Users },
+          { label: 'Shops', path: '/dashboard/shops', roles: ['admin'], icon: Store },
+          { label: 'Users', path: '/dashboard/users', roles: ['admin'], icon: UserCheck }
+        ]
+      },
     ]
   }
 ];
@@ -121,8 +162,22 @@ export default function DashboardLayout() {
   const { theme, toggleTheme } = useTheme();
   const { user, signOut } = useAuth();
 
+  interface VendorStatus {
+    is_setup_complete: boolean;
+    is_verified: boolean;
+    subscription_plan: string | null;
+    shop_name?: string;
+    is_staff?: boolean;
+    has_subscription?: boolean;
+    payment_status?: string;
+    can_setup_shop?: boolean;
+    shop_exists?: boolean;
+    trial_info?: { is_blocked: boolean };
+    shop_slug?: string;
+  }
+
   // Status Check States
-  const [vendorStatus, setVendorStatus] = useState<any>(null);
+  const [vendorStatus, setVendorStatus] = useState<VendorStatus | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [errorStatus, setErrorStatus] = useState<string | null>(null);
 
@@ -141,6 +196,26 @@ export default function DashboardLayout() {
   useEffect(() => {
     fetchStatus();
   }, []);
+
+  // Safeguard: Redirect admin away from vendor-only pages if accessed via URL
+  useEffect(() => {
+    const vendorOnlyPaths = [
+      '/dashboard/shop-customers',
+      '/dashboard/shop-payments',
+      '/dashboard/shop-debtors',
+      '/dashboard/shop-account-type',
+      '/dashboard/expenses',
+      '/dashboard/new-sale',
+      '/dashboard/items',
+      '/dashboard/shelves'
+    ];
+    const isAdmin = user?.role === 'admin' || vendorStatus?.is_staff;
+    const isVendorPath = vendorOnlyPaths.some(p => location.pathname.startsWith(p));
+    
+    if (isAdmin && isVendorPath) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [location.pathname, user, vendorStatus, navigate]);
 
   const toggleMenu = (label: string) => {
     setOpenMenus(prev => 
@@ -161,7 +236,7 @@ export default function DashboardLayout() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50/50">
         <div className="flex flex-col items-center gap-4">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          <p className="text-sm font-black text-primary tracking-widest uppercase animate-pulse">Initializing Portal...</p>
+          <p className="text-sm font-medium text-primary tracking-widest uppercase animate-pulse">Initializing Portal...</p>
         </div>
       </div>
     );
@@ -175,16 +250,16 @@ export default function DashboardLayout() {
             <AlertCircle className="w-10 h-10 text-destructive" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-2xl font-black text-primary tracking-tight">Access Restricted</h2>
+            <h2 className="text-2xl font-medium text-primary tracking-tight">Access Restricted</h2>
             <p className="text-muted-foreground text-sm font-medium">
               {errorStatus || "You are not authorized to view the vendor dashboard. Please contact support if you believe this is an error."}
             </p>
           </div>
           <div className="pt-4 flex flex-col gap-2">
-            <Button className="w-full h-12 font-bold text-lg" onClick={fetchStatus}>
+            <Button className="w-full h-12 font-medium text-lg" onClick={fetchStatus}>
               Retry Connection
             </Button>
-            <Button variant="ghost" className="w-full font-bold" onClick={signOut}>
+            <Button variant="ghost" className="w-full font-medium" onClick={signOut}>
               Sign Out & Logout
             </Button>
           </div>
@@ -213,13 +288,13 @@ export default function DashboardLayout() {
             <X className="w-10 h-10 text-destructive" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-2xl font-black tracking-tight text-primary">Trial Expired</h2>
+            <h2 className="text-2xl font-medium tracking-tight text-primary">Trial Expired</h2>
             <p className="text-muted-foreground text-sm font-medium">
               Your 30-day free trial has reached its limit. Please select a subscription plan to continue managing your shop.
             </p>
           </div>
           <SubscriptionSelect onUpdate={fetchStatus} />
-          <Button variant="ghost" className="w-full font-bold" onClick={signOut}>Sign Out</Button>
+          <Button variant="ghost" className="w-full font-medium" onClick={signOut}>Sign Out</Button>
         </div>
       </div>
     );
@@ -244,18 +319,18 @@ export default function DashboardLayout() {
             <div className="flex items-center gap-3 px-6 h-16 border-b border-white/10 shrink-0">
               <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shrink-0">
                 <img src="/logo.png" alt="Logo" className="w-7 h-7 object-contain" onError={(e) => (e.currentTarget.style.display = 'none')} />
-                <span className="text-primary font-black text-xl">S</span>
+                <span className="text-primary font-medium text-xl">S</span>
               </div>
               {!isSidebarCollapsed && (
                 <div className="flex flex-col leading-tight">
-                  <span className="font-bold text-lg tracking-tight uppercase">SharpShop</span>
+                  <span className="font-medium text-lg tracking-tight uppercase">SharpShop</span>
                   <span className="text-[10px] text-white/50 font-medium">QUALITY MARKETPLACE</span>
                 </div>
               )}
             </div>
 
             {/* Navigation Groups */}
-            <nav className="flex-1 overflow-y-auto py-6 px-4 space-y-8 scrollbar-hide">
+            <nav className="flex-1 overflow-y-auto py-4 px-4 space-y-5 scrollbar-hide">
               {menuGroups.map((group) => {
                 const isAdmin = user?.is_staff || user?.role === 'admin';
                 const filteredItems = group.items.filter(item => 
@@ -265,9 +340,9 @@ export default function DashboardLayout() {
                 if (filteredItems.length === 0) return null;
 
                 return (
-                  <div key={group.title} className="space-y-2">
+                  <div key={group.title} className="space-y-1.5">
                     {!isSidebarCollapsed && (
-                      <h4 className="px-4 text-[11px] font-bold text-white/40 tracking-widest uppercase">
+                      <h4 className="px-4 text-[10px] font-bold text-white/30 tracking-[0.15em] uppercase">
                         {group.title}
                       </h4>
                     )}
@@ -285,50 +360,56 @@ export default function DashboardLayout() {
                                   if (isSidebarCollapsed) setIsSidebarCollapsed(false);
                                   toggleMenu(item.label);
                                 }}
-                                className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 group ${
+                                className={`w-full flex items-center justify-between px-4 py-2 rounded-xl text-xs font-medium transition-all duration-200 group ${
                                   isActive
                                     ? 'bg-white/10 text-white shadow-lg border-l-4 border-white'
                                     : 'text-white/60 hover:bg-white/5 hover:text-white'
                                 }`}
                               >
                                 <div className="flex items-center gap-3">
-                                  <item.icon className={`h-5 w-5 shrink-0 ${isActive ? 'text-white' : 'text-white/40 group-hover:text-white'}`} />
+                                  <item.icon className={`h-4.5 w-4.5 shrink-0 ${isActive ? 'text-white' : 'text-white/40 group-hover:text-white'}`} />
                                   {!isSidebarCollapsed && <span>{item.label}</span>}
                                 </div>
                                 {!isSidebarCollapsed && (
-                                  <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                                 )}
                               </button>
                             ) : (
                               <Link
                                 to={item.path}
                                 onClick={() => setSidebarOpen(false)}
-                                className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 group ${
+                                className={`flex items-center gap-3 px-4 py-2 rounded-xl text-xs font-medium transition-all duration-200 group ${
                                   location.pathname === item.path
                                     ? 'bg-white/10 text-white shadow-lg border-l-4 border-white'
                                     : 'text-white/60 hover:bg-white/5 hover:text-white'
                                 }`}
                               >
-                                <item.icon className={`h-5 w-5 shrink-0 ${location.pathname === item.path ? 'text-white' : 'text-white/40 group-hover:text-white'}`} />
+                                <item.icon className={`h-4.5 w-4.5 shrink-0 ${location.pathname === item.path ? 'text-white' : 'text-white/40 group-hover:text-white'}`} />
                                 {!isSidebarCollapsed && <span>{item.label}</span>}
                               </Link>
                             )}
 
                             {/* Submenu */}
                             {hasChildren && isOpen && !isSidebarCollapsed && (
-                              <div className="ml-9 mt-1 space-y-1">
+                              <div className="mx-2 mt-2 p-2 bg-white rounded-2xl shadow-xl border border-white/10 space-y-1 animate-in slide-in-from-top-2 duration-200">
+                                <div className="px-3 py-2 mb-1">
+                                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-[0.2em]">
+                                    {item.label} RELATED MENU:
+                                  </span>
+                                </div>
                                 {item.children?.filter(c => c.roles.includes(isAdmin ? 'admin' : 'vendor')).map(child => (
                                   <Link
                                     key={child.path}
                                     to={child.path}
                                     onClick={() => setSidebarOpen(false)}
-                                    className={`flex items-center px-4 py-2 rounded-lg text-sm transition-all duration-200 ${
+                                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all duration-200 ${
                                       location.pathname === child.path
-                                        ? 'text-white bg-white/5 font-medium'
-                                        : 'text-white/50 hover:text-white hover:bg-white/5'
+                                        ? 'text-primary bg-primary/5 font-semibold shadow-sm'
+                                        : 'text-slate-600 hover:text-primary hover:bg-slate-50'
                                     }`}
                                   >
-                                    {child.label}
+                                    <child.icon className={`h-4 w-4 ${location.pathname === child.path ? 'text-primary' : 'text-slate-400'}`} />
+                                    <span>{child.label}</span>
                                   </Link>
                                 ))}
                               </div>
@@ -400,8 +481,8 @@ export default function DashboardLayout() {
               {/* User Profile Section */}
               <div className="flex items-center gap-3 pl-4 border-l border-border">
                 <div className="hidden lg:flex flex-col items-end leading-tight">
-                  <span className="font-bold text-sm text-foreground">{user?.full_name || 'User'}</span>
-                  <span className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">
+                  <span className="font-medium text-sm text-foreground">{user?.full_name || 'User'}</span>
+                  <span className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider">
                     {user?.is_staff ? 'ADMIN' : 'VENDOR'}
                   </span>
                 </div>
@@ -409,7 +490,7 @@ export default function DashboardLayout() {
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="p-0 hover:bg-transparent h-auto">
                       <Avatar className="h-10 w-10 border-2 border-primary/10 shadow-sm transition-transform hover:scale-105">
-                        <AvatarFallback className="bg-primary/5 text-primary font-bold">
+                        <AvatarFallback className="bg-primary/5 text-primary font-medium">
                           {user?.full_name?.split(' ')?.map(n => n[0]).join('') || 'U'}
                         </AvatarFallback>
                       </Avatar>
@@ -418,8 +499,8 @@ export default function DashboardLayout() {
                   <DropdownMenuContent align="end" className="w-56 mt-2">
                     <div className="flex items-center gap-2 p-3 border-b border-border lg:hidden">
                        <div className="flex flex-col leading-tight">
-                         <span className="font-bold text-sm">{user?.full_name}</span>
-                         <span className="text-[10px] text-muted-foreground font-bold uppercase">{user?.is_staff ? 'ADMIN' : 'VENDOR'}</span>
+                         <span className="font-medium text-sm">{user?.full_name}</span>
+                         <span className="text-[10px] text-muted-foreground font-medium uppercase">{user?.is_staff ? 'ADMIN' : 'VENDOR'}</span>
                        </div>
                     </div>
                     <DropdownMenuItem asChild>
@@ -447,7 +528,7 @@ export default function DashboardLayout() {
 
           {/* Footer */}
           <footer className="py-4 px-8 border-t border-border bg-white text-center text-xs text-muted-foreground">
-            <p>© {new Date().getFullYear()} SharpShop. Developed by: <a href="https://kyminnivations.vercel.app" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-bold">Kymetra Innovations</a></p>
+            <p>© {new Date().getFullYear()} SharpShop. Developed by: <a href="https://kyminnivations.vercel.app" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">Kymetra Innovations</a></p>
           </footer>
         </div>
       </div>

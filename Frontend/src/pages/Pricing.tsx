@@ -51,7 +51,7 @@ export default function Pricing() {
         <div className="container-main py-12">
           {/* Header */}
           <div className="text-center mb-12">
-            <h1 className="text-3xl md:text-4xl font-bold mb-4">Simple, Clear Pricing</h1>
+            <h1 className="text-3xl md:text-4xl font-medium mb-4">Simple, Clear Pricing</h1>
             <p className="text-muted-foreground max-w-xl mx-auto">
               Choose the plan that works for you. Start free and upgrade when you're ready.
             </p>
@@ -75,7 +75,7 @@ export default function Pricing() {
                   <CardTitle className="text-2xl">{plan.name}</CardTitle>
                   <CardDescription>{plan.description}</CardDescription>
                   <div className="mt-4">
-                    <span className="text-4xl font-bold">{plan.price}</span>
+                    <span className="text-4xl font-medium">{plan.price}</span>
                     <span className="text-muted-foreground ml-2">/{plan.period}</span>
                   </div>
                 </CardHeader>

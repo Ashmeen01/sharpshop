@@ -38,7 +38,7 @@ export default function Checkout() {
         email: user.email || ''
       }));
     }
-  }, [user, loading, navigate]);
+  }, [user, loading, navigate, formData.firstName]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -97,8 +97,9 @@ export default function Checkout() {
           clearCart();
           navigate(`/payment/verify/${paymentData.reference}`);
       }
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to process order. Please try again.');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to process order. Please try again.';
+      toast.error(message);
     } finally {
       setIsProcessing(false);
     }
@@ -111,7 +112,7 @@ export default function Checkout() {
         <main className="flex-1 flex items-center justify-center bg-secondary/20">
           <div className="text-center px-4">
             <ShieldCheck className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-            <h1 className="text-2xl font-bold mb-2">No items to checkout</h1>
+            <h1 className="text-2xl font-medium mb-2">No items to checkout</h1>
             <p className="text-muted-foreground mb-6">Add items to your cart first</p>
             <Link to="/"><Button size="lg">Continue Shopping</Button></Link>
           </div>
@@ -131,7 +132,7 @@ export default function Checkout() {
             Back to Cart
           </Link>
 
-          <h1 className="text-2xl font-bold mb-6">Checkout</h1>
+          <h1 className="text-2xl font-medium mb-6">Checkout</h1>
 
           <form onSubmit={handleSubmit}>
             <div className="grid lg:grid-cols-[1fr_400px] gap-8">
@@ -181,7 +182,7 @@ export default function Checkout() {
                       {items.map(item => (
                         <div key={item.id} className="flex gap-3">
                           <div className="w-16 h-16 rounded-lg overflow-hidden bg-secondary shrink-0">
-                            <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                            <img src={typeof item.image === 'string' ? item.image : (item.image as { image: string }).image} alt={item.name} className="w-full h-full object-cover" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-sm line-clamp-1">{item.name}</p>
@@ -197,7 +198,7 @@ export default function Checkout() {
                       <div className="flex justify-between text-sm"><span className="text-muted-foreground">Delivery</span><span className="text-success">Calculated after</span></div>
                     </div>
                     <Separator />
-                    <div className="flex justify-between font-bold text-lg"><span>Total</span><span>₦{totalPrice.toLocaleString()}</span></div>
+                    <div className="flex justify-between font-medium text-lg"><span>Total</span><span>₦{totalPrice.toLocaleString()}</span></div>
                     {paymentMethod === 'whatsapp' ? (
                       <Button type="button" variant="whatsapp" className="w-full" size="lg" onClick={handleWhatsAppCheckout}>
                         <MessageCircle className="h-5 w-5 mr-2" />Complete via WhatsApp

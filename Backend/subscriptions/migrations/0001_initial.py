@@ -31,8 +31,8 @@ class Migration(migrations.Migration):
                 ('start_date', models.DateTimeField(auto_now_add=True)),
                 ('end_date', models.DateTimeField(blank=True, null=True)),
                 ('is_active', models.BooleanField(default=False)),
-                ('plan', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='subscribers', to='subscriptions.subscriptionplan')),
-                ('vendor', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='subscriptions', to='vendors.vendor')),
+                ('plan', models.ForeignKey(null=True, on_delete=models.deletion.SET_NULL, related_name='subscribers', to='subscriptions.subscriptionplan')),
+                ('vendor', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='subscriptions', to='vendors.vendor')),
             ],
         ),
     ]

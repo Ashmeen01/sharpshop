@@ -132,12 +132,19 @@ def update_product(request, product_id):
 @permission_classes([permissions.IsAuthenticated])
 def vendor_product_list(request):
     user = request.user
+    
+    # Get optional type filter (e.g. ?type=ecommerce or ?type=inventory)
+    product_type = request.query_params.get('type')
+    
     if user.is_staff:
         products = Product.objects.all()
     elif hasattr(user, 'vendor_profile'):
         products = Product.objects.filter(vendor=user.vendor_profile)
     else:
         return Response([])
+        
+    if product_type in ['ecommerce', 'inventory']:
+        products = products.filter(product_type=product_type)
         
     serializer = ProductSerializer(products, many=True)
     return Response(serializer.data)
@@ -216,7 +223,7 @@ def category_list(request):
     return Response(serializer.data)
 
 @api_view(['POST'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAdminUser])
 def create_category(request):
     from django.utils.text import slugify
     data = request.data.copy()
@@ -254,3 +261,20 @@ def list_my_reviewed_products(request):
     # Returns a list of product IDs that the user has reviewed
     reviewed_ids = ProductReview.objects.filter(user=request.user).values_list('product_id', flat=True)
     return Response(list(reviewed_ids))
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def in_stock_products(request):
+    """Return only products with stock > 0 for the current vendor."""
+    from inventory.views import get_vendor
+    vendor = get_vendor(request.user)
+    
+    if request.user.is_staff:
+        products = Product.objects.filter(quantity__gt=0)
+    else:
+        if not vendor:
+            return Response({'error': 'Vendor profile required'}, status=403)
+        products = Product.objects.filter(vendor=vendor, quantity__gt=0)
+        
+    serializer = ProductSerializer(products, many=True)
+    return Response(serializer.data)

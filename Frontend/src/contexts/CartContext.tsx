@@ -5,7 +5,7 @@ export interface CartItem {
   cartItemId: string; // Unique ID for cart operations (id-size-color)
   name: string;
   price: number;
-  image: string;
+  image: string | { image: string };
   quantity: number;
   vendorId: string | number;
   vendorName: string;

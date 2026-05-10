@@ -23,7 +23,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
             "!py-4 !px-5 !gap-3 !min-w-[320px]",
             "!font-sans",
           ].join(" "),
-          title: "!font-bold !text-sm !text-gray-900 dark:!text-gray-50",
+          title: "!font-medium !text-sm !text-gray-900 dark:!text-gray-50",
           description: "!text-xs !text-gray-500 dark:!text-gray-400 !mt-0.5",
           icon: "!mt-0.5",
           closeButton: [

@@ -2,10 +2,9 @@ import datetime
 
 def generate_next_code(prefix, model_class, field_name):
     """
-    Generates a code like PRE-20240428-0001
+    Generates a code like INV-001
     """
-    today = datetime.date.today().strftime('%Y%m%d')
-    base_prefix = f"{prefix}-{today}-"
+    base_prefix = f"{prefix}-"
     
     last_instance = model_class.objects.filter(**{f"{field_name}__startswith": base_prefix}).order_by('-id').first()
     
@@ -19,4 +18,4 @@ def generate_next_code(prefix, model_class, field_name):
     else:
         new_number = 1
         
-    return f"{base_prefix}{new_number:04d}"
+    return f"{base_prefix}{new_number:03d}"

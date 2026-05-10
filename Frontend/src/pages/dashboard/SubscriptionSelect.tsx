@@ -109,37 +109,37 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
                             plan.is_premium ? 'border-primary shadow-primary/10' : 'border-transparent'
                         }`}>
                             {plan.is_premium && (
-                                <div className="absolute top-0 right-0 bg-primary text-primary-foreground px-4 py-1.5 rounded-bl-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-1 shadow-lg">
+                                <div className="absolute top-0 right-0 bg-primary text-primary-foreground px-4 py-1.5 rounded-bl-xl text-[10px] font-medium uppercase tracking-widest flex items-center gap-1 shadow-lg">
                                     <Zap className="w-3 h-3 fill-current" /> Most Popular
                                 </div>
                             )}
                             <CardHeader className="pb-8">
-                                <CardTitle className="text-3xl font-bold">{plan.name}</CardTitle>
+                                <CardTitle className="text-3xl font-medium">{plan.name}</CardTitle>
                                 <CardDescription className="text-base font-medium">{plan.description}</CardDescription>
                                 <div className="mt-6 flex items-baseline gap-1">
-                                    <span className="text-5xl font-black tracking-tighter italic">₦{parseInt(plan.price).toLocaleString()}</span>
-                                    <span className="text-muted-foreground font-bold">/mo</span>
+                                    <span className="text-5xl font-medium tracking-tighter italic">₦{parseInt(plan.price).toLocaleString()}</span>
+                                    <span className="text-muted-foreground font-medium">/mo</span>
                                 </div>
                             </CardHeader>
                             <CardContent className="space-y-8">
                                 <ul className="space-y-4">
-                                    <li className="flex items-center gap-3 text-sm font-semibold">
+                                    <li className="flex items-center gap-3 text-sm font-medium">
                                         <div className="bg-primary/10 p-1 rounded-full"><CheckCircle2 className="text-primary w-4 h-4"/></div>
                                         Verified Business Status
                                     </li>
-                                    <li className="flex items-center gap-3 text-sm font-semibold">
+                                    <li className="flex items-center gap-3 text-sm font-medium">
                                         <div className="bg-primary/10 p-1 rounded-full"><CheckCircle2 className="text-primary w-4 h-4"/></div>
                                         Unlimited Inventory Access
                                     </li>
                                     {plan.is_premium && (
-                                        <li className="flex items-center gap-3 text-sm font-bold text-primary">
+                                        <li className="flex items-center gap-3 text-sm font-medium text-primary">
                                             <div className="bg-primary/20 p-1 rounded-full"><ShieldCheck className="text-primary w-4 h-4"/></div>
                                             Priority Global Spotlight
                                         </li>
                                     )}
                                 </ul>
                                 <Button 
-                                    className="w-full h-12 text-base font-bold rounded-xl shadow-lg transition-transform active:scale-95" 
+                                    className="w-full h-12 text-base font-medium rounded-xl shadow-lg transition-transform active:scale-95" 
                                     variant={plan.is_premium ? 'default' : 'outline'}
                                     disabled={submitting !== null || claiming}
                                     onClick={() => handlePlanClick(plan)}
@@ -158,10 +158,10 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
 
                 <div className="pt-8 border-t border-border flex flex-col items-center gap-6">
                     <div className="flex flex-col items-center gap-2">
-                        <p className="text-muted-foreground font-bold text-sm tracking-wide">NOT READY TO COMMIT?</p>
+                        <p className="text-muted-foreground font-medium text-sm tracking-wide">NOT READY TO COMMIT?</p>
                         <Button 
                             variant="link" 
-                            className="text-primary font-black text-lg h-auto p-0 hover:no-underline group"
+                            className="text-primary font-medium text-lg h-auto p-0 hover:no-underline group"
                             onClick={handleClaimTrial}
                             disabled={claiming || submitting !== null}
                         >
@@ -171,7 +171,7 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
                             </span>
                         </Button>
                     </div>
-                    <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-[0.2em]">
+                    <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-[0.2em]">
                         One-time offer for new partners only. Terms apply.
                     </p>
                 </div>
@@ -182,9 +182,9 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
                 <DialogContent className="sm:max-w-[450px] p-0 overflow-hidden rounded-3xl border-none shadow-2xl">
                     <DialogHeader className="p-8 bg-primary/5 pb-6">
                         <div className="flex justify-between items-center mb-2">
-                             <DialogTitle className="text-2xl font-black italic tracking-tighter uppercase">Finalize Your Plan</DialogTitle>
+                             <DialogTitle className="text-2xl font-medium italic tracking-tighter uppercase">Finalize Your Plan</DialogTitle>
                         </div>
-                        <DialogDescription className="text-sm font-bold text-muted-foreground/80 leading-relaxed">
+                        <DialogDescription className="text-sm font-medium text-muted-foreground/80 leading-relaxed">
                             You've chosen the <span className="text-primary">{selectedPlan?.name}</span> plan. 
                             How would you like to handle the investment?
                         </DialogDescription>
@@ -195,8 +195,8 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
                         
                         <div className="bg-slate-50 p-4 rounded-2xl border border-dashed border-border flex justify-between items-center">
                              <div>
-                                <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Total to Invest</p>
-                                <p className="text-xl font-black italic">₦{parseInt(selectedPlan?.price || '0').toLocaleString()}</p>
+                                <p className="text-[10px] font-medium uppercase text-muted-foreground tracking-widest">Total to Invest</p>
+                                <p className="text-xl font-medium italic">₦{parseInt(selectedPlan?.price || '0').toLocaleString()}</p>
                              </div>
                              <ShieldCheck className="h-8 w-8 text-primary/40" />
                         </div>
@@ -206,14 +206,14 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
                         <Button 
                             variant="ghost" 
                             onClick={() => setIsPaymentModalOpen(false)}
-                            className="font-bold rounded-xl"
+                            className="font-medium rounded-xl"
                         >
                             Cancel
                         </Button>
                         <Button 
                             onClick={handleSubscribe} 
                             disabled={submitting !== null}
-                            className="flex-1 h-12 text-base font-black uppercase tracking-widest rounded-xl shadow-lg shadow-primary/20"
+                            className="flex-1 h-12 text-base font-medium uppercase tracking-widest rounded-xl shadow-lg shadow-primary/20"
                         >
                             {submitting ? 'Processing...' : 'Confirm & Pay'}
                         </Button>

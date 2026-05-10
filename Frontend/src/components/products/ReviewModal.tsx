@@ -53,15 +53,15 @@ export function ReviewModal({ product, isOpen, onClose, onSuccess }: ReviewModal
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px] rounded-[2rem]">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-black text-primary tracking-tight">Review Product</DialogTitle>
+          <DialogTitle className="text-2xl font-medium text-primary tracking-tight">Review Product</DialogTitle>
           <DialogDescription className="font-medium text-slate-500">
-            Share your experience with <span className="text-primary font-bold">{product.name}</span>
+            Share your experience with <span className="text-primary font-medium">{product.name}</span>
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6 py-4">
           <div className="flex flex-col items-center gap-3">
-            <Label className="text-xs font-black uppercase tracking-widest text-slate-400">Your Rating</Label>
+            <Label className="text-xs font-medium uppercase tracking-widest text-slate-400">Your Rating</Label>
             <div className="flex gap-1">
               {[1, 2, 3, 4, 5].map((s) => (
                 <Star
@@ -76,7 +76,7 @@ export function ReviewModal({ product, isOpen, onClose, onSuccess }: ReviewModal
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="comment" className="text-xs font-black uppercase tracking-widest text-slate-400">Your Feedback</Label>
+            <Label htmlFor="comment" className="text-xs font-medium uppercase tracking-widest text-slate-400">Your Feedback</Label>
             <Textarea
               id="comment"
               placeholder="What did you like or dislike about this product?"
@@ -90,18 +90,18 @@ export function ReviewModal({ product, isOpen, onClose, onSuccess }: ReviewModal
           <div className="flex gap-4">
              <div className="flex-1 p-3 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center gap-1 cursor-pointer hover:bg-slate-50 transition-colors">
                 <ImageIcon className="h-5 w-5 text-slate-400" />
-                <span className="text-[10px] font-bold text-slate-400 uppercase">Add Photo</span>
+                <span className="text-[10px] font-medium text-slate-400 uppercase">Add Photo</span>
              </div>
              <div className="flex-1 p-3 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center gap-1 cursor-pointer hover:bg-slate-50 transition-colors">
                 <Video className="h-5 w-5 text-slate-400" />
-                <span className="text-[10px] font-bold text-slate-400 uppercase">Add Video</span>
+                <span className="text-[10px] font-medium text-slate-400 uppercase">Add Video</span>
              </div>
           </div>
         </div>
 
         <DialogFooter>
           <Button 
-            className="w-full h-12 rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20"
+            className="w-full h-12 rounded-2xl font-medium uppercase tracking-widest text-xs shadow-lg shadow-primary/20"
             onClick={handleSubmit}
             disabled={isSubmitting}
           >

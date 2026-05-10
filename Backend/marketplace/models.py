@@ -13,8 +13,8 @@ class Category(models.Model):
         return self.name
 
 class Product(models.Model):
-    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name='products')
-    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, related_name='products')
+    vendor = models.ForeignKey(Vendor, on_delete=models.deletion.CASCADE, related_name='products')
+    category = models.ForeignKey(Category, on_delete=models.deletion.SET_NULL, null=True, related_name='products')
     name = models.CharField(max_length=255)
     slug = models.SlugField(max_length=255)
     description = models.TextField()

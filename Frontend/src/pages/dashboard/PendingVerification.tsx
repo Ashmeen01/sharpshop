@@ -20,23 +20,23 @@ export default function PendingVerification({ onUpdate }: { onUpdate: () => void
                     </div>
 
                     <div className="space-y-3">
-                        <h3 className="font-semibold text-sm uppercase tracking-widest text-muted-foreground">Official Bank Details</h3>
+                        <h3 className="font-medium text-sm uppercase tracking-widest text-muted-foreground">Official Bank Details</h3>
                         <div className="border rounded-xl p-4 bg-background space-y-4">
                             <div className="flex justify-between items-center border-b pb-3">
                                 <span className="text-sm text-muted-foreground">Bank Name</span>
-                                <span className="font-bold flex items-center gap-2"><Landmark className="w-4 h-4"/> Jaiz Bank</span>
+                                <span className="font-medium flex items-center gap-2"><Landmark className="w-4 h-4"/> Jaiz Bank</span>
                             </div>
                             <div className="flex justify-between items-center border-b pb-3">
                                 <span className="text-sm text-muted-foreground">Account Name</span>
-                                <span className="font-bold">Umar Farouq</span>
+                                <span className="font-medium">Umar Farouq</span>
                             </div>
                             <div className="flex justify-between items-center border-b pb-3">
                                 <span className="text-sm text-muted-foreground">Branch</span>
-                                <span className="font-bold">Katsina Branch</span>
+                                <span className="font-medium">Katsina Branch</span>
                             </div>
                             <div className="flex justify-between items-center">
                                 <span className="text-sm text-muted-foreground">Account Number</span>
-                                <span className="text-xl font-black text-primary tracking-widest">0123456789</span>
+                                <span className="text-xl font-medium text-primary tracking-widest">0123456789</span>
                             </div>
                         </div>
                     </div>

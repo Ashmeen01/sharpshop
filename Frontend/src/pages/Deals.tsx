@@ -23,9 +23,9 @@ export default function Deals() {
           <div className="text-center mb-10">
             <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-full mb-4">
               <Percent className="h-5 w-5" />
-              <span className="font-semibold">Hot Deals</span>
+              <span className="font-medium">Hot Deals</span>
             </div>
-            <h1 className="text-3xl md:text-4xl font-bold mb-3">Today's Best Deals</h1>
+            <h1 className="text-3xl md:text-4xl font-medium mb-3">Today's Best Deals</h1>
             <p className="text-muted-foreground max-w-xl mx-auto">
               Grab these amazing discounts before they're gone. New deals added daily.
             </p>

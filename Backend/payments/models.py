@@ -21,9 +21,9 @@ class Payment(models.Model):
         ('manual', 'Manual Bank Transfer'),
     )
 
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='payments')
-    vendor = models.ForeignKey(Vendor, on_delete=models.SET_NULL, null=True, blank=True, related_name='subscription_payments')
-    order = models.ForeignKey(Order, on_delete=models.SET_NULL, null=True, blank=True, related_name='payments')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.deletion.CASCADE, related_name='payments')
+    vendor = models.ForeignKey(Vendor, on_delete=models.deletion.SET_NULL, null=True, blank=True, related_name='subscription_payments')
+    order = models.ForeignKey(Order, on_delete=models.deletion.SET_NULL, null=True, blank=True, related_name='payments')
     
     payment_type = models.CharField(max_length=20, choices=TYPE_CHOICES)
     provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES, default='monnify')
@@ -45,13 +45,13 @@ class Payment(models.Model):
         return f"{self.payment_type.upper()} - {self.reference} ({self.status})"
 
 class SubscriptionTransaction(models.Model):
-    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name='subscription_transactions')
+    vendor = models.ForeignKey(Vendor, on_delete=models.deletion.CASCADE, related_name='subscription_transactions')
     plan_name = models.CharField(max_length=50)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     duration_days = models.PositiveIntegerField(default=30)
     starts_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
-    payment = models.ForeignKey(Payment, on_delete=models.CASCADE, related_name='subscription_details')
+    payment = models.ForeignKey(Payment, on_delete=models.deletion.CASCADE, related_name='subscription_details')
 
     def __str__(self):
         return f"{self.vendor.business_name} - {self.plan_name}"

@@ -25,7 +25,7 @@ class Migration(migrations.Migration):
                 ('balance', models.DecimalField(decimal_places=2, default=0, max_digits=14)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
-                ('vendor', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='shop_customers', to='vendors.vendor')),
+                ('vendor', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='shop_customers', to='vendors.vendor')),
             ],
             options={
                 'ordering': ['-created_at'],
@@ -39,8 +39,8 @@ class Migration(migrations.Migration):
                 ('payment_method', models.CharField(choices=[('cash', 'Cash'), ('transfer', 'Bank Transfer'), ('card', 'Card')], default='cash', max_length=20)),
                 ('notes', models.TextField(blank=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('customer', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='payments', to='inventory.shopcustomer')),
-                ('vendor', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='shop_payments', to='vendors.vendor')),
+                ('customer', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='payments', to='inventory.shopcustomer')),
+                ('vendor', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='shop_payments', to='vendors.vendor')),
             ],
             options={
                 'ordering': ['-created_at'],
@@ -57,8 +57,8 @@ class Migration(migrations.Migration):
                 ('payment_method', models.CharField(choices=[('cash', 'Cash'), ('transfer', 'Bank Transfer'), ('card', 'Card'), ('credit', 'Credit / Owe')], default='cash', max_length=20)),
                 ('notes', models.TextField(blank=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('customer', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='sales', to='inventory.shopcustomer')),
-                ('vendor', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='shop_sales', to='vendors.vendor')),
+                ('customer', models.ForeignKey(blank=True, null=True, on_delete=models.deletion.SET_NULL, related_name='sales', to='inventory.shopcustomer')),
+                ('vendor', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='shop_sales', to='vendors.vendor')),
             ],
             options={
                 'ordering': ['-created_at'],
@@ -71,8 +71,8 @@ class Migration(migrations.Migration):
                 ('product_name', models.CharField(max_length=255)),
                 ('quantity', models.PositiveIntegerField(default=1)),
                 ('unit_price', models.DecimalField(decimal_places=2, max_digits=14)),
-                ('product', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='products.product')),
-                ('sale', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='items', to='inventory.shopsale')),
+                ('product', models.ForeignKey(blank=True, null=True, on_delete=models.deletion.SET_NULL, to='products.product')),
+                ('sale', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='items', to='inventory.shopsale')),
             ],
         ),
     ]

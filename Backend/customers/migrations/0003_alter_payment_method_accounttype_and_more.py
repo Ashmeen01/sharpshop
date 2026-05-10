@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='payment',
             name='method',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='payments', to='customers.paymentmethod'),
+            field=models.ForeignKey(blank=True, null=True, on_delete=models.deletion.SET_NULL, related_name='payments', to='customers.paymentmethod'),
         ),
         migrations.CreateModel(
             name='AccountType',
@@ -35,7 +35,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='payment',
             name='account_type',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='payments', to='customers.accounttype'),
+            field=models.ForeignKey(blank=True, null=True, on_delete=models.deletion.PROTECT, related_name='payments', to='customers.accounttype'),
         ),
         migrations.AddIndex(
             model_name='payment',

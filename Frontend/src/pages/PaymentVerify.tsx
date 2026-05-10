@@ -49,7 +49,7 @@ export default function PaymentVerify() {
                     {status === 'failed' && <XCircle className="h-16 w-16 mx-auto text-destructive" />}
                     {status === 'pending' && <Clock className="h-16 w-16 mx-auto text-yellow-500 animate-pulse" />}
 
-                    <h1 className="text-2xl font-black uppercase tracking-tighter italic">
+                    <h1 className="text-2xl font-medium uppercase tracking-tighter italic">
                         {status === 'verifying' ? 'Verifying Payment' : 
                          status === 'success' ? 'Payment Confirmed' : 
                          status === 'pending' ? 'Verification Pending' : 'Payment Failed'}

@@ -37,8 +37,8 @@ class Migration(migrations.Migration):
                 ('image', models.ImageField(blank=True, null=True, upload_to='products/')),
                 ('is_active', models.BooleanField(default=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('category', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='products', to='marketplace.category')),
-                ('vendor', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='products', to='vendors.vendor')),
+                ('category', models.ForeignKey(null=True, on_delete=models.deletion.SET_NULL, related_name='products', to='marketplace.category')),
+                ('vendor', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='products', to='vendors.vendor')),
             ],
         ),
     ]

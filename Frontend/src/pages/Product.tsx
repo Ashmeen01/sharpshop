@@ -43,7 +43,7 @@ interface ProductType {
   vendor_id: string;
   vendor_name: string;
   category_slug?: string;
-  images: string[];
+  images: (string | { image: string })[];
   videos?: ProductVideo[];
   variants?: ProductVariant[];
   reviews?: Review[];
@@ -199,7 +199,7 @@ export default function Product() {
       id: product.id,
       name: product.name,
       price: product.price,
-      image: product.images[0],
+      image: typeof product.images[0] === 'string' ? product.images[0] : product.images[0]?.image || '',
       vendorId: product.vendor_id,
       vendorName: product.vendor_name,
       size: selectedSize || undefined,
@@ -278,8 +278,9 @@ export default function Product() {
       setComment('');
       setReviewImage(null);
       setReviewVideo(null);
-    } catch (error: any) {
-      showToast.error('Review Failed', error.message || 'You must have purchased this item to leave a review.');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'You must have purchased this item to leave a review.';
+      showToast.error('Review Failed', message);
     } finally {
       setSubmittingReview(false);
     }
@@ -341,7 +342,7 @@ export default function Product() {
                 {product.images.map((img, index) => (
                   <img
                     key={index}
-                    src={img}
+                    src={typeof img === 'string' ? img : img.image}
                     alt={index === 0 ? product.name : ''}
                     className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ease-in-out ${
                       selectedImage === index ? 'opacity-100 scale-100' : 'opacity-0 scale-105'
@@ -391,7 +392,7 @@ export default function Product() {
                         : 'border-border hover:border-primary/50'
                     }`}
                   >
-                    <img src={img} alt="" className="w-full h-full object-cover" />
+                    <img src={typeof img === 'string' ? img : img.image} alt="" className="w-full h-full object-cover" />
                   </button>
                 ))}
                 {/* Removed video thumbnail as requested */}
@@ -453,7 +454,7 @@ export default function Product() {
                     Color: <span className="text-muted-foreground">{normaliseColorName(selectedColor)}</span>
                   </span>
                   <div className="flex items-center gap-2">
-                    {Array.from(new Set(product.variants?.map((v: ProductVariant) => normaliseColorName(v.color || '')) || [])).filter(Boolean).map((colorName: any) => (
+                    {Array.from(new Set(product.variants?.map((v: ProductVariant) => normaliseColorName(v.color || '')) || [])).filter(Boolean).map((colorName: string) => (
                       <button
                         key={colorName}
                         onClick={() => setSelectedColor(colorName)}
@@ -479,7 +480,7 @@ export default function Product() {
                 <div className="mb-6">
                   <span className="font-medium text-sm mb-2 block">Size: <span className="text-muted-foreground">{selectedSize || 'Select size'}</span></span>
                   <div className="flex items-center gap-2">
-                    {Array.from(new Set(product.variants?.map((v: ProductVariant) => v.size) || [])).filter(Boolean).map((size: any) => (
+                    {Array.from(new Set(product.variants?.map((v: ProductVariant) => v.size) || [])).filter(Boolean).map((size: string) => (
                       <button
                         key={size}
                         onClick={() => setSelectedSize(size)}
@@ -723,7 +724,7 @@ export default function Product() {
                 <ProductCard 
                   key={p.id} 
                   {...p} 
-                  image={p.images[0]}
+                  image={typeof p.images[0] === 'string' ? p.images[0] : p.images[0]?.image}
                   vendorId={p.vendor_id}
                   vendorName={p.vendor_name}
                   showCart={true} 
@@ -756,10 +757,10 @@ export default function Product() {
           ) : (
             <div className="relative aspect-video bg-black flex items-center justify-center">
                <div className="absolute inset-0">
-                  {product.images.map((img: any, index: number) => (
+                  {product.images.map((img: string | { image: string }, index: number) => (
                     <img
                       key={index}
-                      src={img}
+                      src={typeof img === 'string' ? img : img.image}
                       className={`absolute inset-0 w-full h-full object-contain transition-opacity duration-1000 ${
                         selectedImage === index ? 'opacity-100' : 'opacity-0'
                       }`}
@@ -770,7 +771,7 @@ export default function Product() {
                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 bg-black/40 backdrop-blur-md px-4 py-2 rounded-full border border-white/10">
                   <span className="text-[10px] font-black uppercase tracking-widest text-white/80">Image Presentation</span>
                   <div className="flex gap-1.5">
-                    {product.images.map((_: any, index: number) => (
+                    {product.images.map((_: unknown, index: number) => (
                       <div 
                         key={index} 
                         className={`h-1 rounded-full transition-all duration-300 ${

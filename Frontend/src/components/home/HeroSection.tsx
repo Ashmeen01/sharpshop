@@ -68,7 +68,7 @@ export function HeroSection() {
               <Store className="h-3.5 w-3.5" />
               {slide.badge}
             </div>
-            <h1 className="text-3xl md:text-5xl lg:text-6xl font-bold leading-tight mb-4 text-white">
+            <h1 className="text-3xl md:text-5xl lg:text-6xl font-medium leading-tight mb-4 text-white">
               {slide.title}{' '}
               <span className="text-primary-foreground underline decoration-primary decoration-4 underline-offset-8">
                 {slide.highlight}
@@ -93,17 +93,17 @@ export function HeroSection() {
             </div>
             <div className="mt-10 flex items-center gap-8">
               <div>
-                <p className="text-2xl md:text-3xl font-bold text-white">2,500+</p>
+                <p className="text-2xl md:text-3xl font-medium text-white">2,500+</p>
                 <p className="text-xs md:text-sm text-white/70">Active Sellers</p>
               </div>
               <div className="h-10 w-px bg-white/30"></div>
               <div>
-                <p className="text-2xl md:text-3xl font-bold text-white">50,000+</p>
+                <p className="text-2xl md:text-3xl font-medium text-white">50,000+</p>
                 <p className="text-xs md:text-sm text-white/70">Products Listed</p>
               </div>
               <div className="h-10 w-px bg-white/30 hidden sm:block"></div>
               <div className="hidden sm:block">
-                <p className="text-2xl md:text-3xl font-bold text-white">98%</p>
+                <p className="text-2xl md:text-3xl font-medium text-white">98%</p>
                 <p className="text-xs md:text-sm text-white/70">Satisfaction</p>
               </div>
             </div>
@@ -116,7 +116,7 @@ export function HeroSection() {
                    <ShoppingBag className="h-5 w-5 text-green-400" />
                  </div>
                  <div>
-                   <p className="font-semibold text-sm text-white">New Order Processed!</p>
+                   <p className="font-medium text-sm text-white">New Order Processed!</p>
                    <p className="text-xs text-white/80">₦45,000 via vendor checkout just now</p>
                  </div>
                </div>

@@ -44,7 +44,7 @@ export function CategoriesSection() {
     <section className="py-6 bg-secondary/30">
       <div className="container-main">
         <div className="text-center mb-10">
-          <h2 className="text-2xl font-bold mb-2">Shop by Category</h2>
+          <h2 className="text-2xl font-medium mb-2">Shop by Category</h2>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           {categories.map(category => (
@@ -56,7 +56,7 @@ export function CategoriesSection() {
               <div className={`w-14 h-14 rounded-xl ${category.color} flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform`}>
                 <category.icon className="h-7 w-7" />
               </div>
-              <h3 className="font-semibold mb-1">{category.name}</h3>
+              <h3 className="font-medium mb-1">{category.name}</h3>
               <p className="text-sm text-muted-foreground">{category.count.toLocaleString()} products</p>
             </Link>
           ))}

@@ -137,6 +137,48 @@
   .text-gradient {
     @apply bg-gradient-to-r from-primary to-[hsl(209,91%,25%)] bg-clip-text text-transparent;
   }
+
+  /* ── Global Dashboard Table Borders & Stripes ─────────────────── */
+  /* Targets every shadcn <Table> rendered inside <main> (DashboardLayout) */
+
+  main table {
+    border-collapse: collapse !important;
+    width: 100%;
+  }
+
+  /* Header row: stronger bottom border, muted background */
+  main thead tr {
+    background-color: hsl(var(--muted)) !important;
+  }
+
+  main thead th {
+    border-bottom: 2px solid #cbd5e1 !important;
+    border-right: 1px solid #cbd5e1 !important;
+  }
+  main thead th:last-child {
+    border-right: none !important;
+  }
+
+  /* Body cells: full grid borders */
+  main tbody td {
+    border-bottom: 1px solid #e2e8f0 !important;
+    border-right: 1px solid #e2e8f0 !important;
+  }
+  main tbody td:last-child {
+    border-right: none !important;
+  }
+
+  /* Alternating row stripe */
+  main tbody tr:nth-child(even) {
+    background-color: #f1f5f9 !important;
+  }
+
+  /* Outer wrapper border */
+  main .overflow-hidden table,
+  main .overflow-auto table,
+  main [class*="overflow"] table {
+    border-top: 1px solid hsl(var(--border));
+  }
 }
 
 @layer utilities {

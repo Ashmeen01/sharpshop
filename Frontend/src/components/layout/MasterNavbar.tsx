@@ -67,9 +67,9 @@ export function MasterNavbar() {
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2 shrink-0">
             <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-              <span className="text-primary-foreground font-bold text-lg">S</span>
+              <span className="text-primary-foreground font-medium text-lg">S</span>
             </div>
-            <span className="font-bold text-xl hidden sm:block">SharpShop</span>
+            <span className="font-medium text-xl hidden sm:block">SharpShop</span>
           </Link>
 
           {/* Expanded Search */}
@@ -119,14 +119,14 @@ export function MasterNavbar() {
                     <DropdownMenuTrigger asChild>
                       <div className="flex items-center gap-2 cursor-pointer group px-2 py-1 rounded-full hover:bg-white/10 transition-all">
                         <Avatar className="h-9 w-9 border border-white/20 shadow-sm transition-transform group-hover:scale-105">
-                          <AvatarFallback className="bg-primary text-primary-foreground font-black text-sm">
+                          <AvatarFallback className="bg-primary text-primary-foreground font-medium text-sm">
                             {getUserInitials(user.full_name)}
                           </AvatarFallback>
                         </Avatar>
                         <div className="hidden lg:flex flex-col items-start leading-tight">
-                          <span className="text-[10px] font-black text-slate-700 uppercase tracking-widest opacity-80">Account & Orders</span>
+                          <span className="text-[10px] font-medium text-slate-700 uppercase tracking-widest opacity-80">Account & Orders</span>
                           <div className="flex items-center gap-1">
-                            <span className="text-xs font-bold text-slate-900 truncate max-w-[80px]">Hi, {user.full_name.split(' ')[0]}</span>
+                            <span className="text-xs font-medium text-slate-900 truncate max-w-[80px]">Hi, {user.full_name.split(' ')[0]}</span>
                             <ChevronDown className={`h-3 w-3 text-slate-700 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''}`} />
                           </div>
                         </div>
@@ -140,8 +140,8 @@ export function MasterNavbar() {
                       onMouseLeave={() => setIsDropdownOpen(false)}
                     >
                       <div className="px-3 py-3 mb-2 bg-slate-50 rounded-xl">
-                        <p className="text-sm font-black text-primary truncate">{user.full_name}</p>
-                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">
+                        <p className="text-sm font-medium text-primary truncate">{user.full_name}</p>
+                        <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest mt-0.5">
                           {user.is_staff ? 'System Administrator' : user.is_vendor ? 'Verified Vendor' : 'Valued Customer'}
                         </p>
                       </div>
@@ -169,14 +169,14 @@ export function MasterNavbar() {
                         {user.is_staff && (
                           <DropdownMenuItem onClick={() => navigate('/master-admin')} className="rounded-lg py-2 cursor-pointer bg-primary/5 text-primary">
                             <ShieldCheck className="mr-3 h-4 w-4" />
-                            <span className="font-bold">Admin Dashboard</span>
+                            <span className="font-medium">Admin Dashboard</span>
                           </DropdownMenuItem>
                         )}
 
                         {user.is_vendor && (
                           <DropdownMenuItem onClick={() => navigate('/dashboard')} className="rounded-lg py-2 cursor-pointer bg-primary/5 text-primary">
                             <LayoutDashboard className="mr-3 h-4 w-4" />
-                            <span className="font-bold">Shop Dashboard</span>
+                            <span className="font-medium">Shop Dashboard</span>
                           </DropdownMenuItem>
                         )}
 
@@ -185,7 +185,7 @@ export function MasterNavbar() {
                           onClick={handleLogout}
                         >
                           <LogOut className="mr-3 h-4 w-4" />
-                          <span className="font-bold">Sign out</span>
+                          <span className="font-medium">Sign out</span>
                         </DropdownMenuItem>
                       </div>
                     </DropdownMenuContent>
@@ -221,13 +221,13 @@ export function MasterNavbar() {
                       <div className="p-6 bg-slate-50 dark:bg-slate-900/50 border-b border-border/50">
                         <div className="flex items-center gap-4 mb-4">
                           <Avatar className="h-14 w-14 border-2 border-white shadow-md">
-                            <AvatarFallback className="bg-primary text-primary-foreground font-black text-xl">
+                            <AvatarFallback className="bg-primary text-primary-foreground font-medium text-xl">
                               {getUserInitials(user.full_name)}
                             </AvatarFallback>
                           </Avatar>
                           <div className="flex flex-col">
-                            <p className="text-lg font-black text-primary leading-tight">{user.full_name}</p>
-                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                            <p className="text-lg font-medium text-primary leading-tight">{user.full_name}</p>
+                            <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest mt-1">
                               {isStaff ? 'System Administrator' : user.is_vendor ? 'Verified Vendor' : 'Valued Customer'}
                             </p>
                           </div>
@@ -235,31 +235,31 @@ export function MasterNavbar() {
                       </div>
 
                       <div className="flex-1 overflow-y-auto py-4 px-2 space-y-0.5">
-                        <div className="px-4 py-2 text-[10px] font-black text-muted-foreground uppercase tracking-widest">Navigation</div>
+                        <div className="px-4 py-2 text-[10px] font-medium text-muted-foreground uppercase tracking-widest">Navigation</div>
                         <button onClick={() => { navigate('/my-orders'); setIsMenuOpen(false); }} className="w-full flex items-center gap-4 px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors">
                           <Package className="h-5 w-5 text-slate-500" />
-                          <span className="font-bold text-slate-700">Your orders</span>
+                          <span className="font-medium text-slate-700">Your orders</span>
                         </button>
                         <button onClick={() => { navigate('/my-reviews'); setIsMenuOpen(false); }} className="w-full flex items-center gap-4 px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors">
                           <Star className="h-5 w-5 text-slate-500" />
-                          <span className="font-bold text-slate-700">Your reviews</span>
+                          <span className="font-medium text-slate-700">Your reviews</span>
                         </button>
                         <button onClick={() => { navigate('/settings'); setIsMenuOpen(false); }} className="w-full flex items-center gap-4 px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors">
                           <User className="h-5 w-5 text-slate-500" />
-                          <span className="font-bold text-slate-700">Your profile</span>
+                          <span className="font-medium text-slate-700">Your profile</span>
                         </button>
 
                         <div className="pt-4 mt-4 border-t border-border/50">
                           {isStaff && (
                             <button onClick={() => { navigate('/master-admin'); setIsMenuOpen(false); }} className="w-full flex items-center gap-4 px-4 py-4 rounded-2xl bg-primary/5 text-primary mb-2 transition-all hover:bg-primary/10">
                               <ShieldCheck className="h-6 w-6" />
-                              <span className="font-black uppercase tracking-wider">Admin Dashboard</span>
+                              <span className="font-medium uppercase tracking-wider">Admin Dashboard</span>
                             </button>
                           )}
                           {user.is_vendor && (
                             <button onClick={() => { navigate('/dashboard'); setIsMenuOpen(false); }} className="w-full flex items-center gap-4 px-4 py-4 rounded-2xl bg-primary/5 text-primary mb-2 transition-all hover:bg-primary/10">
                               <LayoutDashboard className="h-6 w-6" />
-                              <span className="font-black uppercase tracking-wider">Shop Dashboard</span>
+                              <span className="font-medium uppercase tracking-wider">Shop Dashboard</span>
                             </button>
                           )}
                         </div>
@@ -268,7 +268,7 @@ export function MasterNavbar() {
                       <div className="p-4 border-t border-border/50">
                         <Button 
                           variant="ghost" 
-                          className="w-full justify-start text-destructive hover:bg-destructive/5 font-black uppercase tracking-widest text-xs h-12 rounded-xl" 
+                          className="w-full justify-start text-destructive hover:bg-destructive/5 font-medium uppercase tracking-widest text-xs h-12 rounded-xl" 
                           onClick={handleLogout}
                         >
                           <LogOut className="mr-3 h-5 w-5" />
@@ -280,10 +280,10 @@ export function MasterNavbar() {
                     <div className="p-6 space-y-4">
                       <div className="flex flex-col gap-3">
                         <Link to="/signin" className="w-full" onClick={() => setIsMenuOpen(false)}>
-                          <Button className="w-full h-12 font-black uppercase tracking-widest text-xs">Sign In</Button>
+                          <Button className="w-full h-12 font-medium uppercase tracking-widest text-xs">Sign In</Button>
                         </Link>
                         <Link to="/signup" className="w-full" onClick={() => setIsMenuOpen(false)}>
-                          <Button variant="outline" className="w-full h-12 font-black uppercase tracking-widest text-xs">Create Account</Button>
+                          <Button variant="outline" className="w-full h-12 font-medium uppercase tracking-widest text-xs">Create Account</Button>
                         </Link>
                       </div>
                     </div>

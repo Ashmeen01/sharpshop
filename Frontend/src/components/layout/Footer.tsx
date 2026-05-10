@@ -8,9 +8,9 @@ export function Footer() {
           <div className="col-span-2 md:col-span-1">
             <Link to="/" className="flex items-center gap-2 mb-4">
               <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-                <span className="text-primary-foreground font-bold text-lg">S</span>
+                <span className="text-primary-foreground font-medium text-lg">S</span>
               </div>
-              <span className="font-bold text-xl">SharpShop</span>
+              <span className="font-medium text-xl">SharpShop</span>
             </Link>
             <p className="text-sm text-primary-foreground/80">
               Your trusted marketplace for quality products from verified sellers.
@@ -18,7 +18,7 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="font-semibold mb-4">Shop</h4>
+            <h4 className="font-medium mb-4">Shop</h4>
             <ul className="space-y-2 text-sm text-primary-foreground/80">
               <li><Link to="/category/electronics" className="hover:text-white transition-colors">Electronics</Link></li>
               <li><Link to="/category/fashion" className="hover:text-white transition-colors">Fashion</Link></li>
@@ -28,7 +28,7 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="font-semibold mb-4">Sellers</h4>
+            <h4 className="font-medium mb-4">Sellers</h4>
             <ul className="space-y-2 text-sm text-primary-foreground/80">
               <li><Link to="/signup" className="hover:text-white transition-colors">Start Selling</Link></li>
               <li><Link to="/pricing" className="hover:text-white transition-colors">Pricing</Link></li>
@@ -37,7 +37,7 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="font-semibold mb-4">Support</h4>
+            <h4 className="font-medium mb-4">Support</h4>
             <ul className="space-y-2 text-sm text-primary-foreground/80">
               <li><Link to="/help" className="hover:text-white transition-colors">Help Center</Link></li>
               <li><Link to="/contact" className="hover:text-white transition-colors">Contact Us</Link></li>
@@ -53,7 +53,7 @@ export function Footer() {
           </p>
           <div className="flex items-center gap-4">
             <span className="text-sm text-primary-foreground/80">Powered by</span>
-            <span className="font-semibold text-white">SharpShop</span>
+            <span className="font-medium text-white">SharpShop</span>
           </div>
         </div>
       </div>

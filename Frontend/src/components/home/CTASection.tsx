@@ -15,7 +15,7 @@ export function CTASection() {
       <div className="container-main">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
           <div>
-            <h2 className="text-3xl md:text-4xl font-bold mb-6">
+            <h2 className="text-3xl md:text-4xl font-medium mb-6">
               Ready to start selling?
             </h2>
             <p className="text-lg opacity-90 mb-8">
@@ -45,7 +45,7 @@ export function CTASection() {
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 rounded-full bg-primary-foreground/20"></div>
                     <div>
-                      <p className="font-semibold">Your Shop Name</p>
+                      <p className="font-medium">Your Shop Name</p>
                       <p className="text-sm opacity-75">yourshop.sharpshop.com</p>
                     </div>
                   </div>

@@ -48,7 +48,7 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
                     <div className="mx-auto bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mb-2">
                         <Store className="w-8 h-8 text-primary" />
                     </div>
-                    <CardTitle className="text-3xl font-black">Design Your Shop</CardTitle>
+                    <CardTitle className="text-3xl font-medium">Design Your Shop</CardTitle>
                     <CardDescription className="text-base text-muted-foreground">
                         Your subscription is active! It's time to set up your public shop profile. You can only create one shop.
                     </CardDescription>
@@ -56,13 +56,13 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
                 <CardContent>
                     <form onSubmit={handleSubmit} className="space-y-6">
                         {error && (
-                            <div className="bg-destructive/10 text-destructive p-3 rounded-lg text-sm font-bold border border-destructive/20 animate-in fade-in">
+                            <div className="bg-destructive/10 text-destructive p-3 rounded-lg text-sm font-medium border border-destructive/20 animate-in fade-in">
                                 {error}
                             </div>
                         )}
                         <div className="grid md:grid-cols-2 gap-6">
                             <div className="space-y-2">
-                                <Label className="text-xs uppercase font-bold text-muted-foreground ml-1">Shop Name <span className="text-destructive">*</span></Label>
+                                <Label className="text-xs uppercase font-medium text-muted-foreground ml-1">Shop Name <span className="text-destructive">*</span></Label>
                                 <Input 
                                     placeholder="E.g., Sharp Styles" 
                                     value={shopName} 
@@ -72,7 +72,7 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label className="text-xs uppercase font-bold text-muted-foreground ml-1 flex items-center justify-between">
+                                <Label className="text-xs uppercase font-medium text-muted-foreground ml-1 flex items-center justify-between">
                                     <span>Custom URL Slug</span>
                                     <span className="font-normal text-[10px] lowercase text-muted-foreground">(Optional)</span>
                                 </Label>
@@ -88,17 +88,17 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
                             </div>
                             
                             <div className="space-y-2">
-                                <Label className="text-xs uppercase font-bold text-muted-foreground ml-1">Business Phone Contact</Label>
+                                <Label className="text-xs uppercase font-medium text-muted-foreground ml-1">Business Phone Contact</Label>
                                 <Input placeholder="08000..." value={phone} onChange={(e) => setPhone(e.target.value)} className="bg-background"/>
                             </div>
                             <div className="space-y-2">
-                                <Label className="text-xs uppercase font-bold text-muted-foreground ml-1">Business Support Email</Label>
+                                <Label className="text-xs uppercase font-medium text-muted-foreground ml-1">Business Support Email</Label>
                                 <Input type="email" placeholder="contact@shop.com" value={email} onChange={(e) => setEmail(e.target.value)} className="bg-background"/>
                             </div>
                         </div>
 
                         <div className="space-y-2">
-                            <Label className="text-xs uppercase font-bold text-muted-foreground ml-1">Shop Logo</Label>
+                            <Label className="text-xs uppercase font-medium text-muted-foreground ml-1">Shop Logo</Label>
                             <Input 
                                 type="file" 
                                 accept="image/*" 
@@ -108,12 +108,12 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
                         </div>
 
                         <div className="space-y-2">
-                            <Label className="text-xs uppercase font-bold text-muted-foreground ml-1">Public Shop Address</Label>
+                            <Label className="text-xs uppercase font-medium text-muted-foreground ml-1">Public Shop Address</Label>
                             <Input placeholder="Physical address of your store" value={address} onChange={(e) => setAddress(e.target.value)} className="bg-background"/>
                         </div>
 
                         <div className="space-y-2">
-                            <Label className="text-xs uppercase font-bold text-muted-foreground ml-1">Shop Description</Label>
+                            <Label className="text-xs uppercase font-medium text-muted-foreground ml-1">Shop Description</Label>
                             <Textarea 
                                 placeholder="Tell customers what you sell..." 
                                 className="min-h-[100px] resize-none bg-background"
@@ -122,7 +122,7 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
                             />
                         </div>
 
-                        <Button type="submit" className="w-full h-12 text-lg font-bold mt-4" disabled={loading}>
+                        <Button type="submit" className="w-full h-12 text-lg font-medium mt-4" disabled={loading}>
                             {loading ? 'INITIALIZING SHOP...' : (
                                 <span className="flex items-center gap-2"><CheckCircle className="w-5 h-5"/> PUBLISH MY SHOP</span>
                             )}

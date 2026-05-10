@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Product, Category, ProductImage, ProductVariant, ProductVideo, ProductReview
+from products.models import Product, Category, ProductImage, ProductVariant, ProductVideo, ProductReview
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
@@ -35,15 +35,16 @@ class ProductSerializer(serializers.ModelSerializer):
     variants = ProductVariantSerializer(many=True, read_only=True)
     reviews = ProductReviewSerializer(many=True, read_only=True)
     category_name = serializers.ReadOnlyField(source='category.name')
+    inventory_category_name = serializers.ReadOnlyField(source='inventory_category.name')
     vendor_name = serializers.ReadOnlyField(source='vendor.business_name')
     shop_name = serializers.ReadOnlyField(source='shop.shop_name')
 
     class Meta:
         model = Product
         fields = [
-            'id', 'vendor', 'shop', 'category', 'category_name', 'vendor_name', 
-            'shop_name', 'name', 'slug', 'description', 'price', 'quantity', 'discount_percentage',
-            'is_master_visible', 'is_active', 'source', 'images', 'videos', 'variants', 'reviews',
+            'id', 'vendor', 'shop', 'category', 'category_name', 'inventory_category', 'inventory_category_name', 'vendor_name', 
+            'shop_name', 'name', 'barcode', 'slug', 'description', 'price', 'quantity', 'discount_percentage',
+            'is_master_visible', 'is_active', 'product_type', 'source', 'images', 'videos', 'variants', 'reviews',
             'created_at', 'updated_at'
         ]
         read_only_fields = ['vendor', 'shop', 'is_master_visible', 'slug']

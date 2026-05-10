@@ -172,7 +172,7 @@ export default function SignUp() {
                 />
               ))}
               <div className="relative z-10 p-12 text-center text-white">
-                <h1 className="text-5xl font-black tracking-tight mb-4 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)]">Join Us</h1>
+                <h1 className="text-5xl font-medium tracking-tight mb-4 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)]">Join Us</h1>
                 <p className="text-lg text-white/90 font-medium drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)] max-w-sm mx-auto">
                   Join Africa's fastest growing hub and start selling to millions daily.
                 </p>
@@ -185,26 +185,26 @@ export default function SignUp() {
                 {/* Top-Level Alerts */}
                 {formError && (
                   <div className="bg-red-500/10 border border-red-500/20 text-red-600 px-4 py-3 rounded-lg flex items-start gap-2 mb-2 animate-in fade-in slide-in-from-top-2">
-                     <span className="text-sm font-bold">{formError}</span>
+                     <span className="text-sm font-medium">{formError}</span>
                   </div>
                 )}
                 {formSuccess && (
                   <div className="bg-green-500/15 border border-green-500/30 text-green-600 px-4 py-3 rounded-lg flex items-start gap-2 mb-2 animate-in fade-in slide-in-from-top-2">
-                     <span className="text-sm font-bold">{formSuccess}</span>
+                     <span className="text-sm font-medium">{formSuccess}</span>
                   </div>
                 )}
 
                 <div className="space-y-1 mt-0">
-                  <Link to="/" className="inline-flex items-center gap-1.5 text-xs text-primary font-bold hover:underline mb-2">
+                  <Link to="/" className="inline-flex items-center gap-1.5 text-xs text-primary font-medium hover:underline mb-2">
                     <ArrowLeft className="h-3 w-3" /> BACK TO HOME
                   </Link>
-                  <h2 className="text-2xl font-bold tracking-tight text-foreground">Create Account</h2>
+                  <h2 className="text-2xl font-medium tracking-tight text-foreground">Create Account</h2>
                   <p className="text-muted-foreground text-xs font-medium">Join Africa's fastest growing hub.</p>
                 </div>
 
                 <div className="space-y-6">
                   <div className="space-y-2">
-                    <Label className="text-[11px] font-bold uppercase text-muted-foreground ml-1">REGISTER AS A...</Label>
+                    <Label className="text-[11px] font-medium uppercase text-muted-foreground ml-1">REGISTER AS A...</Label>
                     <RadioGroup value={role} onValueChange={(val: 'customer' | 'vendor') => setRole(val)} className="flex gap-3">
                       <div 
                         className={`flex items-center space-x-2 border rounded-lg p-2.5 flex-1 cursor-pointer transition-all duration-200 ${role === 'customer' ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-muted-foreground/20 hover:bg-secondary/50'}`}
@@ -213,7 +213,7 @@ export default function SignUp() {
                         <RadioGroupItem value="customer" id="role-customer" />
                         <div className="flex items-center gap-2">
                            <User className={`h-3 w-3 ${role === 'customer' ? 'text-primary' : 'text-muted-foreground'}`} />
-                           <Label htmlFor="role-customer" className="cursor-pointer text-xs font-bold">Customer</Label>
+                           <Label htmlFor="role-customer" className="cursor-pointer text-xs font-medium">Customer</Label>
                         </div>
                       </div>
                       <div 
@@ -223,7 +223,7 @@ export default function SignUp() {
                         <RadioGroupItem value="vendor" id="role-vendor" />
                         <div className="flex items-center gap-2">
                            <Briefcase className={`h-3 w-3 ${role === 'vendor' ? 'text-primary' : 'text-muted-foreground'}`} />
-                           <Label htmlFor="role-vendor" className="cursor-pointer text-xs font-bold">Vendor</Label>
+                           <Label htmlFor="role-vendor" className="cursor-pointer text-xs font-medium">Vendor</Label>
                         </div>
                       </div>
                     </RadioGroup>
@@ -235,7 +235,7 @@ export default function SignUp() {
                         {/* Full Name - Vendor only */}
                         {role === 'vendor' && (
                           <div className="space-y-1.5 animate-in fade-in slide-in-from-top-2 duration-300">
-                            <Label htmlFor="fullName" className="text-[11px] font-bold uppercase text-muted-foreground ml-1">Full Name</Label>
+                            <Label htmlFor="fullName" className="text-[11px] font-medium uppercase text-muted-foreground ml-1">Full Name</Label>
                             <div className="relative group">
                               <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                               <Input 
@@ -253,7 +253,7 @@ export default function SignUp() {
                         {/* Email - Vendor only */}
                         {role === 'vendor' && (
                           <div className="space-y-1.5 animate-in fade-in slide-in-from-top-2 duration-300">
-                            <Label htmlFor="email" className="text-[11px] font-bold uppercase text-muted-foreground ml-1">Email Address</Label>
+                            <Label htmlFor="email" className="text-[11px] font-medium uppercase text-muted-foreground ml-1">Email Address</Label>
                             <div className="relative group">
                               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                               <Input 
@@ -270,7 +270,7 @@ export default function SignUp() {
 
                         {/* Phone - Always visible */}
                         <div className="space-y-1.5">
-                          <Label htmlFor="phone" className="text-[11px] font-bold uppercase text-muted-foreground ml-1">Phone Number</Label>
+                          <Label htmlFor="phone" className="text-[11px] font-medium uppercase text-muted-foreground ml-1">Phone Number</Label>
                           <div className="relative group">
                             <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             <Input 
@@ -287,7 +287,7 @@ export default function SignUp() {
                         {role === 'vendor' && (
                           <div className="space-y-4 animate-in slide-in-from-top-4 duration-300">
                             <div className="space-y-1.5">
-                              <Label htmlFor="businessName" className="text-[11px] font-bold uppercase text-muted-foreground ml-1">Business Name</Label>
+                              <Label htmlFor="businessName" className="text-[11px] font-medium uppercase text-muted-foreground ml-1">Business Name</Label>
                               <div className="relative group">
                                 <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                 <Input 
@@ -303,7 +303,7 @@ export default function SignUp() {
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                               <div className="space-y-1.5">
-                                <Label htmlFor="state" className="text-[11px] font-bold uppercase text-muted-foreground ml-1">State</Label>
+                                <Label htmlFor="state" className="text-[11px] font-medium uppercase text-muted-foreground ml-1">State</Label>
                                 <div className="relative group">
                                   <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                   <select 
@@ -319,7 +319,7 @@ export default function SignUp() {
                                 </div>
                               </div>
                               <div className="space-y-1.5">
-                                <Label htmlFor="lga" className="text-[11px] font-bold uppercase text-muted-foreground ml-1">Local Govt</Label>
+                                <Label htmlFor="lga" className="text-[11px] font-medium uppercase text-muted-foreground ml-1">Local Govt</Label>
                                 <div className="relative group">
                                   <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                   <select 
@@ -337,7 +337,7 @@ export default function SignUp() {
                               </div>
                             </div>
                             <div className="space-y-1.5">
-                              <Label htmlFor="address" className="text-[11px] font-bold uppercase text-muted-foreground ml-1">Business Address</Label>
+                              <Label htmlFor="address" className="text-[11px] font-medium uppercase text-muted-foreground ml-1">Business Address</Label>
                               <div className="relative group">
                                 <Home className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                 <Input 
@@ -355,7 +355,7 @@ export default function SignUp() {
                         )}
 
                         <div className="space-y-1.5">
-                          <Label htmlFor="password" className="text-[11px] font-bold uppercase text-muted-foreground ml-1">Create Password</Label>
+                          <Label htmlFor="password" className="text-[11px] font-medium uppercase text-muted-foreground ml-1">Create Password</Label>
                           <div className="relative group">
                             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             <Input 
@@ -379,7 +379,7 @@ export default function SignUp() {
                           </div>
                         </div>
 
-                        <Button type="submit" className="w-full h-10 text-sm font-bold shadow-lg shadow-primary/20 bg-primary hover:bg-primary/90 transition-all rounded-lg mt-2" disabled={isLoading}>
+                        <Button type="submit" className="w-full h-10 text-sm font-medium shadow-lg shadow-primary/20 bg-primary hover:bg-primary/90 transition-all rounded-lg mt-2" disabled={isLoading}>
                           {isLoading ? (
                             <div className="flex items-center gap-2">
                               <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -392,7 +392,7 @@ export default function SignUp() {
                       <div className="mt-6 text-center border-t border-dashed border-muted-foreground/20 pt-4">
                         <p className="text-xs text-muted-foreground font-medium uppercase tracking-tighter">
                           ALREADY REGISTERED?{' '}
-                          <Link to="/signin" className="text-primary font-bold hover:underline ml-1">
+                          <Link to="/signin" className="text-primary font-medium hover:underline ml-1">
                             Sign In here
                           </Link>
                         </p>

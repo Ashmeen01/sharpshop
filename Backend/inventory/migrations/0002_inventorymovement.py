@@ -22,8 +22,8 @@ class Migration(migrations.Migration):
                 ('reference_id', models.CharField(blank=True, max_length=100)),
                 ('notes', models.TextField(blank=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('product', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='movements', to='products.product')),
-                ('vendor', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='inventory_movements', to='vendors.vendor')),
+                ('product', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='movements', to='products.product')),
+                ('vendor', models.ForeignKey(blank=True, null=True, on_delete=models.deletion.CASCADE, related_name='inventory_movements', to='vendors.vendor')),
             ],
         ),
     ]

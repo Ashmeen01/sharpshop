@@ -1,7 +1,14 @@
-from django.urls import path
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
 from . import views
 
+router = DefaultRouter()
+router.register(r'shelves', views.ShelfViewSet, basename='shelf')
+router.register(r'shelf-items', views.ShelfItemViewSet, basename='shelf-item')
+router.register(r'categories', views.InventoryCategoryViewSet, basename='inventory-category')
+
 urlpatterns = [
+    path('', include(router.urls)),
     # Customers
     path('customers/', views.customer_list_create, name='shop_customers'),
     path('customers/<int:customer_id>/', views.customer_detail, name='shop_customer_detail'),
@@ -17,4 +24,15 @@ urlpatterns = [
 
     # Summary
     path('summary/', views.inventory_summary, name='inventory_summary'),
+    
+    # Analytics
+    path('analytics/', views.inventory_analytics, name='inventory_analytics'),
+    path('most-sold/', views.most_sold_analytics, name='most_sold_analytics'),
+
+    # PDF Reports
+    path('products/<int:product_id>/ledger-pdf/', views.product_ledger_pdf, name='product_ledger_pdf'),
+
+    # Supplier Purchase
+    path('supplier-purchase/', views.supplier_purchase, name='supplier_purchase'),
+    path('supplier-purchase/<int:purchase_id>/void/', views.void_purchase, name='void_purchase'),
 ]

@@ -117,7 +117,7 @@ export default function Settings() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-black text-primary">Store Control Center</h2>
+        <h2 className="text-2xl font-medium text-primary">Store Control Center</h2>
         <p className="text-muted-foreground font-medium">Manage your shop presence and account details.</p>
       </div>
 
@@ -141,7 +141,7 @@ export default function Settings() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <Card className="lg:col-span-2 border-border/50 shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg font-black text-primary">Store Identity</CardTitle>
+                <CardTitle className="text-lg font-medium text-primary">Store Identity</CardTitle>
                 <CardDescription>Update your public store information.</CardDescription>
               </CardHeader>
               <CardContent>
@@ -243,7 +243,7 @@ export default function Settings() {
                       onChange={e => setShopData({...shopData, description: e.target.value})}
                     />
                   </div>
-                  <Button type="submit" className="font-bold h-12 px-8" disabled={isSaving}>
+                  <Button type="submit" className="font-medium h-12 px-8" disabled={isSaving}>
                     <Save className="h-4 w-4 mr-2" />
                     {isSaving ? 'Updating...' : 'Sync Changes'}
                   </Button>
@@ -254,14 +254,14 @@ export default function Settings() {
             <div className="space-y-6">
               <Card className="border-border/50 shadow-sm overflow-hidden">
                 <CardHeader className="bg-slate-50/50 border-b border-border/50">
-                  <CardTitle className="text-sm font-black uppercase tracking-widest text-primary">Presence Control</CardTitle>
+                  <CardTitle className="text-sm font-medium uppercase tracking-widest text-primary">Presence Control</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-6 text-center space-y-4">
                   <div className={`w-16 h-16 rounded-full mx-auto flex items-center justify-center ${shopData?.is_active ? 'bg-green-100' : 'bg-red-100'}`}>
                     {shopData?.is_active ? <Power className="h-8 w-8 text-green-600" /> : <PowerOff className="h-8 w-8 text-red-600" />}
                   </div>
                   <div>
-                    <p className="font-black text-primary uppercase">Store Status: {shopData?.is_active ? 'LIVE' : 'OFFLINE'}</p>
+                    <p className="font-medium text-primary uppercase">Store Status: {shopData?.is_active ? 'LIVE' : 'OFFLINE'}</p>
                     <p className="text-xs text-muted-foreground font-medium">
                       {shopData?.is_active 
                         ? 'Your store is currently visible to customers on the marketplace.' 
@@ -270,7 +270,7 @@ export default function Settings() {
                   </div>
                   <Button 
                     variant={shopData?.is_active ? 'destructive' : 'default'} 
-                    className="w-full font-bold h-11" 
+                    className="w-full font-medium h-11" 
                     onClick={handleToggleActive}
                     disabled={isSaving}
                   >
@@ -285,7 +285,7 @@ export default function Settings() {
         <TabsContent value="whatsapp">
           <Card className="border-border/50 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg font-black text-primary">WhatsApp Strategy</CardTitle>
+              <CardTitle className="text-lg font-medium text-primary">WhatsApp Strategy</CardTitle>
               <CardDescription>Configure how customers interact with you via WhatsApp.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -294,7 +294,7 @@ export default function Settings() {
                   <MessageCircle className="h-5 w-5 text-green-600" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-green-900 text-sm">Direct-to-Chat Shopping</h4>
+                  <h4 className="font-medium text-green-900 text-sm">Direct-to-Chat Shopping</h4>
                   <p className="text-xs text-green-700 mt-1">
                     The WhatsApp number you set in <strong>Store Identity</strong> will be used for all "Chat with Vendor" buttons on your shop page.
                   </p>
@@ -310,9 +310,9 @@ export default function Settings() {
                   defaultValue="Hello! Thanks for shopping with us. How can I help you today?" 
                   className="resize-none"
                 />
-                <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-tight">This message will be pre-filled when a customer clicks your WhatsApp link.</p>
+                <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-tight">This message will be pre-filled when a customer clicks your WhatsApp link.</p>
               </div>
-              <Button onClick={() => toast.success("WhatsApp template saved")} className="font-bold h-11 px-8">
+              <Button onClick={() => toast.success("WhatsApp template saved")} className="font-medium h-11 px-8">
                 <Save className="h-4 w-4 mr-2" /> Sync Template
               </Button>
             </CardContent>
@@ -322,7 +322,7 @@ export default function Settings() {
         <TabsContent value="payment">
           <Card className="border-border/50 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg font-black text-primary">Settlement Account</CardTitle>
+              <CardTitle className="text-lg font-medium text-primary">Settlement Account</CardTitle>
               <CardDescription>Where we send your earnings.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -340,7 +340,7 @@ export default function Settings() {
                 <Label htmlFor="accountName">Account Holder Name</Label>
                 <Input id="accountName" defaultValue="WearOriginal Global" />
               </div>
-              <Button onClick={() => toast.success("Payment info updated")} className="font-bold">
+              <Button onClick={() => toast.success("Payment info updated")} className="font-medium">
                 <Save className="h-4 w-4 mr-2" /> Update Settlement Info
               </Button>
             </CardContent>
@@ -350,7 +350,7 @@ export default function Settings() {
         <TabsContent value="account">
           <Card className="border-border/50 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg font-black text-primary">Identity Settings</CardTitle>
+              <CardTitle className="text-lg font-medium text-primary">Identity Settings</CardTitle>
               <CardDescription>Manage your primary login credentials.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 max-w-md">
@@ -362,7 +362,7 @@ export default function Settings() {
                 <Label htmlFor="newPassword">Reset Password</Label>
                 <Input id="newPassword" type="password" placeholder="New Password" />
               </div>
-              <Button onClick={() => toast.success("Password updated")} className="font-bold">
+              <Button onClick={() => toast.success("Password updated")} className="font-medium">
                 <Save className="h-4 w-4 mr-2" /> Save Account Changes
               </Button>
             </CardContent>

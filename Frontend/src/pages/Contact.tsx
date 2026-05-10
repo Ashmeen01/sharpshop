@@ -35,7 +35,7 @@ export default function Contact() {
         <div className="container-main py-12">
           {/* Header */}
           <div className="text-center mb-12">
-            <h1 className="text-3xl md:text-4xl font-bold mb-4">Contact Us</h1>
+            <h1 className="text-3xl md:text-4xl font-medium mb-4">Contact Us</h1>
             <p className="text-muted-foreground max-w-xl mx-auto">
               Have a question or feedback? We'd love to hear from you.
             </p>
@@ -102,7 +102,7 @@ export default function Contact() {
                   <div className="flex items-start gap-4">
                     <Mail className="h-6 w-6 text-primary mt-1" />
                     <div>
-                      <h3 className="font-semibold mb-1">Email</h3>
+                      <h3 className="font-medium mb-1">Email</h3>
                       <p className="text-muted-foreground">support@sharpshop.com</p>
                     </div>
                   </div>
@@ -114,7 +114,7 @@ export default function Contact() {
                   <div className="flex items-start gap-4">
                     <Phone className="h-6 w-6 text-primary mt-1" />
                     <div>
-                      <h3 className="font-semibold mb-1">Phone</h3>
+                      <h3 className="font-medium mb-1">Phone</h3>
                       <p className="text-muted-foreground">+234 803 593 2192</p>
                     </div>
                   </div>
@@ -126,7 +126,7 @@ export default function Contact() {
                   <div className="flex items-start gap-4">
                     <MessageCircle className="h-6 w-6 text-primary mt-1" />
                     <div>
-                      <h3 className="font-semibold mb-1">WhatsApp</h3>
+                      <h3 className="font-medium mb-1">WhatsApp</h3>
                       <p className="text-muted-foreground">+234 803 593 2192</p>
                     </div>
                   </div>
@@ -138,7 +138,7 @@ export default function Contact() {
                   <div className="flex items-start gap-4">
                     <MapPin className="h-6 w-6 text-primary mt-1" />
                     <div>
-                      <h3 className="font-semibold mb-1">Address</h3>
+                      <h3 className="font-medium mb-1">Address</h3>
                       <p className="text-muted-foreground">
                         123 Business District<br />
                         Lagos, Nigeria

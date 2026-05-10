@@ -29,7 +29,7 @@ interface ProductType {
   id: number;
   name: string;
   price: string;
-  images: string[];
+  images: (string | { image: string })[];
 }
 
 const defaultCategories = [
@@ -227,10 +227,9 @@ export default function SubShop() {
               <span className="text-muted-foreground hidden sm:block">•</span>
               <span className="text-muted-foreground hidden sm:block">{(shop.products || []).length}+ products</span>
             </div>
-            <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={handleWhatsApp}>
-              <MessageCircle className="h-3 w-3" />
-              Chat
-            </Button>
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">Location: {shop.address || 'N/A'}</span>
+            </div>
           </div>
         </div>
 
@@ -248,7 +247,7 @@ export default function SubShop() {
                     key={product.id}
                     {...product}
                     price={parseFloat(product.price)}
-                    image={product.images[0]}
+                    image={typeof product.images[0] === 'string' ? product.images[0] : product.images[0]?.image}
                     vendorId={shop.id.toString()}
                     vendorName={shop.name}
                     showCart={true}

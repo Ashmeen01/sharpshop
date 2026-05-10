@@ -39,7 +39,7 @@ class Migration(migrations.Migration):
                 ('description', models.TextField(blank=True, null=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
-                ('vendor', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='shop', to='vendors.vendor')),
+                ('vendor', models.OneToOneField(on_delete=models.deletion.CASCADE, related_name='shop', to='vendors.vendor')),
             ],
         ),
     ]

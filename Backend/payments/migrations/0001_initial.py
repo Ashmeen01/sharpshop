@@ -31,9 +31,9 @@ class Migration(migrations.Migration):
                 ('paid_at', models.DateTimeField(blank=True, null=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
-                ('order', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='payments', to='orders.order')),
-                ('user', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='payments', to=settings.AUTH_USER_MODEL)),
-                ('vendor', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='subscription_payments', to='vendors.vendor')),
+                ('order', models.ForeignKey(blank=True, null=True, on_delete=models.deletion.SET_NULL, related_name='payments', to='orders.order')),
+                ('user', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='payments', to=settings.AUTH_USER_MODEL)),
+                ('vendor', models.ForeignKey(blank=True, null=True, on_delete=models.deletion.SET_NULL, related_name='subscription_payments', to='vendors.vendor')),
             ],
         ),
         migrations.CreateModel(
@@ -45,8 +45,8 @@ class Migration(migrations.Migration):
                 ('duration_days', models.PositiveIntegerField(default=30)),
                 ('starts_at', models.DateTimeField(blank=True, null=True)),
                 ('expires_at', models.DateTimeField(blank=True, null=True)),
-                ('payment', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='subscription_details', to='payments.payment')),
-                ('vendor', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='subscription_transactions', to='vendors.vendor')),
+                ('payment', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='subscription_details', to='payments.payment')),
+                ('vendor', models.ForeignKey(on_delete=models.deletion.CASCADE, related_name='subscription_transactions', to='vendors.vendor')),
             ],
         ),
     ]

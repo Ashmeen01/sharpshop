@@ -87,115 +87,124 @@ export default function AdminProducts() {
 
   return (
     <div className="space-y-6">
-      {/* Header Removed */}
-
-      <div className="flex items-center justify-between gap-4">
-        <div className="relative w-full sm:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" placeholder="Search products..." />
-        </div>
-      </div>
-      {/* Stats Cards Removed */}
-
-      <Card>
-        <CardHeader className="hidden">
+      <Card className="border border-border/50 shadow-sm bg-white overflow-hidden">
+        <CardHeader className="bg-slate-50/50 border-b border-border/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-4">
+          <div>
+            <CardTitle className="text-lg font-medium text-primary tracking-tight">Platform Products</CardTitle>
+            <CardDescription className="mt-1 text-xs">All products across vendor shops.</CardDescription>
+          </div>
         </CardHeader>
-        <CardContent>
-          <div className="flex justify-center mb-4">
-            <Button variant="link" className="text-primary font-normal uppercase tracking-widest text-xs underline decoration-2 underline-offset-4">
+
+        <CardContent className="p-0">
+          {/* Top Toolbar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-4 border-b border-slate-100">
+            <div className="relative max-w-xs flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search products..." className="pl-9 h-10 bg-slate-50 border-slate-100 rounded-sm focus-visible:ring-1 focus-visible:ring-primary/20 text-xs w-full" />
+            </div>
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="sm" className="h-9 px-3 text-[10px] uppercase font-semibold rounded-sm border-slate-200 text-slate-500 hover:bg-slate-50" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}>First</Button>
+              {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                const page = i + 1;
+                return (<Button key={page} variant={currentPage === page ? 'default' : 'outline'} size="sm" className={`h-9 w-9 p-0 text-xs font-semibold rounded-sm border-slate-200 ${currentPage === page ? 'bg-primary text-white border-primary' : 'text-slate-500 hover:bg-slate-50'}`} onClick={() => setCurrentPage(page)}>{page}</Button>);
+              })}
+              <Button variant="outline" size="sm" className="h-9 px-3 text-[10px] uppercase font-semibold rounded-sm border-slate-200 text-slate-500 hover:bg-slate-50" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages}>Last</Button>
+            </div>
+          </div>
+
+          {/* Report Link */}
+          <div className="flex justify-center py-6 border-b border-border/30">
+            <Button variant="link" className="text-primary font-medium uppercase tracking-widest text-[10px] underline decoration-2 underline-offset-8">
               Product Report
             </Button>
           </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Product</TableHead>
-                <TableHead>Shop</TableHead>
-                <TableHead>Price</TableHead>
-                <TableHead>Stock</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Featured</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {paginatedProducts.map((product) => (
-                <TableRow key={product.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <div className="w-10 h-10 rounded-lg overflow-hidden bg-muted border border-border shrink-0">
-                        <img src={product.image} alt="" className="w-full h-full object-cover" />
-                      </div>
-                      <span className="text-primary">{product.name}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>{product.shop}</TableCell>
-                  <TableCell>₦{product.price.toLocaleString()}</TableCell>
-                  <TableCell>{product.stock}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={product.status === 'Active' ? 'border-green-500 text-green-500' : product.status === 'Pending' ? 'border-yellow-500 text-yellow-500' : 'border-red-500 text-red-500'}>
-                      {product.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <button onClick={() => toggleFeatured(product.id)}>
-                      <Star className={`h-4 w-4 ${product.featured ? 'fill-warning text-warning' : 'text-muted-foreground'}`} />
-                    </button>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="icon" onClick={() => setViewProduct(product)}><Eye className="h-4 w-4" /></Button>
-                      <Button variant="ghost" size="icon" onClick={() => openEdit(product)}><Pencil className="h-4 w-4" /></Button>
-                      {product.status === 'Pending' && <Button variant="ghost" size="icon" className="text-green-500 hover:text-green-600" onClick={() => handleStatusChange(product.id, 'Active')}><CheckCircle className="h-4 w-4" /></Button>}
-                      {product.status === 'Active' && <Button variant="ghost" size="icon" className="text-yellow-500 hover:text-yellow-600" onClick={() => handleStatusChange(product.id, 'Pending')}><Ban className="h-4 w-4" /></Button>}
-                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => setDeleteProduct(product)}><Trash2 className="h-4 w-4" /></Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow className="bg-muted/50">
-                <TableCell className="text-primary uppercase">Summary</TableCell>
-                <TableCell>{products.length} Products</TableCell>
-                <TableCell colSpan={1} />
-                <TableCell className="text-primary text-lg">{products.reduce((sum, p) => sum + p.stock, 0)} Units</TableCell>
-                <TableCell colSpan={3} />
-              </TableRow>
-            </TableFooter>
-          </Table>
 
-          {totalPages > 1 && (
-            <div className="mt-4">
-              <Pagination>
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious 
-                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                      className={currentPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                    />
-                  </PaginationItem>
-                  {[...Array(totalPages)].map((_, i) => (
-                    <PaginationItem key={i}>
-                      <PaginationLink 
-                        onClick={() => setCurrentPage(i + 1)}
-                        isActive={currentPage === i + 1}
-                        className="cursor-pointer"
-                      >
-                        {i + 1}
-                      </PaginationLink>
-                    </PaginationItem>
-                  ))}
-                  <PaginationItem>
-                    <PaginationNext 
-                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                      className={currentPage === totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
+          {/* Table */}
+          <div className="w-full">
+            <table className="w-full table-fixed text-sm">
+              <thead>
+                <tr className="border-b border-border/60 bg-white">
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-10">#</th>
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-[30%]">Product</th>
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-[20%]">Shop</th>
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-[12%]">Price</th>
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-[8%]">Stock</th>
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-[10%]">Status</th>
+                  <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-[8%]">Featured</th>
+                  <th className="text-center px-3 py-3 text-[11px] font-semibold text-slate-600 w-[12%]">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedProducts.map((product, index) => {
+                  const rowNum = (currentPage - 1) * itemsPerPage + index + 1;
+                  return (
+                    <tr key={product.id} className="border-b border-border/30 hover:bg-slate-50/60 transition-colors">
+                      <td className="px-3 py-2.5 text-xs text-slate-500 font-medium border-r border-border/20">{rowNum}</td>
+                      <td className="px-3 py-2.5 border-r border-border/20 overflow-hidden">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-sm overflow-hidden bg-muted border border-border shrink-0">
+                            <img src={product.image} alt="" className="w-full h-full object-cover" />
+                          </div>
+                          <span className="text-xs font-medium text-primary truncate block">{product.name}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-xs text-slate-600 border-r border-border/20 overflow-hidden"><span className="block truncate">{product.shop}</span></td>
+                      <td className="px-3 py-2.5 text-xs text-slate-700 border-r border-border/20 whitespace-nowrap">₦{product.price.toLocaleString()}</td>
+                      <td className="px-3 py-2.5 text-xs text-slate-600 border-r border-border/20 text-center">{product.stock}</td>
+                      <td className="px-3 py-2.5 border-r border-border/20 text-center">
+                        <Badge variant="outline" className={`text-[9px] ${product.status === 'Active' ? 'border-green-500 text-green-500' : product.status === 'Pending' ? 'border-yellow-500 text-yellow-500' : 'border-red-500 text-red-500'}`}>
+                          {product.status}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2.5 border-r border-border/20 text-center">
+                        <button onClick={() => toggleFeatured(product.id)}>
+                          <Star className={`h-4 w-4 ${product.featured ? 'fill-warning text-warning' : 'text-muted-foreground'}`} />
+                        </button>
+                      </td>
+                      <td className="px-3 py-2.5 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-primary" onClick={() => setViewProduct(product)}><Eye className="h-3.5 w-3.5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-amber-500 hover:text-amber-700 hover:bg-amber-50" onClick={() => openEdit(product)}><Pencil className="h-3.5 w-3.5" /></Button>
+                          {product.status === 'Pending' && <Button variant="ghost" size="icon" className="h-7 w-7 text-green-500 hover:text-green-700 hover:bg-green-50" onClick={() => handleStatusChange(product.id, 'Active')}><CheckCircle className="h-3.5 w-3.5" /></Button>}
+                          {product.status === 'Active' && <Button variant="ghost" size="icon" className="h-7 w-7 text-yellow-500 hover:text-yellow-700 hover:bg-yellow-50" onClick={() => handleStatusChange(product.id, 'Pending')}><Ban className="h-3.5 w-3.5" /></Button>}
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50" onClick={() => setDeleteProduct(product)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {paginatedProducts.length === 0 && (
+                  <tr><td colSpan={8} className="text-center py-16">
+                    <span className="text-sm text-muted-foreground italic">No products found.</span>
+                  </td></tr>
+                )}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-border/50 bg-slate-50/50">
+                  <td className="px-4 py-3 text-[10px] font-semibold text-primary uppercase" colSpan={1}>Summary</td>
+                  <td className="px-4 py-3 text-xs text-slate-600">{products.length} Products</td>
+                  <td colSpan={2}></td>
+                  <td className="px-4 py-3 text-sm font-medium text-primary">{products.reduce((sum, p) => sum + p.stock, 0)} Units</td>
+                  <td colSpan={3}></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {/* Bottom Toolbar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-4 border-t border-slate-100 bg-white">
+            <div className="hidden sm:block">
+              <p className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">Showing {paginatedProducts.length} of {filteredProducts.length} products</p>
             </div>
-          )}
+            <div className="flex items-center gap-1 ml-auto">
+              <Button variant="outline" size="sm" className="h-9 px-3 text-[10px] uppercase font-semibold rounded-sm border-slate-200 text-slate-500 hover:bg-slate-50" onClick={() => { setCurrentPage(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === 1}>First</Button>
+              {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                const page = i + 1;
+                return (<Button key={page} variant={currentPage === page ? 'default' : 'outline'} size="sm" className={`h-9 w-9 p-0 text-xs font-semibold rounded-sm border-slate-200 ${currentPage === page ? 'bg-primary text-white border-primary' : 'text-slate-500 hover:bg-slate-50'}`} onClick={() => { setCurrentPage(page); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{page}</Button>);
+              })}
+              <Button variant="outline" size="sm" className="h-9 px-3 text-[10px] uppercase font-semibold rounded-sm border-slate-200 text-slate-500 hover:bg-slate-50" onClick={() => { setCurrentPage(totalPages); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === totalPages}>Last</Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

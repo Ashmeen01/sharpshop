@@ -5,6 +5,7 @@ from rest_framework import status
 from django.utils import timezone
 from datetime import timedelta
 from django.db.models import Sum, Count
+from django.db.models.functions import TruncDate
 from .nigeria_states import NIGERIA_STATES
 from products.models import Product
 from orders.models import Order
@@ -89,6 +90,9 @@ def vendor_dashboard(request):
         has_shop = hasattr(vendor, 'shop')
         shop_slug = vendor.shop.slug if has_shop else None
         shop_is_active = vendor.shop.is_active if has_shop else False
+        shop_logo = None
+        if has_shop and vendor.shop.logo:
+            shop_logo = request.build_absolute_uri(vendor.shop.logo.url)
 
         return Response({
             'is_staff': False,
@@ -101,6 +105,7 @@ def vendor_dashboard(request):
             'shop_exists': has_shop,
             'shop_slug': shop_slug,
             'shop_is_active': shop_is_active,
+            'shop_logo': shop_logo,
             'subscription_warning': f"Your subscription expires in {days_left} days!" if 0 < days_left <= 7 else None,
             'trial_info': {
                 'on_trial': on_trial,
@@ -133,34 +138,137 @@ def claim_free_trial(request):
     return Response({'message': 'Free trial activated! You can now set up your shop.'})
 
 
+def get_daily_range():
+    """Returns the start time of the current 1 AM - 12:59 AM cycle."""
+    now = timezone.now()
+    # Cycle starts at 1 AM today if now is 1 AM or later, otherwise 1 AM yesterday
+    if now.hour >= 1:
+        start = now.replace(hour=1, minute=0, second=0, microsecond=0)
+    else:
+        start = (now - timedelta(days=1)).replace(hour=1, minute=0, second=0, microsecond=0)
+    return start
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def dashboard_stats(request):
-    """Retrieve statistics for the dashboard based on user role"""
+    """Retrieve statistics for the dashboard based on user role with 1 AM reset logic"""
     user = request.user
+    start_time = get_daily_range()
+    from payments.models import Payment as SubscriptionPayment
+    from customers.models import Sale as ShopSale, Payment as ShopPayment
+    from django.db.models import Q
 
     if user.is_staff:
-        total_revenue = Order.objects.filter(status__in=['Confirmed', 'Delivered']).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
-        total_orders = Order.objects.count()
+        # Platform-wide Daily stats (since 1 AM)
+        # 1. Revenue: Confirmed/Delivered Marketplace Orders + Confirmed Shop Sales
+        marketplace_revenue = Order.objects.filter(
+            status__in=['Confirmed', 'Delivered'],
+            created_at__gte=start_time
+        ).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+        
+        shop_revenue = ShopSale.objects.filter(
+            status__in=['Confirmed', 'Paid', 'Part-Payment'],
+            created_at__gte=start_time
+        ).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+        
+        total_revenue = marketplace_revenue + shop_revenue
+        
+        # 2. Orders: Marketplace Orders + Shop Sales
+        marketplace_orders = Order.objects.filter(created_at__gte=start_time).count()
+        shop_orders = ShopSale.objects.filter(created_at__gte=start_time).count()
+        total_orders = marketplace_orders + shop_orders
+        
+        # 3. Payments: Subscription/Order Payments + Shop Payments
+        marketplace_payments = SubscriptionPayment.objects.filter(
+            status='paid',
+            paid_at__gte=start_time
+        ).aggregate(Sum('amount'))['amount__sum'] or 0
+        
+        shop_payments_sum = ShopPayment.objects.filter(
+            created_at__gte=start_time
+        ).aggregate(Sum('amount'))['amount__sum'] or 0
+        
+        total_payments = marketplace_payments + shop_payments_sum
+        
         total_products = Product.objects.count()
         recent_orders = Order.objects.all().order_by('-created_at')[:5]
         low_stock_products = Product.objects.filter(quantity__lt=10).order_by('quantity')[:5]
         vendors = Vendor.objects.all()
     elif hasattr(user, 'vendor_profile'):
         vendor = user.vendor_profile
-        total_revenue = Order.objects.filter(vendor=vendor, status__in=['Confirmed', 'Delivered']).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
-        total_orders = Order.objects.filter(vendor=vendor).count()
+        # Vendor Daily stats (since 1 AM)
+        # 1. Revenue
+        marketplace_revenue = Order.objects.filter(
+            vendor=vendor, 
+            status__in=['Confirmed', 'Delivered'],
+            created_at__gte=start_time
+        ).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+        
+        shop_revenue = ShopSale.objects.filter(
+            vendor=vendor,
+            status__in=['Confirmed', 'Paid', 'Part-Payment'],
+            created_at__gte=start_time
+        ).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+        
+        total_revenue = marketplace_revenue + shop_revenue
+        
+        # 2. Orders
+        marketplace_orders = Order.objects.filter(vendor=vendor, created_at__gte=start_time).count()
+        shop_orders = ShopSale.objects.filter(vendor=vendor, created_at__gte=start_time).count()
+        total_orders = marketplace_orders + shop_orders
+        
+        # 3. Payments
+        # Marketplace order payments
+        marketplace_payments = SubscriptionPayment.objects.filter(
+            order__vendor=vendor,
+            status='paid',
+            paid_at__gte=start_time
+        ).aggregate(Sum('amount'))['amount__sum'] or 0
+        
+        # Shop payments
+        shop_payments_sum = ShopPayment.objects.filter(
+            vendor=vendor,
+            created_at__gte=start_time
+        ).aggregate(Sum('amount'))['amount__sum'] or 0
+        
+        total_payments = marketplace_payments + shop_payments_sum
+        
         total_products = Product.objects.filter(vendor=vendor).count()
+        
         recent_orders = Order.objects.filter(vendor=vendor).order_by('-created_at')[:5]
         low_stock_products = Product.objects.filter(vendor=vendor, quantity__lt=10).order_by('quantity')[:5]
         vendors = []
     else:
         return Response({'error': 'Unauthorized'}, status=403)
 
+    today = timezone.now().date()
+    last_7_days = [today - timedelta(days=i) for i in range(6, -1, -1)]
+    
+    base_order_qs = Order.objects.filter(status__in=['Confirmed', 'Delivered'])
+    if not user.is_staff and hasattr(user, 'vendor_profile'):
+        base_order_qs = base_order_qs.filter(vendor=user.vendor_profile)
+        
+    daily_revenue = base_order_qs.filter(created_at__date__gte=last_7_days[0]) \
+        .annotate(date=TruncDate('created_at')) \
+        .values('date') \
+        .annotate(revenue=Sum('total_amount'))
+        
+    revenue_dict = {item['date']: item['revenue'] for item in daily_revenue}
+    
+    revenue_chart = []
+    for d in last_7_days:
+        revenue_chart.append({
+            'name': d.strftime('%a'),
+            'revenue': float(revenue_dict.get(d, 0) or 0)
+        })
+
     return Response({
         'total_revenue': total_revenue,
         'total_orders': total_orders,
+        'total_payments': total_payments,
         'total_products': total_products,
+        'revenue_chart': revenue_chart,
         'recent_orders': [{
             'id': o.id,
             'customer_name': o.full_name,
@@ -387,7 +495,7 @@ def admin_vendor_list(request):
                 'shop_name': shop_name,
                 'shop_slug': shop_slug,
                 'shop_is_active': shop_is_active,
-                'products_count': v.products.count(),
+                'products_count': v.product_items.count(),
                 'created_at': v.created_at,
             })
         return Response(data)
@@ -459,7 +567,7 @@ def admin_vendor_detail(request, vendor_id):
             'can_setup_shop': vendor.can_setup_shop,
             'has_shop': hasattr(vendor, 'shop'),
             'shop_name': shop_name,
-            'products_count': vendor.products.count()
+            'products_count': vendor.product_items.count()
         })
 
     elif request.method in ['PUT', 'PATCH']:
@@ -516,7 +624,7 @@ def admin_shop_list(request):
             'is_verified': s.vendor.is_verified,
             'is_premium': s.vendor.subscription_type == "Premium",
             'subscription_type': s.vendor.subscription_type,
-            'products_count': s.vendor.products.count(),
+            'products_count': s.products.count(),
             'created_at': s.created_at,
         })
     return Response(data)
@@ -548,7 +656,7 @@ def admin_shop_detail(request, shop_id):
             'vendor_email': shop.vendor.user.email,
             'is_verified': shop.vendor.is_verified,
             'is_premium': shop.vendor.subscription_type == "Premium",
-            'products_count': shop.vendor.products.count(),
+            'products_count': shop.products.count(),
         })
 
     elif request.method in ['PUT', 'PATCH']:

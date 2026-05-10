@@ -23,7 +23,7 @@ export function PaymentMethodSelector({ value, onChange, showWhatsApp }: Payment
           <CreditCard className="h-5 w-5 text-primary" />
         </div>
         <div className="flex-1">
-          <p className="font-bold text-sm">Online Payment (Instant)</p>
+          <p className="font-medium text-sm">Online Payment (Instant)</p>
           <p className="text-xs text-muted-foreground">Pay with Card, Bank Transfer or USSD via Monnify</p>
         </div>
         {value === 'monnify' && <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />}
@@ -40,7 +40,7 @@ export function PaymentMethodSelector({ value, onChange, showWhatsApp }: Payment
           <Building2 className="h-5 w-5 text-primary" />
         </div>
         <div className="flex-1">
-          <p className="font-bold text-sm">Manual Bank Transfer</p>
+          <p className="font-medium text-sm">Manual Bank Transfer</p>
           <p className="text-xs text-muted-foreground">Pay to OPay: 8035932192 (Aminu Rabiu)</p>
         </div>
         {value === 'manual' && <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />}
@@ -50,7 +50,7 @@ export function PaymentMethodSelector({ value, onChange, showWhatsApp }: Payment
         <>
           <div className="flex items-center gap-2 my-2">
             <div className="h-[1px] flex-1 bg-border" />
-            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Or checkout via</span>
+            <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest">Or checkout via</span>
             <div className="h-[1px] flex-1 bg-border" />
           </div>
           <div 
@@ -66,7 +66,7 @@ export function PaymentMethodSelector({ value, onChange, showWhatsApp }: Payment
               </svg>
             </div>
             <div className="flex-1">
-              <p className="font-bold text-sm">WhatsApp Checkout</p>
+              <p className="font-medium text-sm">WhatsApp Checkout</p>
               <p className="text-xs text-muted-foreground">Complete your order via chat</p>
             </div>
             {value === 'whatsapp' && <div className="h-2 w-2 rounded-full bg-success animate-pulse" />}

@@ -54,7 +54,7 @@ export function FeaturedVendors() {
       <div className="container-main">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h2 className="text-2xl font-bold mb-1">Featured Shops</h2>
+            <h2 className="text-2xl font-medium mb-1">Featured Shops</h2>
           </div>
           <Link to="/shops" className="text-primary hover:underline text-sm font-medium">
             View All Shops →
@@ -76,7 +76,7 @@ export function FeaturedVendors() {
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-primary/5">
-                     <span className="text-primary/20 font-black text-4xl italic">{vendor.name[0]}</span>
+                     <span className="text-primary/20 font-medium text-4xl italic">{vendor.name[0]}</span>
                   </div>
                 )}
                 {vendor.is_premium && (
@@ -85,7 +85,7 @@ export function FeaturedVendors() {
               </div>
               <div className="p-4">
                 <div className="flex items-start justify-between mb-2">
-                  <h3 className="font-semibold group-hover:text-primary transition-colors line-clamp-1">
+                  <h3 className="font-medium group-hover:text-primary transition-colors line-clamp-1">
                     {vendor.name}
                   </h3>
                   <ExternalLink className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
