@@ -43,7 +43,7 @@ class ProductSerializer(serializers.ModelSerializer):
         model = Product
         fields = [
             'id', 'vendor', 'shop', 'category', 'category_name', 'inventory_category', 'inventory_category_name', 'vendor_name', 
-            'shop_name', 'name', 'barcode', 'slug', 'description', 'price', 'quantity', 'discount_percentage',
+            'shop_name', 'name', 'barcode', 'slug', 'description', 'price', 'quantity', 'reorder_level', 'discount_percentage',
             'is_master_visible', 'is_active', 'product_type', 'source', 'images', 'videos', 'variants', 'reviews',
             'created_at', 'updated_at'
         ]

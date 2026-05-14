@@ -14,6 +14,7 @@ import {
   CreditCard,
   ChevronLeft,
   ChevronRight,
+  Receipt,
   Plus
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -108,6 +109,48 @@ export default function SaleDetail() {
     }
   };
 
+  const handleExportPDF = async () => {
+    try {
+      const token = sessionStorage.getItem('access_token');
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/customers/sales/${id}/pdf/`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (!response.ok) throw new Error('Failed to generate PDF');
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      toast.error('Could not load order PDF');
+    }
+  };
+
+  const handlePrintInvoice = async () => {
+    try {
+      const token = sessionStorage.getItem('access_token');
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/customers/sales/${id}/receipt//`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (!response.ok) throw new Error('Failed to generate invoice');
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      toast.error('Could not load invoice PDF');
+    }
+  };
+
   if (loading) {
     return (
       <div className="h-[60vh] flex items-center justify-center">
@@ -161,8 +204,12 @@ export default function SaleDetail() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" className="h-8 px-3 text-[10px] font-medium border-slate-200 gap-2 text-slate-600">
+          <Button onClick={handleExportPDF} variant="outline" className="h-8 px-3 text-[10px] font-medium border-slate-200 gap-2 text-slate-600">
             <Printer className="h-3.5 w-3.5" />
+            Export PDF
+          </Button>
+          <Button onClick={handlePrintInvoice} variant="outline" className="h-8 px-3 text-[10px] font-medium border-slate-200 gap-2 text-slate-600">
+            <Receipt className="h-3.5 w-3.5" />
             Print Invoice
           </Button>
           {sale.status !== 'Voided' && (

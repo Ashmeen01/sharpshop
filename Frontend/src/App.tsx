@@ -61,7 +61,9 @@ import NewPurchase from "./pages/dashboard/NewPurchase";
 import PurchaseDetail from "./pages/dashboard/PurchaseDetail";
 import SupplierPayments from "./pages/dashboard/SupplierPayments";
 import SupplierCreditors from "./pages/dashboard/SupplierCreditors";
+import SupplierDetail from "./pages/dashboard/SupplierDetail";
 import Production from "./pages/dashboard/Production";
+import ExpenseCategories from "./pages/dashboard/ExpenseCategories";
 
 // Admin Dashboard (Legacy/Reference)
 import AdminShops from "./pages/admin/AdminShops";
@@ -136,11 +138,13 @@ const App = () => (
                       <Route path="billing/:id" element={<SaleDetail />} />
                       <Route path="new-sale/:customerId" element={<NewSale />} />
                       <Route path="suppliers" element={<Suppliers />} />
+                      <Route path="suppliers/:id" element={<SupplierDetail />} />
                       <Route path="new-purchase/:supplierId" element={<NewPurchase />} />
                       <Route path="purchases" element={<Purchases />} />
                       <Route path="purchases/:id" element={<PurchaseDetail />} />
                       <Route path="supplier-payments" element={<SupplierPayments />} />
                       <Route path="supplier-creditors" element={<SupplierCreditors />} />
+                      <Route path="expense-categories" element={<ExpenseCategories />} />
                       <Route path="production" element={<Production />} />
                     </Route>
 

@@ -33,6 +33,7 @@ export default function CustomerDetail() {
   const navigate = useNavigate();
   const [data, setData] = useState<CustomerDetailData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reportLoading, setReportLoading] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -48,6 +49,26 @@ export default function CustomerDetail() {
     };
     fetchData();
   }, [id, navigate]);
+
+  const handleCustomerReport = async () => {
+    if (!data) return;
+    setReportLoading(true);
+    try {
+      const token = sessionStorage.getItem('access_token');
+      const response = await fetch(`/api/customers/list/${data.id}/statement/`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) throw new Error('Failed to generate statement');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+    } catch {
+      toast.error('Failed to generate customer statement');
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
 
   if (loading) {
     return (
@@ -78,9 +99,20 @@ export default function CustomerDetail() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="h-9 px-4 font-semibold text-slate-600 border-slate-200 hover:bg-slate-50 gap-2">
-            <FileText className="h-4 w-4" /> Customer Report
+          <Button
+            id="customer-report-btn"
+            variant="outline"
+            size="sm"
+            onClick={handleCustomerReport}
+            disabled={reportLoading}
+            className="h-9 px-4 font-semibold text-slate-600 border-slate-200 hover:bg-slate-50 gap-2"
+          >
+            {reportLoading
+              ? <Loader2 className="h-4 w-4 animate-spin" />
+              : <FileText className="h-4 w-4" />}
+            {reportLoading ? 'Generating…' : 'Customer Report'}
           </Button>
+
           <Button 
             onClick={() => navigate(`/dashboard/new-sale/${data.id}`)}
             size="sm" 

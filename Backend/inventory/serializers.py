@@ -12,7 +12,33 @@ class InventoryCategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = InventoryCategory
         fields = '__all__'
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = ['id', 'vendor', 'created_at']
+
+    def validate(self, data):
+        name = data.get('name')
+        if not name:
+            return data
+            
+        request = self.context.get('request')
+        if not request:
+            return data
+            
+        from .views import get_vendor
+        vendor = get_vendor(request.user)
+        if not vendor:
+            return data
+            
+        from .models import InventoryCategory
+        qs = InventoryCategory.objects.filter(vendor=vendor, name__iexact=name)
+        
+        # If updating, exclude the current instance
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+            
+        if qs.exists():
+            raise serializers.ValidationError({"name": "A category with this name already exists for your shop."})
+            
+        return data
 
 # ================================== CUSTOMERS ==================================
 
@@ -168,6 +194,6 @@ class MostSoldItemDailySerializer(serializers.ModelSerializer):
         fields = [
             'id', 'product', 'product_name', 'sale_date', 
             'quantity_sold', 'total_cost_price', 'total_selling_price', 
-            'total_discount', 'total_margin', 'created_at', 'updated_at'
+            'total_discount', 'total_margin', 'last_sale', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']

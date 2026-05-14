@@ -5,6 +5,7 @@ urlpatterns = [
     # Customers
     path('list/', views.CustomerListCreateView.as_view(), name='customer-list'),
     path('list/<int:pk>/', views.CustomerDetailView.as_view(), name='customer-detail'),
+    path('list/<int:customer_id>/statement/', views.generate_customer_statement_pdf, name='customer-statement'),
     path('ledger/<int:customer_id>/', views.CustomerLedgerView.as_view(), name='customer-ledger'),
 
     # Sales
@@ -13,6 +14,7 @@ urlpatterns = [
     path('sales/<int:sale_id>/items/', views.SaleItemListCreateView.as_view(), name='sale-item-list'),
     path('sales/<int:sale_id>/void/', views.void_sale, name='void-sale'),
     path('sales/<int:sale_id>/receipt/', views.generate_invoice_receipt, name='sale-receipt'),
+    path('sales/<int:sale_id>/pdf/', views.generate_billing_order_pdf, name='sale-pdf'),
 
     # Payments
     path('payments/', views.PaymentListCreateView.as_view(), name='payment-list'),

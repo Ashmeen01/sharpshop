@@ -81,17 +81,32 @@ export default function InventoryCategories() {
     }
     setSubmitting(true);
     let successCount = 0;
+    let errors: string[] = [];
+
     for (const row of rows) {
       try {
         await apiCall('/inventory/categories/', 'POST', { name: row.name });
         successCount++;
-      } catch (err) {
+      } catch (err: any) {
         console.error(`Failed to create ${row.name}`, err);
+        const errorMsg = err.name?.[0] || err.error || err.message || `Failed to create "${row.name}"`;
+        errors.push(errorMsg);
       }
     }
+
     setSubmitting(false);
+
     if (successCount > 0) {
       toast.success(`${successCount} ${successCount === 1 ? 'category' : 'categories'} created`);
+    }
+
+    if (errors.length > 0) {
+      // Show first few unique errors to avoid toast spam
+      const uniqueErrors = Array.from(new Set(errors));
+      uniqueErrors.slice(0, 3).forEach(msg => toast.error(msg));
+    }
+
+    if (successCount > 0) {
       setView('list');
       setRows([{ id: '1', name: '' }]);
       fetchCategories();

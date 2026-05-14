@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Plus, Search, Users, Package, Eye, Edit2, Trash2, Loader2 } from 'lucide-react';
+import { Plus, Search, Users, Package, Eye, Edit2, Trash2, Loader2, FileText } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,6 +29,7 @@ export default function Suppliers() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [reportLoadingId, setReportLoadingId] = useState<number | null>(null);
 
   // Register/Edit modal
   const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
@@ -42,6 +43,24 @@ export default function Suppliers() {
   // Pagination
   const ITEMS_PER_PAGE = 20;
   const [currentPage, setCurrentPage] = useState(1);
+
+  const handleSupplierReport = async (supplier: Supplier) => {
+    setReportLoadingId(supplier.id);
+    try {
+      const token = sessionStorage.getItem('access_token');
+      const response = await fetch(`/api/suppliers/list/${supplier.id}/statement/`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) throw new Error('Failed to generate statement');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+    } catch {
+      toast.error('Failed to generate supplier statement');
+    } finally {
+      setReportLoadingId(null);
+    }
+  };
 
   const fetchSuppliers = useCallback(async () => {
     try {
@@ -253,6 +272,20 @@ export default function Suppliers() {
                                   <Package className="h-3.5 w-3.5" /> <span>Purchase</span>
                                 </Button>
                                 <Button 
+                                  id={`supplier-report-btn-${supplier.id}`}
+                                  variant="outline" 
+                                  size="sm" 
+                                  onClick={() => handleSupplierReport(supplier)}
+                                  disabled={reportLoadingId === supplier.id}
+                                  className="h-8 w-28 text-[10px] font-semibold uppercase bg-white text-slate-700 border-slate-200 hover:bg-primary/5 hover:text-primary transition-all rounded-md gap-1.5"
+                                >
+                                  {reportLoadingId === supplier.id
+                                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    : <FileText className="h-3.5 w-3.5" />}
+                                  <span>{reportLoadingId === supplier.id ? '...' : 'Statement'}</span>
+                                </Button>
+                                <Button 
+                                  onClick={() => navigate(`/dashboard/suppliers/${supplier.id}`)}
                                   variant="outline" 
                                   size="sm" 
                                   className="h-8 w-24 text-[10px] font-semibold uppercase bg-white text-slate-700 border-slate-200 hover:bg-slate-50 transition-all rounded-md gap-1.5"

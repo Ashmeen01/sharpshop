@@ -63,6 +63,8 @@ INSTALLED_APPS = [
     'logistics',
     'suppliers',
     'production',
+    'reports',
+    'expenses',
 ]
 
 MIDDLEWARE = [
@@ -132,7 +134,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Africa/Lagos'
 
 USE_I18N = True
 
@@ -150,9 +152,9 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 # Cloudinary Configuration
 CLOUDINARY_STORAGE = {
-    'CLOUD_NAME': 'dyadsopf9',
-    'API_KEY': '766755653912731',
-    'API_SECRET': 'pmy87pGO_NUcd6BdrT9MF4EuTkA',
+    'CLOUD_NAME': os.getenv('CLOUDINARY_CLOUD_NAME'),
+    'API_KEY': os.getenv('CLOUDINARY_API_KEY'),
+    'API_SECRET': os.getenv('CLOUDINARY_API_SECRET'),
     'QUALITY': 'auto',
     'FORMAT': 'auto'
 }

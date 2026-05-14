@@ -321,6 +321,7 @@ class MostSoldItemDaily(models.Model):
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    last_sale = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-quantity_sold']

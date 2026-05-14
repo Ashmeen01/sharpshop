@@ -221,3 +221,32 @@ class PurchaseCartSessionSerializer(serializers.ModelSerializer):
         model = PurchaseCartSession
         fields = "__all__"
         read_only_fields = ("id", "session_code", "created_at")
+
+
+class SupplierFullDetailSerializer(SupplierSerializer):
+    recent_purchases = serializers.SerializerMethodField()
+    recent_payments = serializers.SerializerMethodField()
+    total_purchases_amount = serializers.SerializerMethodField()
+    total_payments_amount = serializers.SerializerMethodField()
+
+    class Meta(SupplierSerializer.Meta):
+        fields = SupplierSerializer.Meta.fields + [
+            'recent_purchases', 'recent_payments', 
+            'total_purchases_amount', 'total_payments_amount'
+        ]
+
+    def get_recent_purchases(self, obj):
+        purchases = Purchase.objects.filter(supplier=obj).order_by('-created_at')[:10]
+        return PurchaseSerializer(purchases, many=True).data
+
+    def get_recent_payments(self, obj):
+        payments = SupplierPayment.objects.filter(supplier=obj).order_by('-created_at')[:10]
+        return SupplierPaymentSerializer(payments, many=True).data
+
+    def get_total_purchases_amount(self, obj):
+        from django.db.models import Sum
+        return Purchase.objects.filter(supplier=obj, status='Completed').aggregate(total=Sum('total_amount'))['total'] or 0.0
+
+    def get_total_payments_amount(self, obj):
+        from django.db.models import Sum
+        return SupplierPayment.objects.filter(supplier=obj).aggregate(total=Sum('amount'))['total'] or 0.0

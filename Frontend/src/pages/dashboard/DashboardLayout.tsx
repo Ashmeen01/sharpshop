@@ -134,7 +134,16 @@ const menuGroups: MenuGroup[] = [
   {
     title: 'MANAGEMENT',
     items: [
-      { icon: DollarSign, label: 'Expenses', path: '/dashboard/expenses', roles: ['vendor'] },
+      { 
+        icon: DollarSign, 
+        label: 'Expenses', 
+        path: '/dashboard/expenses', 
+        roles: ['vendor'],
+        children: [
+          { label: 'Expenses', path: '/dashboard/expenses', roles: ['vendor'], icon: List },
+          { label: 'Categories', path: '/dashboard/expense-categories', roles: ['vendor'], icon: Tag }
+        ]
+      },
       { icon: BarChart3, label: 'Reports', path: '/dashboard/reports', roles: ['admin', 'vendor'] },
       { icon: ShieldCheck, label: 'Subscriptions', path: '/dashboard/subscriptions', roles: ['admin'] },
       { icon: SettingsIcon, label: 'Settings', path: '/dashboard/settings', roles: ['admin', 'vendor'] },
@@ -392,11 +401,6 @@ export default function DashboardLayout() {
                             {/* Submenu */}
                             {hasChildren && isOpen && !isSidebarCollapsed && (
                               <div className="mx-2 mt-2 p-2 bg-white rounded-2xl shadow-xl border border-white/10 space-y-1 animate-in slide-in-from-top-2 duration-200">
-                                <div className="px-3 py-2 mb-1">
-                                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-[0.2em]">
-                                    {item.label} RELATED MENU:
-                                  </span>
-                                </div>
                                 {item.children?.filter(c => c.roles.includes(isAdmin ? 'admin' : 'vendor')).map(child => (
                                   <Link
                                     key={child.path}

@@ -8,6 +8,7 @@ router.register(r'shelf-items', views.ShelfItemViewSet, basename='shelf-item')
 router.register(r'categories', views.InventoryCategoryViewSet, basename='inventory-category')
 
 urlpatterns = [
+    path('report/inventory/', views.export_inventory_report, name='export_inventory_report'),
     path('', include(router.urls)),
     # Customers
     path('customers/', views.customer_list_create, name='shop_customers'),
@@ -28,10 +29,10 @@ urlpatterns = [
     # Analytics
     path('analytics/', views.inventory_analytics, name='inventory_analytics'),
     path('most-sold/', views.most_sold_analytics, name='most_sold_analytics'),
+    path('most-sold/pdf/', views.most_sold_items_pdf, name='most_sold_items_pdf'),
 
     # PDF Reports
     path('products/<int:product_id>/ledger-pdf/', views.product_ledger_pdf, name='product_ledger_pdf'),
-
     # Supplier Purchase
     path('supplier-purchase/', views.supplier_purchase, name='supplier_purchase'),
     path('supplier-purchase/<int:purchase_id>/void/', views.void_purchase, name='void_purchase'),

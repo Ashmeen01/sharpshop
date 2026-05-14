@@ -52,24 +52,26 @@ def reduce_stock_fifo(user, product, quantity, store_id=None, reference_id=None)
         total_remaining = Batch.objects.filter(product=product).aggregate(
             total=models.Sum('quantity_remaining')
         )['total'] or 0
+        product.quantity = total_remaining
+        product.save(update_fields=['quantity'])
         
 def update_most_sold_daily(sale):
     """
     Updates the MostSoldItemDaily records for a confirmed sale.
-    Expects a Sale object (from customers.models).
+    Supports both customers.Sale and inventory.ShopSale objects.
     """
     from .models import MostSoldItemDaily
     from suppliers.models import PurchaseItem
     from django.db.models import F
+    from production.models import Production
 
     sale_date = sale.created_at.date()
     vendor = sale.vendor
 
     for item in sale.items.all():
-        if not item.product_id:
+        product = getattr(item, 'product_id', None) or getattr(item, 'product', None)
+        if not product:
             continue
-            
-        product = item.product_id
         
         # Robust vendor fallback
         item_vendor = vendor or getattr(product, 'vendor', None)
@@ -77,7 +79,7 @@ def update_most_sold_daily(sale):
             continue
 
         qty = float(item.quantity)
-        selling_price = float(item.unit_price)
+        selling_price = float(getattr(item, 'unit_price', getattr(item, 'price', 0)))
         
         # Try to find the cost price from the most recent source (Purchase or Production)
         from production.models import Production
@@ -109,9 +111,10 @@ def update_most_sold_daily(sale):
         
         # Prorate sale discount to this item
         item_discount = 0
-        if float(sale.total_amount) > 0:
-            discount_ratio = total_selling / float(sale.total_amount)
-            item_discount = discount_ratio * float(sale.discount or 0)
+        total_sale_amount = float(getattr(sale, 'total_amount', 0))
+        if total_sale_amount > 0:
+            discount_ratio = total_selling / total_sale_amount
+            item_discount = discount_ratio * float(getattr(sale, 'discount', 0) or 0)
         
         total_cost = qty * cost_price
 
@@ -125,6 +128,7 @@ def update_most_sold_daily(sale):
                 'total_cost_price': total_cost,
                 'total_selling_price': total_selling,
                 'total_discount': item_discount,
+                'last_sale': sale.created_at,
             }
         )
 
@@ -133,10 +137,10 @@ def update_most_sold_daily(sale):
             obj.total_cost_price = F('total_cost_price') + total_cost
             obj.total_selling_price = F('total_selling_price') + total_selling
             obj.total_discount = F('total_discount') + item_discount
+            obj.last_sale = sale.created_at
             obj.save()
             # Note: total_margin is recalculated in the save() method override
 
-    print(f"Updated daily analytics for sale {sale.invoice_no}")
 
 def adjust_stock_batch(user, product, new_total_quantity, reference_id=None, note=None):
     """

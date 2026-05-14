@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Users, ShoppingCart, Eye, Edit2, Trash2, Loader2 } from 'lucide-react';
+import { Plus, Search, Users, ShoppingCart, Eye, Edit2, Trash2, Loader2, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -112,6 +112,26 @@ export default function ShopCustomers() {
     } catch (err: any) {
       // Use the specific error message from the backend if available
       toast.error(err.message || 'Failed to delete customer');
+    }
+  };
+
+  const [reportLoadingId, setReportLoadingId] = useState<number | null>(null);
+
+  const handleCustomerReport = async (customer: Customer) => {
+    setReportLoadingId(customer.id);
+    try {
+      const token = sessionStorage.getItem('access_token');
+      const response = await fetch(`/api/customers/list/${customer.id}/statement/`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) throw new Error('Failed to generate statement');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+    } catch {
+      toast.error('Failed to generate customer statement');
+    } finally {
+      setReportLoadingId(null);
     }
   };
 
@@ -258,6 +278,18 @@ export default function ShopCustomers() {
                                   className="h-8 w-24 text-[10px] font-semibold uppercase bg-white text-slate-700 border-slate-200 hover:bg-primary/5 hover:text-primary transition-all rounded-md gap-1.5"
                                 >
                                   <ShoppingCart className="h-3.5 w-3.5" /> <span>Sell</span>
+                                </Button>
+                                <Button 
+                                  onClick={() => handleCustomerReport(customer)}
+                                  variant="outline" 
+                                  size="sm" 
+                                  disabled={reportLoadingId === customer.id}
+                                  className="h-8 w-28 text-[10px] font-semibold uppercase bg-white text-slate-700 border-slate-200 hover:bg-primary/5 hover:text-primary transition-all rounded-md gap-1.5"
+                                >
+                                  {reportLoadingId === customer.id
+                                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    : <FileText className="h-3.5 w-3.5" />}
+                                  <span>{reportLoadingId === customer.id ? '...' : 'Statement'}</span>
                                 </Button>
                                 <Button 
                                   onClick={() => navigate(`/dashboard/shop-customers/${customer.id}`)}

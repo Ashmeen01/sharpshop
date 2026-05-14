@@ -18,6 +18,7 @@ interface ItemRow {
   price: string;
   inventory_category: string;
   barcode: string;
+  reorder_level: string;
   is_active: boolean;
 }
 
@@ -28,7 +29,7 @@ export default function NewItem() {
   
   // Array of items to allow multiple additions
   const [rows, setRows] = useState<ItemRow[]>([
-    { name: '', price: '', inventory_category: '', barcode: '', is_active: true }
+    { name: '', price: '', inventory_category: '', barcode: '', reorder_level: '10', is_active: true }
   ]);
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function NewItem() {
   }, []);
 
   const addRow = () => {
-    setRows([...rows, { name: '', price: '', inventory_category: '', barcode: '', is_active: true }]);
+    setRows([...rows, { name: '', price: '', inventory_category: '', barcode: '', reorder_level: '10', is_active: true }]);
   };
 
   const removeRow = (index: number) => {
@@ -78,6 +79,7 @@ export default function NewItem() {
         formData.append('price', row.price);
         if (row.inventory_category) formData.append('inventory_category', row.inventory_category);
         if (row.barcode) formData.append('barcode', row.barcode);
+        formData.append('reorder_level', row.reorder_level || '10');
         formData.append('is_active', String(row.is_active));
         formData.append('description', 'Inventory Item');
         formData.append('product_type', 'inventory');
@@ -170,6 +172,18 @@ export default function NewItem() {
                     placeholder="0"
                     value={row.barcode}
                     onChange={e => updateRow(index, 'barcode', e.target.value)}
+                    className="h-11 bg-white border-slate-200 rounded-sm text-sm focus-visible:ring-primary/20 shadow-sm"
+                  />
+                </div>
+
+                {/* Reorder Level */}
+                <div className="w-full md:w-32 space-y-2">
+                  <Label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Reorder Lvl</Label>
+                  <Input 
+                    type="number"
+                    placeholder="10"
+                    value={row.reorder_level}
+                    onChange={e => updateRow(index, 'reorder_level', e.target.value)}
                     className="h-11 bg-white border-slate-200 rounded-sm text-sm focus-visible:ring-primary/20 shadow-sm"
                   />
                 </div>

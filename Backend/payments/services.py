@@ -31,8 +31,7 @@ class MonnifyService:
             if response.status_code == 200 and data.get('requestSuccessful'):
                 return data['responseBody']['accessToken']
             return None
-        except Exception as e:
-            print(f"Monnify Auth Failed: {e}")
+        except Exception:
             return None
 
     def initiate_payment(self, amount, email, reference, callback_url, metadata=None):
@@ -67,11 +66,7 @@ class MonnifyService:
             
             if response.status_code == 200 and response_data.get('requestSuccessful'):
                 return response_data['responseBody']['checkoutUrl']
-            else:
-                print(f"Monnify Error: {response_data}")
-                return None
         except Exception as e:
-            print(f"Monnify Request Failed: {e}")
             return None
 
     def verify_payment(self, reference):
@@ -91,7 +86,6 @@ class MonnifyService:
             response = requests.get(endpoint, headers=headers)
             return response.json()
         except Exception as e:
-            print(f"Monnify Verification Failed: {e}")
             return None
 
     def validate_webhook(self, request_data, signature_header):

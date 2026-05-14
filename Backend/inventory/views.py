@@ -11,22 +11,85 @@ from .serializers import ShopCustomerSerializer, ShopSaleSerializer, ShopPayment
 from vendors.models import Vendor, VendorShop
 from products.models import Product
 from customers.models import Customer as MarketplaceCustomer, CustomerLedger as MarketplaceLedger
+from vendors.utils import get_vendor
 
 # ReportLab Imports
 from reportlab.lib import colors
+rl_colors = colors
 from reportlab.lib.pagesizes import A4
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import mm
+from reportlab.lib.units import inch, mm
+from reportlab.lib.colors import HexColor
 import io
 import pytz
+import os
+from django.conf import settings
+from django.utils.html import escape
+
+_BRAND_COLOR = HexColor('#042D53')
+
+def _get_vendor_branding(vendor):
+    """Return (store_name, store_address, store_phone, logo_path)."""
+    store_name = vendor.business_name or 'SharpShop'
+    store_address = vendor.address or ''
+    store_phone = vendor.phone or ''
+    logo_path = None
+    try:
+        if hasattr(vendor, 'shop') and vendor.shop:
+            if vendor.shop.shop_name:
+                store_name = vendor.shop.shop_name
+            if vendor.shop.address:
+                store_address = vendor.shop.address
+            if vendor.shop.phone:
+                store_phone = vendor.shop.phone
+            if vendor.shop.logo:
+                logo_path = vendor.shop.logo.path
+    except Exception:
+        pass
+    return store_name, store_address, store_phone, logo_path
 
 
-def get_vendor(user):
-    """Return the vendor profile for the current user, or None."""
-    if user.is_staff:
-        return None  # admin has no vendor; must specify
-    return getattr(user, 'vendor_profile', None)
+def _build_pdf_header(elements, store_name, store_address, store_phone, logo_path, available_width):
+    """Append logo + business info + divider to elements list."""
+    center_style = ParagraphStyle(
+        'HeaderCenter', fontName='Helvetica', fontSize=10, leading=15, alignment=1
+    )
+    header_para = Paragraph(
+        f"<b><font size='16'>{store_name.upper()}</font></b><br/>"
+        f"<font size='9'>{store_address}</font><br/>"
+        f"<font size='9'>Tel: {store_phone}</font>",
+        center_style,
+    )
+
+    if logo_path and os.path.exists(logo_path):
+        from reportlab.platypus import Image as RLImage
+        logo_img = RLImage(logo_path, width=1.1 * inch, height=1.1 * inch)
+        hdr_table = Table(
+            [[logo_img, header_para, '']],
+            colWidths=[1.3 * inch, available_width - 2.6 * inch, 1.3 * inch],
+        )
+        hdr_table.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (1, 0), (1, 0), 'CENTER'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ]))
+        elements.append(hdr_table)
+    else:
+        elements.append(header_para)
+
+    divider = Table([['']], colWidths=[available_width])
+    divider.setStyle(TableStyle([
+        ('LINEBELOW', (0, 0), (-1, -1), 2, _BRAND_COLOR),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+    ]))
+    elements.append(divider)
+    elements.append(Spacer(1, 6 * mm))
+
 
 
 # ─────────────────────────────────────────────
@@ -179,8 +242,13 @@ def sale_list_create(request):
                         user=request.user,
                         product=product_obj,
                         quantity=qty,
-                        reference_id=f"ShopSale-{sale.id}"
                     )
+
+        # Refresh from DB to ensure auto_now_add fields (created_at) are populated
+        sale.refresh_from_db()
+        # Update most sold daily analytics
+        from inventory.services import update_most_sold_daily
+        update_most_sold_daily(sale)
 
         # ── Update customer balance & record payment ──────────────────────────
         # Convention: positive balance = customer owes money (debtor)
@@ -419,6 +487,7 @@ def most_sold_analytics(request):
         except ValueError:
             return Response({'error': 'Invalid date format. Use YYYY-MM-DD.'}, status=400)
     else:
+        # Default to current day for dashboard
         filters['sale_date'] = timezone.now().date()
 
     qs = MostSoldItemDaily.objects.filter(**filters)
@@ -443,15 +512,227 @@ def most_sold_analytics(request):
             total_discount=Sum('total_discount'),
             total_margin=Sum('total_margin'),
             sale_date=Max('sale_date'), # Representative date
+            last_sale=Max('last_sale'),
             product_name=F('product__name')
         ).order_by('-quantity_sold')
         
-        # We need a serializer that handles this dict or manual conversion
-        # Let's just return the raw aggregated data for now
         return Response(list(qs))
 
     serializer = MostSoldItemDailySerializer(qs.order_by('-quantity_sold'), many=True)
     return Response(serializer.data)
+
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def most_sold_items_pdf(request):
+    """
+    Generates a professional PDF report for Most Sold Items.
+    Groups historical records by date as requested.
+    """
+    vendor = get_vendor(request.user)
+    if not vendor and not request.user.is_staff:
+        return Response({'error': 'Vendor profile required'}, status=403)
+
+    if request.user.is_staff:
+        vendor_id = request.query_params.get('vendor_id')
+        if not vendor_id:
+             return Response({'error': 'vendor_id required for staff'}, status=400)
+        vendor = get_object_or_404(Vendor, id=vendor_id)
+
+    from .models import MostSoldItemDaily
+    from django.db.models import Sum
+
+    # Query all records grouped by date
+    all_records = MostSoldItemDaily.objects.filter(vendor=vendor).order_by('-sale_date', '-quantity_sold')
+    
+    if not all_records.exists():
+        return Response({'error': 'No sales records found to generate report.'}, status=404)
+
+    store_name, store_address, store_phone, logo_path = _get_vendor_branding(vendor)
+    
+    buffer = io.BytesIO()
+    page_w, page_h = A4
+    L_MARGIN = R_MARGIN = 12 * mm
+    available_w = page_w - L_MARGIN - R_MARGIN
+
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        leftMargin=L_MARGIN,
+        rightMargin=R_MARGIN,
+        topMargin=8 * mm,
+        bottomMargin=32 * mm,
+    )
+
+    elements = []
+    _build_pdf_header(elements, store_name, store_address, store_phone, logo_path, available_w)
+
+    nigeria_tz = pytz.timezone('Africa/Lagos')
+    now_str = timezone.now().astimezone(nigeria_tz).strftime('%d-%b-%Y %I:%M %p')
+
+    elements.append(Paragraph(
+        "MOST SOLD ITEMS REPORT",
+        ParagraphStyle('Title', fontName='Helvetica-Bold', fontSize=14, alignment=1, spaceAfter=2*mm)
+    ))
+    elements.append(Paragraph(
+        f"Generated At: {now_str}",
+        ParagraphStyle('Sub', fontName='Helvetica', fontSize=10, alignment=1, spaceAfter=6*mm, textColor=rl_colors.HexColor('#475569'))
+    ))
+
+    # Table styles
+    th = ParagraphStyle('TH', fontName='Helvetica-Bold', fontSize=8.5, alignment=1, textColor=rl_colors.white)
+    tc = ParagraphStyle('TC', fontName='Helvetica', fontSize=10, alignment=1)
+    tl = ParagraphStyle('TL', fontName='Helvetica', fontSize=10, alignment=0)
+    tr = ParagraphStyle('TR', fontName='Helvetica', fontSize=10, alignment=0) 
+    ts_left = ParagraphStyle('TSL', fontName='Helvetica-Bold', fontSize=10, alignment=0, textColor=rl_colors.black)
+    tr_bold = ParagraphStyle('TRB', fontName='Helvetica-Bold', fontSize=10, alignment=0)
+
+    col_widths = [
+        10 * mm,   # SN
+        45 * mm,   # Product Name
+        20 * mm,   # Qty Sold
+        22 * mm,   # Total Cost
+        22 * mm,   # Total Sell
+        20 * mm,   # Discount
+        20 * mm,   # Margin
+        27 * mm,   # Last Sale
+    ]
+
+    # Grand Totals Tracking
+    g_qty = g_cost = g_sell = g_margin = 0
+    current_date = None
+    date_records = []
+
+    def add_date_table(date_val, records):
+        if not records: return
+        
+        nonlocal g_qty, g_cost, g_sell, g_margin
+
+        # Date Header - BIG, RED, ITALIC
+        elements.append(Paragraph(
+            f"<i><b>SOLD ON — {date_val.strftime('%d %B %Y').upper()}</b></i>",
+            ParagraphStyle('DateHdr', fontName='Helvetica-BoldOblique', fontSize=18, 
+                           textColor=rl_colors.red, alignment=0, spaceBefore=8*mm, spaceAfter=4*mm)
+        ))
+        
+        table_data = [[
+            Paragraph('SN', th), Paragraph('Product Name', th), Paragraph('Qty', th),
+            Paragraph('Total Cost', th), Paragraph('Total Sales', th), Paragraph('Disc.', th),
+            Paragraph('Margin', th), Paragraph('Last Sale', th)
+        ]]
+        
+        d_qty = d_cost = d_sell = d_margin = 0
+        
+        for i, rec in enumerate(records, 1):
+            qty = float(rec.quantity_sold)
+            cost = float(rec.total_cost_price)
+            sell = float(rec.total_selling_price)
+            margin = float(rec.total_margin)
+            
+            d_qty += qty
+            d_cost += cost
+            d_sell += sell
+            d_margin += margin
+            
+            last_sale_str = rec.last_sale.astimezone(nigeria_tz).strftime('%H:%M') if rec.last_sale else '-'
+            
+            table_data.append([
+                Paragraph(str(i), tc),
+                Paragraph(escape(rec.product.name), tl),
+                Paragraph(f"{qty:g}", tc),
+                Paragraph(f"{cost:,.2f}", tr),
+                Paragraph(f"{sell:,.2f}", tr),
+                Paragraph(f"{float(rec.total_discount):,.2f}", tr),
+                Paragraph(f"{margin:,.2f}", tr),
+                Paragraph(last_sale_str, tc),
+            ])
+        
+        # Update Grand Totals
+        g_qty += d_qty
+        g_cost += d_cost
+        g_sell += d_sell
+        g_margin += d_margin
+
+        # Separator Row
+        table_data.append([''] * 8)
+        
+        # Day Totals (Summary Row)
+        
+        table_data.append([
+            Paragraph('TOTAL FOR DAY', ts_left), '', Paragraph(f"{d_qty:g}", ts_left),
+            Paragraph(f"{d_cost:,.2f}", tr_bold), Paragraph(f"{d_sell:,.2f}", tr_bold),
+            Paragraph('', ts_left), Paragraph(f"{d_margin:,.2f}", tr_bold), Paragraph('', ts_left)
+        ])
+            
+        tbl = Table(table_data, colWidths=col_widths, repeatRows=1)
+        tbl.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), _BRAND_COLOR),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('GRID', (0, 0), (-1, -1), 0.5, rl_colors.black),
+            ('GRID', (0, -2), (-1, -2), 0, rl_colors.white),
+            ('LINEBELOW', (0, -2), (-1, -2), 0, rl_colors.white),
+            ('BACKGROUND', (0, -1), (-1, -1), rl_colors.HexColor('#F1F5F9')), 
+            ('SPAN', (0, -1), (1, -1)),
+            ('TOPPADDING', (0, -1), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, -1), (-1, -1), 5),
+        ]))
+        elements.append(tbl)
+        elements.append(Spacer(1, 4*mm))
+
+    for rec in all_records:
+        if rec.sale_date != current_date:
+            if current_date:
+                add_date_table(current_date, date_records)
+            current_date = rec.sale_date
+            date_records = [rec]
+        else:
+            date_records.append(rec)
+            
+    if current_date:
+        add_date_table(current_date, date_records)
+
+    # --- FINAL GRAND SUMMARY ---
+    elements.append(Spacer(1, 10*mm))
+    elements.append(Paragraph("GRAND SUMMARY (ALL DATES)", 
+                              ParagraphStyle('GrandTitle', fontName='Helvetica-Bold', fontSize=12, alignment=1, spaceAfter=4*mm)))
+    
+    gs_data = [
+        [Paragraph("DESCRIPTION", th), Paragraph("TOTAL VALUE", th)],
+        [Paragraph("TOTAL ITEMS SOLD (QTY)", ts_left), Paragraph(f"{g_qty:g}", tr_bold)],
+        [Paragraph("TOTAL COST VALUE", ts_left), Paragraph(f"{g_cost:,.2f}", tr_bold)],
+        [Paragraph("TOTAL SALES REVENUE", ts_left), Paragraph(f"{g_sell:,.2f}", tr_bold)],
+        [Paragraph("TOTAL ESTIMATED MARGIN", ts_left), Paragraph(f"{g_margin:,.2f}", tr_bold)],
+    ]
+    gs_tbl = Table(gs_data, colWidths=[available_w*0.6, available_w*0.4])
+    gs_tbl.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), _BRAND_COLOR),
+        ('GRID', (0, 0), (-1, -1), 0.5, rl_colors.black),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('BACKGROUND', (0, 1), (-1, -1), rl_colors.HexColor('#F8FAFC')),
+    ]))
+    elements.append(gs_tbl)
+
+    # Footer
+    def _on_page(canvas, doc):
+        canvas.saveState()
+        canvas.setTitle("Most Sold Item")
+        canvas.setFillColor(_BRAND_COLOR)
+        canvas.rect(0, 0, page_w, 30, stroke=0, fill=1)
+        canvas.setFillColor(rl_colors.white)
+        canvas.setFont('Helvetica-Bold', 7)
+        footer_text = f"{store_name.upper()}  |  {store_address}  |  {store_phone}"
+        canvas.drawString(L_MARGIN, 16, footer_text)
+        canvas.setFont('Helvetica', 7)
+        canvas.drawString(L_MARGIN, 7, "Developed by Kymetra Innovations phone 08035932192")
+        canvas.setFont('Helvetica-Bold', 7.5)
+        canvas.drawRightString(page_w - R_MARGIN, 12, f"Page {doc.page}")
+        canvas.restoreState()
+
+    doc.build(elements, onFirstPage=_on_page, onLaterPages=_on_page)
+    buffer.seek(0)
+    return FileResponse(buffer, as_attachment=False, filename=f"Most_Sold_Items_{vendor.business_name}.pdf")
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
@@ -513,6 +794,7 @@ class InventoryCategoryViewSet(viewsets.ModelViewSet):
         if not vendor:
             from rest_framework.exceptions import ValidationError
             raise ValidationError({"error": "Only vendors can create categories."})
+        
         serializer.save(vendor=vendor)
 
 # ─────────────────────────────────────────────
@@ -917,7 +1199,6 @@ def product_ledger_pdf(request, product_id):
         product = get_object_or_404(Product, id=product_id, vendor=vendor)
         movements = InventoryMovement.objects.filter(product=product).order_by('created_at')
         
-        print(f"Generating PDF for {product.name}, movements found: {movements.count()}")
 
         # Prepare PDF buffer
         buffer = io.BytesIO()
@@ -1089,7 +1370,200 @@ def product_ledger_pdf(request, product_id):
         response['Content-Disposition'] = f'inline; filename="{product.name}_ledger.pdf"'
         return response
     except Exception as e:
-        print(f"PDF Error: {str(e)}")
         import traceback
         traceback.print_exc()
         return Response({'error': f'PDF Generation Failed: {str(e)}'}, status=500)
+        
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def export_inventory_report(request):
+    """Generate a clean black-and-white Items Report PDF with store name and bold totals."""
+    try:
+        vendor = get_vendor(request.user)
+        if not vendor and not request.user.is_staff:
+            return Response({'error': 'Unauthorized'}, status=403)
+            
+        if request.user.is_staff:
+            v_id = request.query_params.get('vendor_id')
+            if v_id:
+                vendor = Vendor.objects.get(id=v_id)
+        
+        if not vendor:
+             return Response({'error': 'Vendor context missing'}, status=400)
+
+        from suppliers.models import PurchaseItem
+        from production.models import Production
+        
+        # ── Layout ──────────────────────────────────────────────────────────────
+        buffer = io.BytesIO()
+        page_w, page_h = A4
+        L_MARGIN = R_MARGIN = 12 * mm
+        available_w = page_w - L_MARGIN - R_MARGIN
+
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            leftMargin=L_MARGIN,
+            rightMargin=R_MARGIN,
+            topMargin=8 * mm,
+            bottomMargin=32 * mm,
+        )
+
+        elements = []
+        store_name, store_address, store_phone, logo_path = _get_vendor_branding(vendor)
+        _build_pdf_header(elements, store_name, store_address, store_phone, logo_path, available_w)
+
+        # Title
+        elements.append(Paragraph(
+            "GENERAL INVENTORY REPORT",
+            ParagraphStyle('Title', fontName='Helvetica-Bold', fontSize=14, alignment=1, spaceAfter=2*mm)
+        ))
+        
+        nigeria_tz = pytz.timezone('Africa/Lagos')
+        now_str = timezone.now().astimezone(nigeria_tz).strftime('%d-%b-%Y %I:%M %p')
+        elements.append(Paragraph(
+            f"As of: {now_str}",
+            ParagraphStyle('Sub', fontName='Helvetica', fontSize=10, alignment=1, spaceAfter=6*mm, textColor=rl_colors.HexColor('#475569'))
+        ))
+
+        # Table Styles
+        th = ParagraphStyle('TH', fontName='Helvetica-Bold', fontSize=8.5, alignment=1, textColor=rl_colors.white)
+        tc = ParagraphStyle('TC', fontName='Helvetica', fontSize=10, alignment=1)
+        tl = ParagraphStyle('TL', fontName='Helvetica', fontSize=10, alignment=0)
+        tr = ParagraphStyle('TR', fontName='Helvetica', fontSize=10, alignment=0)
+
+        data = [[
+            Paragraph('SN', th), Paragraph('Item Name', th), Paragraph('Cost Price', th),
+            Paragraph('QTY', th), Paragraph('Total Cost', th), Paragraph('Total Sales', th),
+            Paragraph('Margin', th)
+        ]]
+
+        total_qty = Decimal('0.00')
+        total_cost = Decimal('0.00')
+        total_sell = Decimal('0.00')
+        total_margin = Decimal('0.00')
+
+        # Fetch products for the vendor
+        products = list(Product.objects.filter(vendor=vendor).order_by('name'))
+        valid_products = []
+
+        for i, product in enumerate(products, start=1):
+            qty = Decimal(str(product.quantity or 0))
+            selling_price = product.price or Decimal('0.00')
+            
+            # Latest Cost Logic: Check Purchase then Production
+            last_purchase = PurchaseItem.objects.filter(product=product).order_by('-created_at').first()
+            last_production = Production.objects.filter(product=product).order_by('-created_at').first()
+            
+            unit_cost = Decimal('0.00')
+            if last_purchase and last_production:
+                if last_purchase.created_at > last_production.created_at:
+                    unit_cost = last_purchase.unit_cost
+                else:
+                    if last_production.quantity_produced > 0:
+                        unit_cost = last_production.total_cost / Decimal(str(last_production.quantity_produced))
+            elif last_purchase:
+                unit_cost = last_purchase.unit_cost
+            elif last_production:
+                if last_production.quantity_produced > 0:
+                    unit_cost = last_production.total_cost / Decimal(str(last_production.quantity_produced))
+
+            # SKIP items with 0 quantity, no cost, or no selling price
+            if qty <= 0 or unit_cost <= 0 or selling_price <= 0:
+                continue
+            
+            product.unit_cost_calc = unit_cost # Store for total sum
+            valid_products.append(product)
+
+            cost_total = qty * unit_cost
+            sell_total = qty * selling_price
+            margin = sell_total - cost_total
+
+            total_qty += qty
+            total_cost += cost_total
+            total_sell += sell_total
+            total_margin += margin
+
+            data.append([
+                Paragraph(str(len(valid_products)), tc),
+                Paragraph(product.name.upper(), tl),
+                Paragraph(f"{unit_cost:,.2f}", tr),
+                Paragraph(f"{qty:g}", tl),
+                Paragraph(f"{cost_total:,.2f}", tr),
+                Paragraph(f"{sell_total:,.2f}", tr),
+                Paragraph(f"{margin:,.2f}", tr),
+            ])
+        
+        products = valid_products # Use filtered list for total calculation
+
+        # Separator Row (for margin)
+        data.append([''] * 7)
+
+        # ====== TOTAL ROW ======
+        ts_left = ParagraphStyle('TSL', fontName='Helvetica-Bold', fontSize=10, alignment=0, textColor=rl_colors.black, leftIndent=0)
+        ts = ParagraphStyle('TS', fontName='Helvetica-Bold', fontSize=10, alignment=1, textColor=rl_colors.black)
+        tr_bold = ParagraphStyle('TRB', fontName='Helvetica-Bold', fontSize=10, alignment=0, textColor=rl_colors.black)
+        
+        # Calculate sum of individual cost prices
+        total_unit_cost = sum(Decimal(str(p.last_purchase.unit_cost if hasattr(p, 'last_purchase') and p.last_purchase else 0)) for p in products)
+        # Actually, let's use the unit_cost calculated in the loop
+        
+        data.append([
+            Paragraph('TOTAL', ts_left), '', 
+            Paragraph(f"{sum(float(p.unit_cost_calc) for p in products if hasattr(p, 'unit_cost_calc')):,.2f}", tr_bold),
+            Paragraph(f"{total_qty:g}", ts_left),
+            Paragraph(f"{total_cost:,.2f}", tr_bold),
+            Paragraph(f"{total_sell:,.2f}", tr_bold),
+            Paragraph(f"{total_margin:,.2f}", tr_bold),
+        ])
+
+
+        # ====== TABLE STYLING ======
+        col_widths = [10*mm, 55*mm, 25*mm, 20*mm, 25*mm, 25*mm, 25*mm]
+        table = Table(data, colWidths=col_widths, repeatRows=1)
+        table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), _BRAND_COLOR),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('GRID', (0, 0), (-1, -1), 0.5, rl_colors.black),
+            
+            # Merge SN and Item Name for TOTAL label
+            ('SPAN', (0, -1), (1, -1)),
+            
+            # Hide grid for separator row
+            ('GRID', (0, -2), (-1, -2), 0, rl_colors.white),
+            ('LINEBELOW', (0, -2), (-1, -2), 0, rl_colors.white),
+            ('TOPPADDING', (0, -2), (-1, -2), 4), # Margin
+            ('BOTTOMPADDING', (0, -2), (-1, -2), 4),
+
+            ('BACKGROUND', (0, -1), (-1, -1), rl_colors.HexColor('#F1F5F9')), 
+            ('TOPPADDING', (0, -1), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, -1), (-1, -1), 3),
+        ]))
+
+        elements.append(table)
+        elements.append(Spacer(1, 10))
+
+        # Footer
+        def on_page(canvas, doc):
+            canvas.saveState()
+            canvas.setTitle("Item Report")
+            canvas.setFillColor(_BRAND_COLOR)
+            canvas.rect(0, 0, page_w, 30, stroke=0, fill=1)
+            canvas.setFillColor(rl_colors.white)
+            canvas.setFont('Helvetica-Bold', 7)
+            footer_text = f"{store_name.upper()}  |  {store_address}  |  {store_phone}"
+            canvas.drawString(L_MARGIN, 16, footer_text)
+            canvas.setFont('Helvetica', 7)
+            canvas.drawString(L_MARGIN, 7, "Developed by Kymetra Innovations phone 08035932192")
+            canvas.setFont('Helvetica-Bold', 7.5)
+            canvas.drawRightString(page_w - R_MARGIN, 12, f"Page {doc.page}")
+            canvas.restoreState()
+
+        doc.build(elements, onFirstPage=on_page, onLaterPages=on_page)
+        buffer.seek(0)
+        return FileResponse(buffer, as_attachment=False, filename=f"Inventory_Report_{vendor.business_name}.pdf")
+        
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return Response({'error': f'Failed to generate report: {str(e)}'}, status=500)

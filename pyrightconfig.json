@@ -1,0 +1,19 @@
+{
+  "pythonVersion": "3.11",
+  "venvPath": "backend",
+  "venv": "venv",
+  "include": [
+    "backend"
+  ],
+  "exclude": [
+    "backend/venv",
+    "backend/media",
+    "**/migrations"
+  ],
+  "extraPaths": [
+    "backend"
+  ],
+  "reportMissingImports": "warning",
+  "reportMissingModuleSource": "none",
+  "typeCheckingMode": "basic"
+}

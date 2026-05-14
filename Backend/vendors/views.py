@@ -139,13 +139,10 @@ def claim_free_trial(request):
 
 
 def get_daily_range():
-    """Returns the start time of the current 1 AM - 12:59 AM cycle."""
+    """Returns the start time of the current 12:00 AM - 11:59 PM cycle."""
     now = timezone.now()
-    # Cycle starts at 1 AM today if now is 1 AM or later, otherwise 1 AM yesterday
-    if now.hour >= 1:
-        start = now.replace(hour=1, minute=0, second=0, microsecond=0)
-    else:
-        start = (now - timedelta(days=1)).replace(hour=1, minute=0, second=0, microsecond=0)
+    # Cycle starts at 12 AM today
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     return start
 
 
@@ -249,12 +246,17 @@ def dashboard_stats(request):
     if not user.is_staff and hasattr(user, 'vendor_profile'):
         base_order_qs = base_order_qs.filter(vendor=user.vendor_profile)
         
-    daily_revenue = base_order_qs.filter(created_at__date__gte=last_7_days[0]) \
-        .annotate(date=TruncDate('created_at')) \
-        .values('date') \
-        .annotate(revenue=Sum('total_amount'))
-        
-    revenue_dict = {item['date']: item['revenue'] for item in daily_revenue}
+    from inventory.models import MostSoldItemDaily
+    daily_analytics = MostSoldItemDaily.objects.filter(
+        vendor=user.vendor_profile if hasattr(user, 'vendor_profile') else None,
+        sale_date__gte=last_7_days[0]
+    ) if not user.is_staff else MostSoldItemDaily.objects.filter(sale_date__gte=last_7_days[0])
+
+    daily_revenue = daily_analytics.values('sale_date').annotate(
+        revenue=Sum('total_selling_price')
+    )
+    
+    revenue_dict = {item['sale_date']: item['revenue'] for item in daily_revenue}
     
     revenue_chart = []
     for d in last_7_days:

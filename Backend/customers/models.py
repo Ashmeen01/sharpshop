@@ -241,6 +241,7 @@ class Sale(models.Model):
                     self.refresh_from_db()
             
             # Update most sold daily analytics
+            self.refresh_from_db()
             from inventory.services import update_most_sold_daily
             update_most_sold_daily(self)
             

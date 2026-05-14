@@ -9,11 +9,13 @@ urlpatterns = [
     # Suppliers
     path('list/', views.SupplierListCreateView.as_view(), name='supplier-list'),
     path('list/<int:pk>/', views.SupplierDetailView.as_view(), name='supplier-detail'),
+    path('list/<int:supplier_id>/statement/', views.generate_supplier_statement_pdf, name='supplier-statement'),
     path('ledger/<int:supplier_id>/', views.SupplierLedgerView.as_view(), name='supplier-ledger'),
 
     # Purchases
     path('purchases/', views.PurchaseListCreateView.as_view(), name='purchase-list'),
     path('purchases/<int:pk>/', views.PurchaseDetailView.as_view(), name='purchase-detail'),
+    path('purchases/<int:purchase_id>/pdf/', views.generate_purchase_details_pdf, name='purchase-pdf'),
 
     # Supplier Payments
     path('payments/', views.SupplierPaymentListCreateView.as_view(), name='supplier-payment-list'),

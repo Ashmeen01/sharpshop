@@ -70,7 +70,7 @@ def create_product(request):
                     result = cloudinary.uploader.upload(video, resource_type="video", end_offset="30.0", folder="products/videos/")
                     ProductVideo.objects.create(product=product, video=result['secure_url'])
                 except Exception as e:
-                    print(f"Error uploading video: {e}")
+                    pass
             
         return Response(ProductSerializer(product).data, status=status.HTTP_201_CREATED)
     
@@ -122,7 +122,7 @@ def update_product(request, product_id):
                     result = cloudinary.uploader.upload(video, resource_type="video", end_offset="30.0", folder="products/videos/")
                     ProductVideo.objects.create(product=product, video=result['secure_url'])
                 except Exception as e:
-                    print(f"Error uploading video: {e}")
+                    pass
                         
         return Response(ProductSerializer(product).data, status=status.HTTP_200_OK)
     
@@ -265,16 +265,23 @@ def list_my_reviewed_products(request):
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def in_stock_products(request):
-    """Return only products with stock > 0 for the current vendor."""
+    """Return only products with stock > 0, price > 0, and a cost history for the current vendor."""
     from inventory.views import get_vendor
+    from django.db.models import Q
     vendor = get_vendor(request.user)
     
+    # Base filter for valid stock and price
+    base_filter = Q(quantity__gt=0) & Q(price__gt=0)
+    # Must have at least one purchase or production to derive a cost price
+    cost_history_filter = Q(purchase_items__isnull=False) | Q(production_runs__isnull=False)
+    
     if request.user.is_staff:
-        products = Product.objects.filter(quantity__gt=0)
+        # For staff, we still filter for validity
+        products = Product.objects.filter(base_filter & cost_history_filter).distinct()
     else:
         if not vendor:
             return Response({'error': 'Vendor profile required'}, status=403)
-        products = Product.objects.filter(vendor=vendor, quantity__gt=0)
+        products = Product.objects.filter(Q(vendor=vendor) & base_filter & cost_history_filter).distinct()
         
     serializer = ProductSerializer(products, many=True)
     return Response(serializer.data)

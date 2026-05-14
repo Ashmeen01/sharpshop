@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { apiCall } from '@/lib/api';
 import { toast } from 'sonner';
@@ -16,6 +16,7 @@ interface SoldItem {
   total_discount: string;
   total_margin: string;
   sale_date: string;
+  last_sale?: string;
 }
 
 export default function MostSoldItem() {
@@ -26,7 +27,7 @@ export default function MostSoldItem() {
   const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const fetchAnalytics = async () => {
+  const fetchAnalytics = useCallback(async () => {
     setLoading(true);
     try {
       const url = `/inventory/most-sold/?start_date=${startDate}&end_date=${endDate}&search=${searchQuery}`;
@@ -45,11 +46,34 @@ export default function MostSoldItem() {
     } finally {
       setLoading(false);
     }
+  }, [startDate, endDate, searchQuery]);
+
+  const handleExportReport = async () => {
+    try {
+      const token = sessionStorage.getItem('access_token');
+      const response = await fetch(`/api/inventory/most-sold/pdf/`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!response.ok) throw new Error('Failed to generate inventory report');
+      
+      const blob = await response.blob();
+      const pdfBlob = new Blob([blob], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(pdfBlob);
+      
+      const newTab = window.open(url, '_blank');
+      if (!newTab) {
+        toast.error('Pop-up blocked. Please allow pop-ups for this site.');
+      }
+      
+      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
+    } catch (err: unknown) {
+      toast.error('Failed to generate report');
+    }
   };
 
   useEffect(() => {
     fetchAnalytics();
-  }, []);
+  }, [fetchAnalytics]);
 
   const safeItems = Array.isArray(items) ? items : [];
   const ITEMS_PER_PAGE = 20;
@@ -65,21 +89,34 @@ export default function MostSoldItem() {
     margin: acc.margin + parseFloat(curr.total_margin || '0')
   }), { qty: 0, cost: 0, selling: 0, discount: 0, margin: 0 });
 
+  const formatLastSale = (isoStr?: string) => {
+    if (!isoStr) return '-';
+    try {
+      const d = new Date(isoStr);
+      const now = new Date();
+      if (d.toDateString() === now.toDateString()) {
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+      return d.toLocaleDateString([], { day: '2-digit', month: 'short' });
+    } catch (e) {
+      return '-';
+    }
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-[1400px] mx-auto p-4 md:p-0">
       {/* PROFESSIONAL HEADER SECTION */}
-      <div className="flex flex-col items-center justify-center space-y-4 pt-4">
-        <a 
-          href="#" 
-          target="_blank" 
-          rel="noopener noreferrer"
-          className="group hover:scale-105 transition-all duration-300 text-center cursor-pointer"
-        >
-          <h1 className="text-3xl font-light text-slate-800 tracking-tight group-hover:text-primary transition-colors">Most Sold Items</h1>
-          <p className="text-[10px] font-black text-primary/40 uppercase tracking-[0.2em] opacity-0 group-hover:opacity-100 transition-all mt-1">Export PDF Report</p>
-        </a>
-        <div className="h-[1px] w-full max-w-[600px] bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
-      </div>
+        <div className="flex flex-col items-center gap-2">
+          <h1 className="text-3xl font-light text-slate-800 tracking-tight">Most Sold Items</h1>
+          <Button 
+            variant="ghost" 
+            size="sm"
+            onClick={handleExportReport}
+            className="h-7 px-4 text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:bg-primary/5 rounded-full border border-primary/10 transition-all"
+          >
+            Export PDF Report
+          </Button>
+        </div>
 
       <div className="w-full space-y-4">
         <Card className="border-slate-200 shadow-xl shadow-slate-200/50 overflow-hidden rounded-xl bg-white">
@@ -176,7 +213,7 @@ export default function MostSoldItem() {
                     <TableHead className="text-[11px] font-semibold text-black h-11 px-3 border-r border-slate-100 uppercase">Product Name</TableHead>
                     <TableHead className="text-[11px] font-semibold text-black h-11 px-3 border-r border-slate-100 text-left uppercase">Qty Sold</TableHead>
                     <TableHead className="text-[11px] font-semibold text-black h-11 px-3 border-r border-slate-100 text-left uppercase">Total Cost</TableHead>
-                    <TableHead className="text-[11px] font-semibold text-black h-11 px-3 border-r border-slate-100 text-left uppercase">Total Selling</TableHead>
+                    <TableHead className="text-[11px] font-semibold text-black h-11 px-3 border-r border-slate-100 text-left uppercase">Total Sales</TableHead>
                     <TableHead className="text-[11px] font-semibold text-black h-11 px-3 border-r border-slate-100 text-left uppercase">Discount</TableHead>
                     <TableHead className="text-[11px] font-semibold text-black h-11 px-3 border-r border-slate-100 text-left uppercase">Margin</TableHead>
                     <TableHead className="text-[11px] font-semibold text-black h-11 px-3 text-center uppercase">Last Sale</TableHead>
@@ -185,7 +222,7 @@ export default function MostSoldItem() {
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-20">
+                      <TableCell colSpan={8} className="text-center py-20">
                         <div className="flex flex-col items-center gap-3">
                           <Loader2 className="h-6 w-6 animate-spin text-primary opacity-50" />
                           <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">Processing Data...</span>
@@ -194,7 +231,7 @@ export default function MostSoldItem() {
                     </TableRow>
                   ) : paginated.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-20">
+                      <TableCell colSpan={8} className="text-center py-20">
                         <div className="flex flex-col items-center gap-2">
                           <Package className="h-10 w-10 text-slate-100" />
                           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">No records found</span>
@@ -226,7 +263,7 @@ export default function MostSoldItem() {
                             ₦{parseFloat(item.total_margin || '0').toLocaleString(undefined, { minimumFractionDigits: 2 })}
                           </TableCell>
                           <TableCell className="px-3 py-3 text-black text-xs text-center italic font-normal">
-                            {item.sale_date}
+                            {formatLastSale(item.last_sale)}
                           </TableCell>
                         </TableRow>
                       );

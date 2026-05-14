@@ -37,6 +37,7 @@ class Product(models.Model):
     price = models.DecimalField(max_digits=12, decimal_places=2)
     # Managed by Batch system in 'inventory'
     quantity = models.PositiveIntegerField(default=0)
+    reorder_level = models.PositiveIntegerField(default=10)
     discount_percentage = models.PositiveIntegerField(default=0)
     is_master_visible = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)

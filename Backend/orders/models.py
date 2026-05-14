@@ -60,6 +60,10 @@ class Order(models.Model):
                             quantity=item.quantity,
                             reference_id=f"Order-{self.id}"
                         )
+            
+            # Update Daily Analytics
+            from inventory.services import update_most_sold_daily
+            update_most_sold_daily(self)
 
 
 class OrderItem(models.Model):
