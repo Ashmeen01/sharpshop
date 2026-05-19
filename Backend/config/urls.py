@@ -34,6 +34,7 @@ urlpatterns = [
     path('api/production/', include('production.urls')),
     path('api/reports/', include('reports.urls')),
     path('api/expenses/', include('expenses.urls')),
+    path('api/loans/', include('loans.urls')),
 ]
 
 if settings.DEBUG:

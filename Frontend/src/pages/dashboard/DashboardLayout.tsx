@@ -510,6 +510,11 @@ export default function DashboardLayout() {
                     <DropdownMenuItem asChild>
                       <Link to="/dashboard/settings" className="cursor-pointer py-2">Account Settings</Link>
                     </DropdownMenuItem>
+                    {(vendorStatus?.shop_exists && !user?.is_staff) && (
+                      <DropdownMenuItem asChild>
+                        <Link to="/dashboard/loans" className="cursor-pointer py-2 text-primary font-medium">Business Loans</Link>
+                      </DropdownMenuItem>
+                    )}
                     {user?.is_vendor && (
                       <DropdownMenuItem asChild>
                         <Link to={`/shop/${vendorStatus.shop_slug || '#'}`} className="cursor-pointer py-2">View Public Shop</Link>

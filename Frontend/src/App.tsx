@@ -64,6 +64,7 @@ import SupplierCreditors from "./pages/dashboard/SupplierCreditors";
 import SupplierDetail from "./pages/dashboard/SupplierDetail";
 import Production from "./pages/dashboard/Production";
 import ExpenseCategories from "./pages/dashboard/ExpenseCategories";
+import LoansDashboard from "./pages/dashboard/loans/LoansDashboard";
 
 // Admin Dashboard (Legacy/Reference)
 import AdminShops from "./pages/admin/AdminShops";
@@ -146,6 +147,7 @@ const App = () => (
                       <Route path="supplier-creditors" element={<SupplierCreditors />} />
                       <Route path="expense-categories" element={<ExpenseCategories />} />
                       <Route path="production" element={<Production />} />
+                      <Route path="loans" element={<LoansDashboard />} />
                     </Route>
 
                     {/* Admin Specific Routes (Unified) */}

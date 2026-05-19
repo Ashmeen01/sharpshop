@@ -589,8 +589,8 @@ def generate_payment_receipt(request, payment_id):
     customer = payment.customer
 
     buffer = io.BytesIO()
+    height = 135 * mm  # Increased fixed height for payment receipt
     width = 80 * mm
-    height = 200 * mm
     c = canvas.Canvas(buffer, pagesize=(width, height))
     c.setTitle(f"Receipt - {customer.first_name} {customer.last_name}")
     
@@ -602,43 +602,122 @@ def generate_payment_receipt(request, payment_id):
     if payment.created_by:
         staff_name = getattr(payment.created_by, 'full_name', '') or payment.created_by.email
         
-    y = draw_header_and_footer(c, vendor, "PAYMENT RECEIPT", payment.reference_no, payment.created_at, customer, method_name, staff_name, y, center_x, width)
-    
-    # Gray Box for amounts
-    box_height = 25 * mm
-    c.setFillColorRGB(0.96, 0.96, 0.96)
-    c.rect(5*mm, y - box_height + 4*mm, 70*mm, box_height, stroke=0, fill=1)
-    
+    # --- HEADER ---
+    store_name = vendor.business_name
+    try:
+        if hasattr(vendor, 'shop') and vendor.shop.shop_name:
+            store_name = vendor.shop.shop_name
+    except:
+        pass
+
+    brand_color = HexColor('#042D53')
+    c.setFillColor(brand_color)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawCentredString(center_x, y, store_name.upper()[:30])
     c.setFillColorRGB(0, 0, 0)
-    
-    value_x = 42 * mm
-    
-    # Row 1: Amount Paid
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawString(8*mm, y, "Amount Paid:")
-    c.setFont("Helvetica", 8.5)
-    c.drawRightString(72*mm, y, format_currency(payment.amount))
     y -= 5 * mm
+    
+    c.setFont("Helvetica", 10)
+    address = vendor.address or "No Address Provided"
+    lines = textwrap.wrap(address, width=35)
+    for line in lines:
+        c.drawCentredString(center_x, y, line)
+        y -= 4 * mm
+
+    phone = vendor.phone or "No Phone Provided"
+    c.drawCentredString(center_x, y, f"{phone}")
+    y -= 4 * mm
+    
+    # Dashed line
+    c.setLineWidth(0.5)
+    c.setDash(2, 2)
+    c.line(2*mm, y, 78*mm, y)
+    c.setDash()
+    y -= 6 * mm
+    
+    # --- CUSTOMER INFO ---
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(4*mm, y, "Customer:")
+    c.setFont("Helvetica", 10)
+    c.drawString(24*mm, y, customer.get_full_name() or "Regular Customer")
+    y -= 5 * mm
+    
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(4*mm, y, "Phone:")
+    c.setFont("Helvetica", 10)
+    c.drawString(24*mm, y, customer.phone_no or "00000000000")
+    y -= 8 * mm
+    
+    # --- RECEIPT INFO ---
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(4*mm, y, "Receipt No:")
+    c.setFont("Helvetica", 10)
+    c.drawString(24*mm, y, str(payment.reference_no))
+    y -= 5 * mm
+    
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(4*mm, y, "Date:")
+    c.setFont("Helvetica", 10)
+    c.drawString(24*mm, y, payment.created_at.strftime('%d-%b-%Y'))
+    y -= 5 * mm
+    
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(4*mm, y, "Method:")
+    c.setFont("Helvetica", 10)
+    c.drawString(24*mm, y, method_name.title())
+    y -= 5 * mm
+    
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(4*mm, y, "Staff:")
+    c.setFont("Helvetica", 10)
+    c.drawString(24*mm, y, staff_name.title())
+    y -= 6 * mm
+    
+    # --- PAYMENT DETAILS ---
+    box_height = 20 * mm
+    y -= box_height
+    box_startY = y
+    box_startX = 4 * mm
+    box_endX = 76 * mm
+    
+    c.setDash() # solid line
+    c.rect(box_startX, box_startY, box_endX - box_startX, box_height, stroke=1, fill=0)
+    
+    text_y = box_startY + box_height - 6 * mm
+    c.setFillColor(brand_color)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(box_startX + 2*mm, text_y, "Amount Paid:")
+    c.setFont("Helvetica-Bold", 10)
+    c.drawRightString(box_endX - 2*mm, text_y, format_currency(payment.amount).replace('N', ''))
+    c.setFillColorRGB(0, 0, 0)
     
     latest_ledger = CustomerLedger.objects.filter(customer=customer).order_by('-id').first()
     balance = latest_ledger.balance_after if latest_ledger else 0
     previous_due = float(balance) + float(payment.amount)
     
-    # Row 2: Previous Due
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawString(8*mm, y, "Previous Due:")
-    c.setFont("Helvetica", 8.5)
-    c.drawRightString(72*mm, y, format_currency(previous_due))
-    y -= 5 * mm
+    text_y -= 6 * mm
+    c.setFont("Helvetica", 9)
+    c.drawString(box_startX + 2*mm, text_y, "Previous Due:")
+    c.drawRightString(box_endX - 2*mm, text_y, format_currency(previous_due).replace('N', ''))
     
-    # Row 3: Balance
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawString(8*mm, y, "Balance:")
-    c.setFont("Helvetica", 8.5)
-    c.drawRightString(72*mm, y, format_currency(balance))
-    y -= 10 * mm
+    text_y -= 6 * mm
+    c.setFont("Helvetica", 9)
+    c.drawString(box_startX + 2*mm, text_y, "New Balance:")
+    c.drawRightString(box_endX - 2*mm, text_y, format_currency(balance).replace('N', ''))
     
-    draw_footer_details(c, y, center_x)
+    # --- SIGNATURE ---
+    y -= 12 * mm
+    c.setFont("Helvetica", 10)
+    c.drawString(4*mm, y, "Signature:")
+    c.line(24*mm, y, 76*mm, y)
+    
+    # --- FOOTER ---
+    footer_y = 5 * mm
+    c.setFillColor(brand_color)
+    c.setFont("Helvetica-Oblique", 7)
+    c.drawString(4*mm, footer_y, "Kymetra Innovations")
+    c.setFillColorRGB(0, 0, 0)
+    c.drawRightString(76*mm, footer_y, "08035932192")
     
     c.showPage()
     c.save()
@@ -661,7 +740,8 @@ def generate_invoice_receipt(request, sale_id):
 
     buffer = io.BytesIO()
     items_count = sale.items.count()
-    height = (230 + (items_count * 5)) * mm
+    # Increased height multiplier to add a small margin
+    height = (135 + (items_count * 10)) * mm
     width = 80 * mm
     c = canvas.Canvas(buffer, pagesize=(width, height))
     c.setTitle(f"Invoice - {customer.get_full_name()}")
@@ -669,86 +749,170 @@ def generate_invoice_receipt(request, sale_id):
     y = height - 10 * mm
     center_x = width / 2.0
     
-    method_name = getattr(sale.account_type, 'name', "Cash")
     staff_name = "System"
     if sale.created_by:
         staff_name = getattr(sale.created_by, 'full_name', '') or sale.created_by.email
-
-    y = draw_header_and_footer(c, vendor, "SALES INVOICE", sale.invoice_no, sale.created_at, customer, method_name, staff_name, y, center_x, width)
-    
-    # Items Table Header
-    c.setFont("Helvetica-Bold", 7)
-    c.drawString(5*mm, y, "SN")
-    c.drawString(12*mm, y, "Item")
-    c.drawString(45*mm, y, "Qty")
-    c.drawString(52*mm, y, "Price")
-    c.drawRightString(75*mm, y, "Total")
-    
-    y -= 2 * mm
-    c.setDash(1, 1)
-    c.line(5*mm, y, 75*mm, y)
-    c.setDash()
-    
-    c.setFont("Helvetica", 7)
-    for idx, item in enumerate(sale.items.all(), 1):
-        y -= 4 * mm
-        c.drawString(5*mm, y, str(idx))
-        prod_name = item.product_id.name if item.product_id else "Unknown"
-        c.drawString(12*mm, y, prod_name[:20])
-        c.drawString(45*mm, y, f"{item.quantity:g}")
-        c.drawString(52*mm, y, format_currency(item.unit_price).replace('N', ''))
-        c.drawRightString(75*mm, y, format_currency(item.subtotal).replace('N', ''))
         
-    y -= 4 * mm
-    c.setDash(1, 1)
-    c.line(5*mm, y, 75*mm, y)
-    c.setDash()
-    y -= 4 * mm
-    
-    # Gray Box for Totals
-    box_height = 30 * mm
-    c.setFillColorRGB(0.96, 0.96, 0.96)
-    c.rect(5*mm, y - box_height + 4*mm, 70*mm, box_height, stroke=0, fill=1)
-    
+    # --- HEADER ---
+    store_name = vendor.business_name
+    try:
+        if hasattr(vendor, 'shop') and vendor.shop.shop_name:
+            store_name = vendor.shop.shop_name
+    except:
+        pass
+
+    brand_color = HexColor('#042D53')
+    c.setFillColor(brand_color)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawCentredString(center_x, y, store_name.upper()[:30])
     c.setFillColorRGB(0, 0, 0)
-    
-    value_x = 42 * mm
-    
-    # Row 1: Sub Total and Discount
-    c.setFont("Helvetica-Bold", 8)
-    c.drawString(8*mm, y, "Sub Total:")
-    c.setFont("Helvetica", 8)
-    c.drawString(25*mm, y, format_currency(sale.total_amount))
-    c.setFont("Helvetica-Bold", 8)
-    c.drawString(42*mm, y, "Discount:")
-    c.setFont("Helvetica", 8)
-    c.drawString(58*mm, y, format_currency(sale.discount))
     y -= 5 * mm
     
-    # Calculate grand total
-    grand_total = float(sale.total_amount) - float(sale.discount)
+    c.setFont("Helvetica", 10)
+    address = vendor.address or "No Address Provided"
+    lines = textwrap.wrap(address, width=35)
+    for line in lines:
+        c.drawCentredString(center_x, y, line)
+        y -= 4 * mm
+
+    phone = vendor.phone or "No Phone Provided"
+    c.drawCentredString(center_x, y, f"{phone}")
+    y -= 4 * mm
     
-    # Row 2: Grand Total and Paid Amount
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawString(8*mm, y, "Grand Total:")
-    c.setFont("Helvetica", 8.5)
-    c.drawString(28*mm, y, format_currency(grand_total))
-    c.setFont("Helvetica-Bold", 8)
-    c.drawString(42*mm, y, "Paid Amount:")
-    c.setFont("Helvetica", 8)
-    c.drawString(62*mm, y, format_currency(sale.amount_paid))
+    # Dashed line
+    c.setLineWidth(0.5)
+    c.setDash(2, 2)
+    c.line(2*mm, y, 78*mm, y)
+    c.setDash()
     y -= 6 * mm
     
-    # Row 3: Balance (from right)
-    c.setFont("Helvetica-Bold", 8.5)
-    last_ledger = CustomerLedger.objects.filter(customer=customer).order_by('-id').first()
-    cust_bal = last_ledger.balance_after if last_ledger else 0.00
-    c.drawString(42*mm, y, "Balance:")
-    c.setFont("Helvetica", 8.5)
-    c.drawRightString(72*mm, y, format_currency(cust_bal))
-    y -= 10 * mm
+    # --- CUSTOMER INFO ---
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(4*mm, y, "Customer:")
+    c.setFont("Helvetica", 10)
+    c.drawString(24*mm, y, customer.get_full_name() or "Regular Customer")
+    y -= 5 * mm
     
-    draw_footer_details(c, y, center_x)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(4*mm, y, "Phone:")
+    c.setFont("Helvetica", 10)
+    c.drawString(24*mm, y, customer.phone_no or "00000000000")
+    y -= 8 * mm
+    
+    # --- INVOICE INFO ---
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(4*mm, y, "Invoice:")
+    c.setFont("Helvetica", 10)
+    c.drawString(24*mm, y, f"#{sale.invoice_no}")
+    y -= 5 * mm
+    
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(4*mm, y, "Date:")
+    c.setFont("Helvetica", 10)
+    c.drawString(24*mm, y, sale.created_at.strftime('%d-%b-%Y'))
+    y -= 5 * mm
+    
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(4*mm, y, "Staff:")
+    c.setFont("Helvetica", 10)
+    c.drawString(24*mm, y, staff_name.title())
+    y -= 6 * mm
+    
+    # --- ITEMS TABLE ---
+    col_x = [2*mm, 8*mm, 42*mm, 54*mm, 62*mm, 78*mm]
+    
+    # Top line
+    c.setLineWidth(0.5)
+    c.line(col_x[0], y, col_x[5], y)
+    y -= 5 * mm
+    
+    c.setFillColor(brand_color)
+    c.setFont("Helvetica-Bold", 9)
+    c.drawString(col_x[0] + 1*mm, y + 1.5*mm, "#")
+    c.drawString(col_x[1] + 1*mm, y + 1.5*mm, "Item")
+    c.drawString(col_x[2] + 1*mm, y + 1.5*mm, "Rate")
+    c.drawString(col_x[3] + 1*mm, y + 1.5*mm, "Qty")
+    c.drawString(col_x[4] + 1*mm, y + 1.5*mm, "Amount")
+    c.setFillColorRGB(0, 0, 0)
+    
+    # Bottom line
+    c.line(col_x[0], y, col_x[5], y)
+    
+    # Header vertical lines
+    for x in col_x:
+        c.line(x, y + 5*mm, x, y)
+        
+    c.setFont("Helvetica", 9)
+    table_top_y = y
+    
+    for idx, item in enumerate(sale.items.all(), 1):
+        prod_name = item.product_id.name if item.product_id else "Unknown"
+        lines = textwrap.wrap(prod_name, width=16)
+        
+        row_height = max(1, len(lines)) * 4 * mm + 2 * mm
+        y -= row_height
+        
+        # text
+        c.drawString(col_x[0] + 1*mm, y + row_height - 4*mm, str(idx))
+        
+        text_y = y + row_height - 4*mm
+        for line in lines:
+            c.drawString(col_x[1] + 1*mm, text_y, line)
+            text_y -= 4 * mm
+            
+        rate_str = f"{float(item.unit_price):,.0f}"
+        qty_str = f"{item.quantity:g}"
+        amt_str = f"{float(item.subtotal):,.0f}"
+        
+        c.drawString(col_x[2] + 1*mm, y + row_height - 4*mm, rate_str)
+        c.drawString(col_x[3] + 1*mm, y + row_height - 4*mm, qty_str)
+        c.drawString(col_x[4] + 1*mm, y + row_height - 4*mm, amt_str)
+        
+        # Row bottom line
+        c.line(col_x[0], y, col_x[5], y)
+
+    # Draw vertical lines for the table body
+    for x in col_x:
+        c.line(x, table_top_y, x, y)
+        
+    y -= 2 * mm
+    
+    # --- TOTAL BOX ---
+    total_y = y - 6 * mm
+    box_startX = 28 * mm
+    box_endX = col_x[5] # 78 * mm
+    c.rect(box_startX, total_y, box_endX - box_startX, 6 * mm, fill=0)
+    
+    c.setFillColor(brand_color)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(box_startX + 2*mm, total_y + 1.5*mm, "Total")
+    
+    # Divider before N (aligns with Qty column start)
+    div1_x = col_x[3] # 54 * mm
+    c.line(div1_x, total_y, div1_x, total_y + 6*mm)
+    c.drawString(div1_x + 2*mm, total_y + 1.5*mm, "N")
+    
+    # Divider before amount (aligns with Amount column start)
+    div2_x = col_x[4] # 62 * mm
+    c.line(div2_x, total_y, div2_x, total_y + 6*mm)
+    c.drawString(div2_x + 1*mm, total_y + 1.5*mm, f"{float(sale.total_amount):,.0f}")
+    c.setFillColorRGB(0, 0, 0)
+    
+    # --- SIGNATURE ---
+    sig_y = total_y - 12 * mm
+    c.setFont("Helvetica", 10)
+    c.drawString(4*mm, sig_y, "Signature:")
+    c.setDash()
+    c.setLineWidth(0.5)
+    c.line(24*mm, sig_y, 76*mm, sig_y)
+    
+    # --- FOOTER ---
+    footer_y = 5 * mm
+    c.setFillColor(brand_color)
+    c.setFont("Helvetica-Oblique", 7)
+    c.drawString(4*mm, footer_y, "Kymetra Innovations")
+    c.setFillColorRGB(0, 0, 0)
+    c.drawRightString(76*mm, footer_y, "08035932192")
     
     c.showPage()
     c.save()
