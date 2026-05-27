@@ -41,6 +41,8 @@ interface Purchase {
   created_at: string;
   store_name?: string;
   supplier_invoice_no?: string;
+  staff_full_name?: string;
+  supplier_business_name?: string;
   items: PurchaseItem[];
 }
 
@@ -180,7 +182,7 @@ export default function PurchaseDetail() {
               Purchase Information
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-5 grid grid-cols-2 gap-y-6">
+          <CardContent className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-y-6">
             <div className="space-y-1">
               <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Date Recorded</p>
               <div className="flex items-center gap-2 text-slate-700">
@@ -251,8 +253,9 @@ export default function PurchaseDetail() {
             Purchase Items
           </CardTitle>
         </CardHeader>
-        <CardContent className="p-0 overflow-y-auto max-h-[400px]">
-          <Table>
+        <CardContent className="p-0 overflow-auto max-h-[400px]">
+          <div className="overflow-x-auto w-full">
+<Table>
             <TableHeader className="bg-slate-50">
               <TableRow className="border-b border-slate-100">
                 <TableHead className="w-12 text-center text-[9px] font-bold text-slate-400 uppercase h-10">#</TableHead>
@@ -266,7 +269,7 @@ export default function PurchaseDetail() {
               {purchase.items?.map((item, index) => (
                 <TableRow key={item.id} className="border-b border-slate-50">
                   <TableCell className="text-center text-[10px] text-slate-400">{index + 1}</TableCell>
-                  <TableCell className="text-xs font-normal text-slate-700 capitalize">{item.item_name}</TableCell>
+                  <TableCell className="text-xs font-normal text-slate-700">{item.item_name}</TableCell>
                   <TableCell className="text-xs font-medium text-slate-900">₦{parseFloat(item.unit_cost).toLocaleString()}</TableCell>
                   <TableCell>
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-slate-100 text-[10px] font-normal text-slate-600">
@@ -288,6 +291,7 @@ export default function PurchaseDetail() {
               </TableRow>
             </TableFooter>
           </Table>
+</div>
         </CardContent>
       </Card>
     </div>

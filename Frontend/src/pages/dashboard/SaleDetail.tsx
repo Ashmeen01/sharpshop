@@ -235,7 +235,7 @@ export default function SaleDetail() {
               Order Information
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-5 grid grid-cols-2 gap-y-6">
+          <CardContent className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-y-6">
             <div className="space-y-1">
               <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Date Created</p>
               <div className="flex items-center gap-2 text-slate-700">
@@ -299,8 +299,9 @@ export default function SaleDetail() {
             Order Items
           </CardTitle>
         </CardHeader>
-        <CardContent className="p-0 overflow-y-auto max-h-[400px]">
-          <Table>
+        <CardContent className="p-0 overflow-auto max-h-[400px]">
+          <div className="overflow-x-auto w-full">
+<Table>
             <TableHeader className="bg-slate-50">
               <TableRow className="border-b border-slate-100">
                 <TableHead className="w-12 text-center text-[9px] font-bold text-slate-400 uppercase h-10">#</TableHead>
@@ -364,6 +365,7 @@ export default function SaleDetail() {
               )}
             </TableFooter>
           </Table>
+</div>
         </CardContent>
       </Card>
 
@@ -375,8 +377,9 @@ export default function SaleDetail() {
                 Payment History
               </CardTitle>
             </CardHeader>
-        <CardContent className="p-0 overflow-y-auto max-h-[400px]">
-          <Table>
+        <CardContent className="p-0 overflow-auto max-h-[400px]">
+          <div className="overflow-x-auto w-full">
+<Table>
             <TableHeader className="bg-slate-100/50">
               <TableRow className="border-b border-slate-200 hover:bg-transparent">
                 <TableHead className="text-[9px] font-bold text-slate-500 uppercase tracking-widest h-10 px-6">Date</TableHead>
@@ -459,6 +462,7 @@ export default function SaleDetail() {
               )}
             </TableBody>
           </Table>
+</div>
 
           {/* Pagination */}
           {totalPaymentPages > 1 && (

@@ -19,6 +19,7 @@ import Cart from "./pages/Cart";
 import Checkout from "./pages/Checkout";
 import Shops from "./pages/Shops";
 import SubShop from "./pages/SubShop";
+import SubShopProduct from "./pages/SubShopProduct";
 import Deals from "./pages/Deals";
 import Search from "./pages/Search";
 import Pricing from "./pages/Pricing";
@@ -52,6 +53,7 @@ import Billing from "./pages/dashboard/Billing";
 import SaleDetail from "./pages/dashboard/SaleDetail";
 import Items from "./pages/dashboard/Items";
 import NewItem from "./pages/dashboard/NewItem";
+import EditItem from "./pages/dashboard/EditItem";
 import InventoryCategories from "./pages/dashboard/InventoryCategories";
 import Profit from "./pages/dashboard/Profit";
 import MostSoldItem from "./pages/dashboard/MostSoldItem";
@@ -105,6 +107,7 @@ const App = () => (
                     <Route path="/terms" element={<Terms />} />
                     <Route path="/privacy" element={<Privacy />} />
                     <Route path="/shop/:shopId" element={<SubShop />} />
+                    <Route path="/shop/:shopId/product/:id" element={<SubShopProduct />} />
                     <Route path="/my-orders" element={<MyOrders />} />
                     <Route path="/payment/verify/:reference" element={<PaymentVerify />} />
 
@@ -118,6 +121,7 @@ const App = () => (
                       <Route path="shelves/items/:id/history" element={<ShelfItemHistory />} />
                       <Route path="items" element={<Items />} />
                       <Route path="items/new" element={<NewItem />} />
+                      <Route path="items/edit/:id" element={<EditItem />} />
                       <Route path="inventory-categories" element={<InventoryCategories />} />
                       <Route path="profit" element={<Profit />} />
                       <Route path="most-sold-items" element={<MostSoldItem />} />

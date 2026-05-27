@@ -250,6 +250,7 @@ export default function SubShop() {
                     image={typeof product.images[0] === 'string' ? product.images[0] : product.images[0]?.image}
                     vendorId={shop.id.toString()}
                     vendorName={shop.name}
+                    shopSlug={shopId}
                     showCart={true}
                   />
                 ))

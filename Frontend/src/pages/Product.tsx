@@ -111,7 +111,7 @@ function ReviewCard({ review }: { review: Review }) {
   );
 }
 
-export default function Product() {
+export default function Product({ hideNavs = false, backLink = '/' }: { hideNavs?: boolean, backLink?: string } = {}) {
   const { id } = useParams();
   const [product, setProduct] = useState<ProductType | null>(null);
   const [relatedProducts, setRelatedProducts] = useState<ProductType[]>([]);
@@ -236,11 +236,11 @@ export default function Product() {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col">
-        <MasterNavbar />
+        {!hideNavs && <MasterNavbar />}
         <main className="flex-1 bg-secondary/20 flex items-center justify-center">
           <Skeleton className="h-[600px] w-full max-w-5xl rounded-2xl" />
         </main>
-        <Footer />
+        {!hideNavs && <Footer />}
       </div>
     );
   }
@@ -248,14 +248,14 @@ export default function Product() {
   if (!product) {
     return (
       <div className="min-h-screen flex flex-col">
-        <MasterNavbar />
+        {!hideNavs && <MasterNavbar />}
         <main className="flex-1 flex flex-col items-center justify-center p-8">
           <h2 className="text-2xl font-bold mb-4">Product not found</h2>
           <Link to="/">
             <Button>Back to Marketplace</Button>
           </Link>
         </main>
-        <Footer />
+        {!hideNavs && <Footer />}
       </div>
     );
   }
@@ -317,10 +317,10 @@ export default function Product() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <MasterNavbar />
+      {!hideNavs && <MasterNavbar />}
       <main className="flex-1 bg-secondary/20">
         <div className="container-main py-8">
-          <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6">
+          <Link to={backLink} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6">
             <ArrowLeft className="h-4 w-4" />
             Back to products
           </Link>
@@ -512,7 +512,7 @@ export default function Product() {
               </div>
 
               {/* Actions */}
-              <div className="flex gap-3 mb-8">
+              <div className="flex flex-wrap sm:flex-nowrap gap-3 mb-8">
                 <Button 
                   size="lg" 
                   className={`flex-1 transition-all duration-300 ${isAdded ? 'bg-success hover:bg-success text-white' : ''}`} 
@@ -558,13 +558,15 @@ export default function Product() {
           </div>
 
           {/* Tabs */}
-          <div className="mt-12">
+          <div className="mt-12 overflow-hidden w-full">
             <Tabs defaultValue="reviews">
-              <TabsList>
-                <TabsTrigger value="features">Features</TabsTrigger>
-                <TabsTrigger value="reviews">Reviews ({product.reviews?.length || 0})</TabsTrigger>
-                <TabsTrigger value="shipping">Shipping</TabsTrigger>
-              </TabsList>
+              <div className="w-full overflow-x-auto pb-2 -mb-2">
+                <TabsList className="min-w-max w-full justify-start sm:w-auto">
+                  <TabsTrigger value="features">Features</TabsTrigger>
+                  <TabsTrigger value="reviews">Reviews ({product.reviews?.length || 0})</TabsTrigger>
+                  <TabsTrigger value="shipping">Shipping</TabsTrigger>
+                </TabsList>
+              </div>
               <TabsContent value="features" className="mt-6">
                 <div className="bg-card rounded-xl border border-border p-6">
                   <h3 className="font-semibold mb-4">Product Information</h3>
@@ -734,7 +736,7 @@ export default function Product() {
           </div>
         </div>
       </main>
-      <Footer />
+      {!hideNavs && <Footer />}
 
       {/* Video / Presentation Modal */}
       <Dialog open={isVideoModalOpen} onOpenChange={setIsVideoModalOpen}>

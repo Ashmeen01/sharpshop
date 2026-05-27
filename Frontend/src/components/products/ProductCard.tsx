@@ -20,6 +20,7 @@ interface ProductCardProps {
   video?: string; // MP4 URL for future use
   previewImages?: string[]; // Multiple images to cycle through like a gif
   quantity?: number;
+  shopSlug?: string; // If provided, routes to SubMarketplace product page
 }
 
 export function ProductCard({
@@ -35,6 +36,7 @@ export function ProductCard({
   video,
   previewImages,
   quantity,
+  shopSlug,
 }: ProductCardProps) {
   const { addItem } = useCart();
   const [isHovered, setIsHovered] = useState(false);
@@ -96,7 +98,7 @@ export function ProductCard({
 
   return (
     <Card className="group overflow-hidden card-hover border-border/50">
-      <Link to={`/product/${id}`}>
+      <Link to={shopSlug ? `/shop/${shopSlug}/product/${id}` : `/product/${id}`}>
         <div
           className="relative aspect-square overflow-hidden bg-secondary"
           onMouseEnter={() => setIsHovered(true)}
