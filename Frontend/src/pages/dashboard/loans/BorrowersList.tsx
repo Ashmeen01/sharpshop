@@ -103,8 +103,8 @@ const BorrowersList = () => {
         </Dialog>
       </div>
 
-      <div className="rounded-md border bg-white">
-        <Table>
+      <div className="rounded-md border bg-white w-full overflow-x-auto">
+        <Table className="min-w-[700px]">
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>

@@ -46,14 +46,15 @@ export default function Checkout() {
 
   const handleWhatsAppCheckout = () => {
     const itemsList = items.map(item => `• ${item.name} x${item.quantity} - ₦${(item.price * item.quantity).toLocaleString()}`).join('\n');
-    const customerInfo = `\nCustomer: ${formData.firstName} ${formData.lastName}\nPhone: ${formData.phone}\nEmail: ${formData.email}\nAddress: ${formData.address}, ${formData.city}, ${formData.state}`;
+    const addressStr = [formData.address, formData.city, formData.state].filter(Boolean).join(', ') || 'No address provided';
+    const customerInfo = `\nCustomer: ${formData.firstName} ${formData.lastName}\nPhone: ${formData.phone}\nEmail: ${formData.email}\nAddress: ${addressStr}`;
     const message = `Hi! I'd like to place an order:\n\n${itemsList}\n\nTotal: ₦${totalPrice.toLocaleString()}\n${customerInfo}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.firstName || !formData.lastName || !formData.email || !formData.phone || !formData.address) {
+    if (!formData.firstName || !formData.lastName || !formData.email || !formData.phone) {
       toast.error('Please fill in all required fields');
       return;
     }
@@ -63,7 +64,7 @@ export default function Checkout() {
         full_name: `${formData.firstName} ${formData.lastName}`.trim(),
         email: formData.email,
         phone: formData.phone,
-        address: `${formData.address}, ${formData.city}, ${formData.state}`,
+        address: [formData.address, formData.city, formData.state].filter(Boolean).join(', ') || 'No address provided',
         items: items.map(item => ({
           product: item.id,
           quantity: item.quantity,
@@ -154,10 +155,10 @@ export default function Checkout() {
                 <Card>
                   <CardHeader><CardTitle className="text-lg">Delivery Address</CardTitle></CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="space-y-2"><Label htmlFor="address">Street Address *</Label><Input id="address" name="address" value={formData.address} onChange={handleInputChange} required /></div>
+                    <div className="space-y-2"><Label htmlFor="address">Street Address</Label><Input id="address" name="address" value={formData.address} onChange={handleInputChange} /></div>
                     <div className="grid sm:grid-cols-2 gap-4">
-                      <div className="space-y-2"><Label htmlFor="city">City *</Label><Input id="city" name="city" value={formData.city} onChange={handleInputChange} required /></div>
-                      <div className="space-y-2"><Label htmlFor="state">State *</Label><Input id="state" name="state" value={formData.state} onChange={handleInputChange} required /></div>
+                      <div className="space-y-2"><Label htmlFor="city">City</Label><Input id="city" name="city" value={formData.city} onChange={handleInputChange} /></div>
+                      <div className="space-y-2"><Label htmlFor="state">State</Label><Input id="state" name="state" value={formData.state} onChange={handleInputChange} /></div>
                     </div>
                   </CardContent>
                 </Card>

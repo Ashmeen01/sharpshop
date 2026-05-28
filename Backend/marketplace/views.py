@@ -18,7 +18,7 @@ from vendors.models import Vendor
 def public_product_list(request):
     """Public: list products visible in the Master Marketplace."""
     # Only show products explicitly marked for Master Shop visibility
-    products = Product.objects.filter(is_active=True, is_master_visible=True).select_related('vendor', 'category').order_by('-created_at')
+    products = Product.objects.filter(is_active=True, is_master_visible=True, product_type='ecommerce').select_related('vendor', 'category').order_by('-created_at')
 
     category_slug = request.query_params.get('category')
     if category_slug:
@@ -38,7 +38,8 @@ def public_product_list(request):
 
     search = request.query_params.get('search')
     if search:
-        products = products.filter(name__icontains=search)
+        from django.db.models import Q
+        products = products.filter(Q(name__icontains=search) | Q(description__icontains=search))
 
     # Exclude products already in cart (passed as comma-separated IDs)
     exclude_ids = request.query_params.get('exclude_ids')
@@ -69,9 +70,9 @@ def public_product_detail(request, product_id):
     """Public: get details for a specific product by ID or Slug."""
     try:
         if product_id.isdigit():
-            product = get_object_or_404(Product, id=product_id, is_active=True)
+            product = get_object_or_404(Product, id=product_id, is_active=True, product_type='ecommerce')
         else:
-            product = get_object_or_404(Product, slug=product_id, is_active=True)
+            product = get_object_or_404(Product, slug=product_id, is_active=True, product_type='ecommerce')
     except:
         return Response({'error': 'Product not found'}, status=404)
     

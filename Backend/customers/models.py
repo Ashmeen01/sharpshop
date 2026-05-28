@@ -1,6 +1,7 @@
 from django.db import models, transaction
 from django.contrib.auth import get_user_model
 from products.models import Product
+from inventory.models import Item
 from inventory.services import reduce_stock_fifo
 from customers.ledger_service import add_customer_ledger_entry
 from customers.id_generators import generate_next_code
@@ -248,13 +249,12 @@ class Sale(models.Model):
             # Deduct stock for all items in this sale
             from inventory.models import InventoryMovement
             for item in self.items.all():
-                if item.product_id:
-                    # Note: product_id here is the FK object in this model
-                    product_obj = item.product_id
-                    if not InventoryMovement.objects.filter(reference_id=self.invoice_no, product=product_obj, movement_type='sale').exists():
+                if item.item:
+                    item_obj = item.item
+                    if not InventoryMovement.objects.filter(reference_id=self.invoice_no, item=item_obj, movement_type='sale').exists():
                         reduce_stock_fifo(
                             user=self.created_by,
-                            product=product_obj,
+                            item=item_obj,
                             quantity=item.quantity,
                             store_id=self.store_id,
                             reference_id=self.invoice_no
@@ -263,7 +263,7 @@ class Sale(models.Model):
 
 class SaleItem(models.Model):
     sale = models.ForeignKey(Sale, on_delete=models.deletion.CASCADE, related_name="items", db_index=True)
-    product_id = models.ForeignKey(Product, on_delete=models.deletion.SET_NULL, null=True, blank=True, db_index=True)
+    item = models.ForeignKey(Item, on_delete=models.deletion.SET_NULL, null=True, blank=True, db_index=True)
     batch_id = models.PositiveIntegerField(null=True, blank=True, db_index=True)
     quantity = models.DecimalField(max_digits=12, decimal_places=2)
     unit_price = models.DecimalField(max_digits=12, decimal_places=2)
@@ -272,11 +272,11 @@ class SaleItem(models.Model):
     class Meta:
         ordering = ["id"]
         indexes = [
-            models.Index(fields=["sale", "product_id"]),
+            models.Index(fields=["sale", "item"]),
         ]
 
     def __str__(self):
-        return f"{self.product_id.name if self.product_id else 'Unknown'} Qty {self.quantity}"
+        return f"{self.item.name if self.item else 'Unknown'} Qty {self.quantity}"
  
 # ===================================================ACCOUNT TYPE MODEL==================================================>
 class AccountType(models.Model):

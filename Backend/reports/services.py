@@ -4,11 +4,10 @@ from .selectors import (
     get_top_selling_products, get_low_stock_products, get_expired_batches
 )
 from decimal import Decimal
-from inventory.models import ShopSale, ShopSaleItem, InventoryMovement, Batch, MostSoldItemDaily
+from inventory.models import ShopSale, ShopSaleItem, InventoryMovement, Batch, MostSoldItemDaily, Item
 from production.models import Production, ProductionExpense
 from expenses.models import Expense
 from suppliers.models import Purchase, Supplier
-from products.models import Product
 from django.db.models.functions import TruncDate, TruncMonth
 
 class BaseReportService:
@@ -119,7 +118,7 @@ class ProfitReportService(BaseReportService):
 
         # Detailed Product Margins Table
         product_margins = daily_analytics.values(
-            'product__name'
+            'item__name'
         ).annotate(
             qty=Sum('quantity_sold'),
             revenue=Sum('total_selling_price'),
@@ -169,7 +168,7 @@ class InventoryAnalyticsService(BaseReportService):
         expired = get_expired_batches(self.vendor)
         
         # Detailed stock status for table
-        stock_status = Product.objects.filter(vendor=self.vendor).values(
+        stock_status = Item.objects.filter(vendor=self.vendor).values(
             'name', 'quantity', 'reorder_level'
         ).order_by('quantity')
 

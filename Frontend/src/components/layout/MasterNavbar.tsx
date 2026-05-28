@@ -73,7 +73,7 @@ export function MasterNavbar() {
           </Link>
 
           {/* Expanded Search */}
-          <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-2xl">
+          <form onSubmit={handleSearch} className="flex flex-1 max-w-2xl px-2">
             <div className="relative w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -92,7 +92,7 @@ export function MasterNavbar() {
               variant="ghost"
               size="icon"
               onClick={toggleTheme}
-              className="hidden sm:flex"
+              className="flex shrink-0"
             >
               {theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
             </Button>

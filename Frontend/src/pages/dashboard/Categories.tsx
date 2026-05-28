@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Plus, Search, Layers, Edit, Trash2, X, LayoutGrid } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Search, Layers, Edit, Trash2, X, LayoutGrid, ShieldOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -30,7 +31,9 @@ const ITEMS_PER_PAGE = 20;
 
 export default function Categories() {
   const { user } = useAuth();
-  const isStaff = user?.role === 'Staff' || user?.role === 'Admin';
+  const navigate = useNavigate();
+  // Fixed: use is_staff or lowercase 'admin' role (consistent with the rest of the app)
+  const isStaff = !!(user?.is_staff || user?.role === 'admin');
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -57,9 +60,16 @@ export default function Categories() {
     }
   };
 
+  // Guard: redirect non-admin vendors away from this page
   useEffect(() => {
-    fetchCategories();
-  }, []);
+    if (user && !isStaff) {
+      navigate('/dashboard/products', { replace: true });
+    }
+  }, [user, isStaff, navigate]);
+
+  useEffect(() => {
+    if (isStaff) fetchCategories();
+  }, [isStaff]);
 
   const addRow = () => {
     setRows([...rows, { id: crypto.randomUUID(), name: '', description: '' }]);
@@ -335,22 +345,26 @@ export default function Categories() {
                             </Badge>
                           </TableCell>
                           <TableCell className="px-4 py-4 text-center">
-                            <div className="flex items-center justify-center gap-2">
-                              <button
-                                onClick={() => { setEditingCategory(cat); setIsEditOpen(true); }}
-                                className="text-amber-500 hover:text-amber-600 transition-colors p-1.5 hover:bg-amber-50 rounded-full"
-                                title="Edit"
-                              >
-                                <Edit className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteCategory(cat.id)}
-                                className="text-red-500 hover:text-red-600 transition-colors p-1.5 hover:bg-red-50 rounded-full"
-                                title="Delete"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
+                            {isStaff ? (
+                              <div className="flex items-center justify-center gap-2">
+                                <button
+                                  onClick={() => { setEditingCategory(cat); setIsEditOpen(true); }}
+                                  className="text-amber-500 hover:text-amber-600 transition-colors p-1.5 hover:bg-amber-50 rounded-full"
+                                  title="Edit"
+                                >
+                                  <Edit className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteCategory(cat.id)}
+                                  className="text-red-500 hover:text-red-600 transition-colors p-1.5 hover:bg-red-50 rounded-full"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-[10px] text-slate-300">—</span>
+                            )}
                           </TableCell>
                         </TableRow>
                       );

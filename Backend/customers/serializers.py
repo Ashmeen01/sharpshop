@@ -4,6 +4,7 @@ from .models import (
     AccountType, CartSession, CartItem, TruckLoad, PaymentMethod
 )
 from vendors.models import VendorShop
+from inventory.models import Item
 
 class CustomerSerializer(serializers.ModelSerializer):
     name = serializers.SerializerMethodField()
@@ -26,7 +27,8 @@ class CustomerSerializer(serializers.ModelSerializer):
         return float(last_entry.balance_after) if last_entry else 0.0
 
 class SaleItemSerializer(serializers.ModelSerializer):
-    product_name = serializers.CharField(source='product_id.name', read_only=True)
+    product_id = serializers.PrimaryKeyRelatedField(source='item', queryset=Item.objects.all())
+    product_name = serializers.CharField(source='item.name', read_only=True)
     class Meta:
         model = SaleItem
         fields = ['id', 'sale', 'product_id', 'product_name', 'batch_id', 'quantity', 'unit_price', 'subtotal']
@@ -118,17 +120,20 @@ class SaleSerializer(serializers.ModelSerializer):
         if intended_status == 'Confirmed':
             validated_data['status'] = 'Draft'
             
-        with transaction.atomic():
-            sale = Sale.objects.create(**validated_data)
-            
-            for item_data in items_data:
-                SaleItem.objects.create(sale=sale, **item_data)
-            
-            if intended_status == 'Confirmed':
-                sale.status = 'Confirmed'
-                sale.save()
+        try:
+            with transaction.atomic():
+                sale = Sale.objects.create(**validated_data)
                 
-        return sale
+                for item_data in items_data:
+                    SaleItem.objects.create(sale=sale, **item_data)
+                
+                if intended_status == 'Confirmed':
+                    sale.status = 'Confirmed'
+                    sale.save()
+                    
+            return sale
+        except ValueError as e:
+            raise serializers.ValidationError({'detail': str(e)})
 
 class AccountTypeSerializer(serializers.ModelSerializer):
     class Meta:

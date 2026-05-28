@@ -140,6 +140,87 @@ class PurchaseDetailView(generics.RetrieveUpdateDestroyAPIView):
             return Purchase.objects.filter(vendor=vendor)
         return Purchase.objects.none()
 
+    def _reverse_purchase_stock(self, purchase):
+        """Reverse all stock changes from a purchase (delete batches, movements, reduce item qty)."""
+        from django.db import transaction as db_transaction
+        from inventory.models import Batch, InventoryMovement, Item
+
+        with db_transaction.atomic():
+            for pi in purchase.items.filter(item__isnull=False):
+                item = pi.item
+                qty_to_reverse = int(pi.quantity)
+
+                # Delete related inventory movements
+                InventoryMovement.objects.filter(
+                    reference_id=f"PURCH-{purchase.purchase_no}",
+                    item=item,
+                    movement_type='purchase'
+                ).delete()
+
+                # Delete related batches created by this purchase
+                Batch.objects.filter(
+                    item=item,
+                    batch_type='purchase',
+                    batch_no__isnull=False
+                ).filter(
+                    movements__isnull=True  # batches that no longer have movements
+                ).delete()
+
+                # Reduce item quantity (floor to 0)
+                item.refresh_from_db()
+                new_qty = max(0, (item.quantity or 0) - qty_to_reverse)
+                item.quantity = new_qty
+                item.save(update_fields=['quantity'])
+
+            # Add a Void ledger entry if purchase had an inflow ledger entry
+            existing_void = SupplierLedger.objects.filter(
+                supplier=purchase.supplier,
+                transaction_type='Void',
+                reference_id=purchase.id
+            ).exists()
+
+            if not existing_void:
+                existing_purchase_entry = SupplierLedger.objects.filter(
+                    supplier=purchase.supplier,
+                    transaction_type='Purchase',
+                    reference_id=purchase.id
+                ).first()
+
+                if existing_purchase_entry:
+                    last_entry = SupplierLedger.objects.filter(
+                        supplier=purchase.supplier
+                    ).order_by('-id').first()
+                    prev_balance = float(last_entry.balance_after) if last_entry else 0
+                    void_amount = float(existing_purchase_entry.inflow)
+                    new_balance = prev_balance - void_amount
+
+                    SupplierLedger.objects.create(
+                        supplier=purchase.supplier,
+                        transaction_type='Void',
+                        inflow=0,
+                        outflow=void_amount,
+                        balance_after=new_balance,
+                        reference_id=purchase.id,
+                        description=f"Void: Purchase {purchase.purchase_no} deleted/cancelled",
+                    )
+
+    def perform_destroy(self, instance):
+        """Reverse stock and ledger, then delete the purchase."""
+        self._reverse_purchase_stock(instance)
+        instance.delete()
+
+    def partial_update(self, request, *args, **kwargs):
+        """On status → Cancelled, reverse stock and ledger before saving."""
+        instance = self.get_object()
+        new_status = request.data.get('status')
+
+        if new_status == 'Cancelled' and instance.status != 'Cancelled':
+            self._reverse_purchase_stock(instance)
+
+        kwargs['partial'] = True
+        return super().update(request, *args, **kwargs)
+
+
 
 # ========================= SUPPLIER PAYMENT VIEWS =========================
 
@@ -170,6 +251,7 @@ class SupplierPaymentDetailView(generics.RetrieveAPIView):
     queryset = SupplierPayment.objects.all()
     serializer_class = SupplierPaymentSerializer
     permission_classes = [permissions.IsAuthenticated]
+
 
 # ========================= PURCHASE CART VIEWS =========================
 @extend_schema(tags=['Purchase Cart'])
@@ -244,8 +326,8 @@ class PurchaseCartSessionDetailView(generics.RetrieveUpdateDestroyAPIView):
             far_future = today.replace(year=today.year + 10)
 
             for cart_item in cart_session.items.all():
-                if cart_item.product:
-                    product = cart_item.product
+                if cart_item.item:
+                    product = cart_item.item
                     quantity = float(cart_item.quantity)
                     unit_cost = float(cart_item.unit_cost)
                     batch_no_raw = (cart_item.batch_no or '').strip()
@@ -259,7 +341,7 @@ class PurchaseCartSessionDetailView(generics.RetrieveUpdateDestroyAPIView):
 
                     # Create Batch
                     batch = Batch.objects.create(
-                        product=product,
+                        item=product,
                         batch_no=batch_no,
                         batch_type='purchase',
                         quantity_produced=int(quantity),
@@ -274,7 +356,7 @@ class PurchaseCartSessionDetailView(generics.RetrieveUpdateDestroyAPIView):
                         supplier_note += f" — {cart_session.notes}"
 
                     InventoryMovement.objects.create(
-                        product=product,
+                        item=product,
                         batch=batch,
                         vendor=cart_session.vendor,
                         movement_type='purchase',
@@ -289,7 +371,7 @@ class PurchaseCartSessionDetailView(generics.RetrieveUpdateDestroyAPIView):
                     subtotal = quantity * unit_cost
                     PurchaseItem.objects.create(
                         purchase=purchase,
-                        product=product,
+                        item=product,
                         quantity=quantity,
                         unit_cost=unit_cost,
                         subtotal=subtotal
@@ -456,7 +538,7 @@ def generate_supplier_statement_pdf(request, supplier_id):
 
     # Batch-load Purchase / SupplierPayment for staff name lookup
     purchase_ref_ids = [e.reference_id for e in ledger_entries
-                        if e.transaction_type == 'Purchase' and e.reference_id]
+                        if e.transaction_type in ('Purchase', 'Void') and e.reference_id]
     payment_ref_ids = [e.reference_id for e in ledger_entries
                        if e.transaction_type == 'Payment' and e.reference_id]
 
@@ -469,7 +551,7 @@ def generate_supplier_statement_pdf(request, supplier_id):
 
     def _staff(entry):
         try:
-            if entry.transaction_type == 'Purchase':
+            if entry.transaction_type in ('Purchase', 'Void'):
                 obj = purchase_map.get(entry.reference_id)
             else:
                 obj = sup_payment_map.get(entry.reference_id)
@@ -484,13 +566,18 @@ def generate_supplier_statement_pdf(request, supplier_id):
         tt = entry.transaction_type
         rid = entry.reference_id
         if tt == 'Purchase':
-            # Try to get actual purchase_no
             p = purchase_map.get(rid)
-            return p.purchase_no if p else f"PUR-{rid}"
+            return p.purchase_no if p else (f"PUR-{rid}" if rid else 'N/A')
         if tt == 'Payment':
             p = sup_payment_map.get(rid)
-            return p.reference_no if (p and p.reference_no) else f"PAY-{rid}"
-        return f"{tt[:3].upper()}-{rid}"
+            return p.reference_no if (p and p.reference_no) else f"PAY-{rid or 'N/A'}"
+        if tt == 'Void':
+            # Show the purchase_no that was voided
+            p = purchase_map.get(rid)
+            return f"VOID/{p.purchase_no}" if p else f"VOID/{rid or 'N/A'}"
+        if tt == 'Adjustment':
+            return f"ADJ-{rid or 'N/A'}"
+        return f"{tt[:3].upper()}-{rid or 'N/A'}"
 
     nigeria_tz = pytz.timezone('Africa/Lagos')
     from django.utils import timezone as dj_timezone
@@ -562,6 +649,7 @@ def generate_supplier_statement_pdf(request, supplier_id):
 
     total_inflow = Decimal('0.00')
     total_outflow = Decimal('0.00')
+    running_balance = Decimal('0.00')
 
     for i, entry in enumerate(ledger_entries, 1):
         inflow_val = Decimal('0.00')
@@ -571,12 +659,19 @@ def generate_supplier_statement_pdf(request, supplier_id):
             # Goods received from supplier — our debt increases
             inflow_val = entry.inflow or Decimal('0.00')
             total_inflow += inflow_val
-        elif entry.transaction_type == 'Payment':
-            # Cash paid to supplier — our debt decreases
+        elif entry.transaction_type in ('Payment', 'Void'):
+            # Cash paid / purchase voided — our debt decreases
             outflow_val = entry.outflow or Decimal('0.00')
             total_outflow += outflow_val
+        elif entry.transaction_type == 'Adjustment':
+            inflow_val = entry.inflow or Decimal('0.00')
+            outflow_val = entry.outflow or Decimal('0.00')
+            total_inflow += inflow_val
+            total_outflow += outflow_val
 
-        balance_val = entry.balance_after or Decimal('0.00')
+        running_balance += inflow_val - outflow_val
+        balance_val = running_balance
+        balance_str = f"{balance_val:,.2f}"
 
         table_data.append([
             Paragraph(str(i), tc),
@@ -585,10 +680,11 @@ def generate_supplier_statement_pdf(request, supplier_id):
             Paragraph(_staff(entry), tl),
             Paragraph(f"{inflow_val:,.2f}" if inflow_val else '-', tr),
             Paragraph(f"{outflow_val:,.2f}" if outflow_val else '-', tr),
-            Paragraph(f"{balance_val:,.2f}", tr),
+            Paragraph(balance_str, tr),
         ])
 
-    final_balance = ledger_entries[-1].balance_after if ledger_entries else Decimal('0.00')
+    final_balance = running_balance
+    final_balance_str = f"{final_balance:,.2f}"
     tht = ParagraphStyle('SupTHT', fontName='Helvetica-Bold', fontSize=10.5, alignment=1)
     trt = ParagraphStyle('SupTRT', fontName='Helvetica-Bold', fontSize=10.5, alignment=0)
     table_data.append([
@@ -598,7 +694,7 @@ def generate_supplier_statement_pdf(request, supplier_id):
         Paragraph('TOTAL', tht),
         Paragraph(f"{total_inflow:,.2f}", trt),
         Paragraph(f"{total_outflow:,.2f}", trt),
-        Paragraph(f"{final_balance:,.2f}", trt),
+        Paragraph(final_balance_str, trt),
     ])
 
     stmt_table = RLTable(table_data, colWidths=col_widths, repeatRows=1)
@@ -763,7 +859,7 @@ def generate_purchase_details_pdf(request, purchase_id):
     for i, item in enumerate(purchase.items.all(), 1):
         movements = InventoryMovement.objects.filter(
             reference_id=f"PURCH-{purchase.purchase_no}",
-            product=item.product,
+            item=item.item,
             movement_type='purchase'
         ).select_related('batch')
         
@@ -777,7 +873,7 @@ def generate_purchase_details_pdf(request, purchase_id):
 
         table_data.append([
             Paragraph(str(i), tc),
-            Paragraph(escape(item.product.name) if item.product else (escape(item.material.name) if item.material else "Unknown"), tl),
+            Paragraph(escape(item.item.name) if item.item else (escape(item.material.name) if item.material else "Unknown"), tl),
             Paragraph(escape(batch_no), tc),
             Paragraph(escape(expiry_str), tc),
             Paragraph(f"{item.quantity:g}", tc),

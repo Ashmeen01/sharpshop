@@ -30,6 +30,8 @@ interface ProductType {
   name: string;
   price: string;
   images: (string | { image: string })[];
+  description?: string;
+  category_name?: string;
 }
 
 const defaultCategories = [
@@ -41,7 +43,7 @@ const defaultCategories = [
 export default function SubShop() {
   const { shopId } = useParams(); // This is the slug
   const { theme, toggleTheme } = useTheme();
-  const { totalItems } = useCart();
+  const { items } = useCart();
   const navigate = useNavigate();
   
   const [shop, setShop] = useState<Shop | null>(null);
@@ -50,6 +52,10 @@ export default function SubShop() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
   const [visibleCount, setVisibleCount] = useState(15);
+  
+  const userInfoStr = sessionStorage.getItem('user_info');
+  const userInfo = userInfoStr ? JSON.parse(userInfoStr) : null;
+  const isVendor = userInfo?.is_vendor;
 
   useEffect(() => {
     const fetchShop = async () => {
@@ -65,6 +71,8 @@ export default function SubShop() {
     if (shopId) fetchShop();
   }, [shopId]);
 
+  const subShopTotalItems = items.filter(item => String(item.vendorId) === String(shop?.id)).reduce((sum, item) => sum + item.quantity, 0);
+
   const handleWhatsApp = () => {
     const targetNumber = shop?.whatsapp_number || shop?.phone;
     if (targetNumber) {
@@ -75,6 +83,15 @@ export default function SubShop() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
   };
+
+  const filteredProducts = (shop?.products || []).filter((p: ProductType) => {
+    const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          (p.description && p.description.toLowerCase().includes(searchQuery.toLowerCase()));
+    
+    const matchesCategory = activeCategory === 'all' || p.category_name?.toLowerCase().includes(activeCategory.toLowerCase());
+    
+    return matchesSearch && matchesCategory;
+  });
 
   if (loading) {
     return (
@@ -131,6 +148,22 @@ export default function SubShop() {
 
             {/* Actions */}
             <div className="flex items-center gap-1">
+              {/* Main Marketplace Link */}
+              <Link to="/">
+                <Button variant="ghost" size="sm" className="hidden md:flex text-primary-foreground hover:bg-primary-foreground/10 h-9 font-medium text-xs">
+                  <Home className="h-3.5 w-3.5 mr-1" /> Marketplace
+                </Button>
+              </Link>
+              
+              {/* Dashboard Link (Vendors Only) */}
+              {isVendor && (
+                <Link to="/dashboard">
+                  <Button variant="ghost" size="sm" className="hidden md:flex text-primary-foreground hover:bg-primary-foreground/10 h-9 font-medium text-xs">
+                    <Laptop className="h-3.5 w-3.5 mr-1" /> Dashboard
+                  </Button>
+                </Link>
+              )}
+
               <Button
                 variant="ghost"
                 size="icon"
@@ -148,12 +181,12 @@ export default function SubShop() {
                 <Heart className="h-4 w-4" />
               </Button>
 
-              <Link to="/cart">
+              <Link to={`/shop/${shopId}/cart`}>
                 <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-foreground/10 h-9 w-9 relative">
                   <ShoppingCart className="h-4 w-4" />
-                  {totalItems > 0 && (
+                  {subShopTotalItems > 0 && (
                     <span className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full bg-destructive text-[10px] flex items-center justify-center font-bold">
-                      {totalItems}
+                      {subShopTotalItems}
                     </span>
                   )}
                 </Button>
@@ -200,7 +233,15 @@ export default function SubShop() {
           <div className="lg:hidden border-t border-primary-foreground/10 bg-primary animate-fade-in">
             <div className="container-main py-4">
               <nav className="flex flex-col gap-2">
-                <Link to={`/shop/${shopId}`} className="py-2 text-sm font-medium hover:text-primary-foreground/80" onClick={() => setIsMenuOpen(false)}>Home</Link>
+                <Link to="/" className="py-2 text-sm font-medium hover:text-primary-foreground/80 flex items-center gap-2" onClick={() => setIsMenuOpen(false)}>
+                  <Home className="h-4 w-4" /> Main Marketplace
+                </Link>
+                {isVendor && (
+                  <Link to="/dashboard" className="py-2 text-sm font-medium hover:text-primary-foreground/80 flex items-center gap-2" onClick={() => setIsMenuOpen(false)}>
+                    <Laptop className="h-4 w-4" /> Vendor Dashboard
+                  </Link>
+                )}
+                <Link to={`/shop/${shopId}`} className="py-2 text-sm font-medium hover:text-primary-foreground/80" onClick={() => setIsMenuOpen(false)}>Shop Home</Link>
                 <Link to={`/shop/${shopId}`} className="py-2 text-sm font-medium hover:text-primary-foreground/80" onClick={() => setIsMenuOpen(false)}>Products</Link>
                 <Link to={`/shop/${shopId}`} className="py-2 text-sm font-medium hover:text-primary-foreground/80" onClick={() => setIsMenuOpen(false)}>About</Link>
                 <Button variant="whatsapp" className="mt-2" onClick={handleWhatsApp}>
@@ -238,11 +279,11 @@ export default function SubShop() {
           <div className="container-main">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold">{activeCategory === 'all' ? 'All Products' : defaultCategories.find(c => c.slug === activeCategory)?.name || 'Products'}</h2>
-              <span className="text-sm text-muted-foreground">{(shop.products || []).length} items</span>
+              <span className="text-sm text-muted-foreground">{filteredProducts.length} items</span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4">
-              {(shop.products || []).length > 0 ? (
-                shop.products.slice(0, visibleCount).map((product: ProductType) => (
+              {filteredProducts.length > 0 ? (
+                filteredProducts.slice(0, visibleCount).map((product: ProductType) => (
                   <ProductCard
                     key={product.id}
                     {...product}
@@ -256,11 +297,11 @@ export default function SubShop() {
                 ))
               ) : (
                 <div className="col-span-full py-20 text-center text-muted-foreground italic">
-                  No products found in this shop yet.
+                  No products found matching your search.
                 </div>
               )}
             </div>
-            {visibleCount < (shop.products || []).length && (
+            {visibleCount < filteredProducts.length && (
               <div className="mt-8 flex justify-center">
                 <button 
                   onClick={() => setVisibleCount(prev => prev + 15)}

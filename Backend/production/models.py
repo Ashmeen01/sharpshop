@@ -1,13 +1,13 @@
 from django.db import models
 from django.conf import settings
-from products.models import Product
+from inventory.models import Item
 from vendors.models import Vendor
 from decimal import Decimal
 
 class Production(models.Model):
-    """Tracks a single production run for a product with costing and profit analysis."""
+    """Tracks a single production run for an item with costing and profit analysis."""
     vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name='production_runs')
-    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='production_runs')
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name='production_runs', null=True, blank=True)
     quantity_produced = models.PositiveIntegerField()
     production_cost = models.DecimalField(max_digits=14, decimal_places=2, help_text="Direct cost of production")
     other_expenses = models.DecimalField(max_digits=14, decimal_places=2, default=0, help_text="Indirect costs like labor, transport")
@@ -34,7 +34,7 @@ class Production(models.Model):
         return self.total_expected_revenue - self.total_cost
 
     def __str__(self):
-        return f"PROD-{self.id} | {self.product.name} ({self.quantity_produced})"
+        return f"PROD-{self.id} | {self.item.name} ({self.quantity_produced})"
 
 class ProductionExpense(models.Model):
     """Individual expense items for a production run."""

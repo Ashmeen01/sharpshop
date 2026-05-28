@@ -19,6 +19,15 @@ class Vendor(models.Model):
     # Free trial tracking
     free_trial_claimed = models.BooleanField(default=False)
     free_trial_start_date = models.DateTimeField(null=True, blank=True)
+
+    # Business/System Configuration Modes
+    BUSINESS_MODE_CHOICES = [
+        ('inventory_only', 'Inventory Only'),
+        ('online_only', 'Online Store Only'),
+        ('combined', 'Combined'),
+    ]
+    business_mode = models.CharField(max_length=20, choices=BUSINESS_MODE_CHOICES, default='combined')
+    create_inventory_item_after_whatsapp_upload = models.BooleanField(default=False)
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

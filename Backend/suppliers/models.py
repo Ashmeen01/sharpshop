@@ -1,5 +1,5 @@
 from django.db import models
-from products.models import Product
+from inventory.models import Item
 
 # ===================================================ROW MATERIAL MODEL==================================================>
 class RawMaterial(models.Model):
@@ -131,7 +131,7 @@ class Purchase(models.Model):
 class PurchaseItem(models.Model):
     purchase = models.ForeignKey(Purchase, on_delete=models.deletion.CASCADE, related_name="items", db_index=True)
     material = models.ForeignKey(RawMaterial, on_delete=models.deletion.PROTECT, related_name="purchase_items", db_index=True, null=True, blank=True)
-    product = models.ForeignKey(Product, on_delete=models.deletion.PROTECT, related_name="purchase_items", db_index=True, null=True, blank=True)
+    item = models.ForeignKey(Item, on_delete=models.deletion.PROTECT, related_name="purchase_items", db_index=True, null=True, blank=True)
     quantity = models.DecimalField(max_digits=12, decimal_places=2)
     unit_cost = models.DecimalField(max_digits=12, decimal_places=2)
     subtotal = models.DecimalField(max_digits=14, decimal_places=2)
@@ -145,7 +145,7 @@ class PurchaseItem(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.material.name if self.material else self.product.name} - {self.subtotal}"
+        return f"{self.material.name if self.material else self.item.name} - {self.subtotal}"
 
 # ==================================================PURCHASE CART SESSION MODEL==================================================>
 class PurchaseCartSession(models.Model):
@@ -188,7 +188,7 @@ class PurchaseCartSession(models.Model):
 class PurchaseCartItem(models.Model):
     cart_session = models.ForeignKey(PurchaseCartSession, on_delete=models.deletion.CASCADE, related_name="items", db_index=True)
     material = models.ForeignKey(RawMaterial, on_delete=models.deletion.SET_NULL, related_name="purchase_cart_items", db_index=True, null=True, blank=True)
-    product = models.ForeignKey(Product, on_delete=models.deletion.SET_NULL, related_name="purchase_cart_items", db_index=True, null=True, blank=True)
+    item = models.ForeignKey(Item, on_delete=models.deletion.SET_NULL, related_name="purchase_cart_items", db_index=True, null=True, blank=True)
     quantity = models.DecimalField(max_digits=12, decimal_places=2, default=1)
     unit_cost = models.DecimalField(max_digits=12, decimal_places=2)
     subtotal = models.DecimalField(max_digits=14, decimal_places=2)

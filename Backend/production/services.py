@@ -1,7 +1,6 @@
 from django.db import transaction
 from .models import Production, ProductionExpense
-from inventory.models import Batch, InventoryMovement
-from products.models import Product
+from inventory.models import Batch, InventoryMovement, Item
 from django.utils import timezone
 
 def create_production_run(vendor, user, product_id, quantity, production_cost, expected_selling_price, other_expenses=0, notes='', expenses_list=None):
@@ -11,15 +10,15 @@ def create_production_run(vendor, user, product_id, quantity, production_cost, e
     2. Create ProductionExpense records if any.
     3. Create a Batch (prefix PROB-).
     4. Create InventoryMovement (production).
-    5. Update Product total quantity.
+    5. Update Item total quantity.
     """
-    product = Product.objects.get(id=product_id, vendor=vendor)
+    item = Item.objects.get(id=product_id, vendor=vendor)
     
     with transaction.atomic():
         # 1. Create Production record
         production = Production.objects.create(
             vendor=vendor,
-            product=product,
+            item=item,
             quantity_produced=quantity,
             production_cost=production_cost,
             other_expenses=other_expenses,
@@ -41,7 +40,7 @@ def create_production_run(vendor, user, product_id, quantity, production_cost, e
         # 3. Create Batch (PROB-)
         batch_no = Batch.generate_next_batch_no('production')
         batch = Batch.objects.create(
-            product=product,
+            item=item,
             batch_no=batch_no,
             batch_type='production',
             production_run=production,
@@ -53,7 +52,7 @@ def create_production_run(vendor, user, product_id, quantity, production_cost, e
         
         # 4. Create InventoryMovement
         InventoryMovement.objects.create(
-            product=product,
+            item=item,
             batch=batch,
             vendor=vendor,
             movement_type='production',
@@ -64,8 +63,8 @@ def create_production_run(vendor, user, product_id, quantity, production_cost, e
             created_by=user
         )
         
-        # 5. Update Product quantity
-        product.quantity = (product.quantity or 0) + quantity
-        product.save(update_fields=['quantity'])
+        # 5. Update Item quantity
+        item.quantity = (item.quantity or 0) + quantity
+        item.save(update_fields=['quantity'])
         
         return production

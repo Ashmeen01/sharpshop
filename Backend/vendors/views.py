@@ -106,6 +106,8 @@ def vendor_dashboard(request):
             'shop_slug': shop_slug,
             'shop_is_active': shop_is_active,
             'shop_logo': shop_logo,
+            'business_mode': vendor.business_mode,
+            'create_inventory_item_after_whatsapp_upload': vendor.create_inventory_item_after_whatsapp_upload,
             'subscription_warning': f"Your subscription expires in {days_left} days!" if 0 < days_left <= 7 else None,
             'trial_info': {
                 'on_trial': on_trial,
@@ -350,6 +352,14 @@ def setup_shop(request):
             
         shop.save()
 
+        # Handle updating business settings on the Vendor profile
+        for field in ['business_mode', 'create_inventory_item_after_whatsapp_upload']:
+            if field in data:
+                val = data[field]
+                if field == 'create_inventory_item_after_whatsapp_upload' and isinstance(val, str):
+                    val = val.lower() == 'true'
+                setattr(vendor, field, val)
+
         # Sync changes back to Vendor profile
         vendor.business_name = shop.shop_name
         vendor.phone = shop.phone
@@ -385,7 +395,7 @@ def get_shop_details(request, slug):
     """Public: get specific shop details."""
     try:
         shop = VendorShop.objects.get(slug=slug, is_active=True)
-        products = Product.objects.filter(vendor=shop.vendor, is_active=True)
+        products = Product.objects.filter(vendor=shop.vendor, is_active=True, product_type='ecommerce')
         
         return Response({
             'id': shop.id,
@@ -407,6 +417,7 @@ def get_shop_details(request, slug):
                 'name': p.name,
                 'price': str(p.price),
                 'quantity': p.quantity,
+                'description': p.description,
                 'discount': getattr(p, 'discount_percentage', 0),
                 'image': request.build_absolute_uri(p.images.first().image.url) if p.images.exists() else None,
                 'images': [request.build_absolute_uri(img.image.url) for img in p.images.all()],

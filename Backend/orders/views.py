@@ -65,7 +65,21 @@ def create_order(request):
             if product.quantity >= quantity:
                 product.quantity -= quantity
                 product.save()
-                
+
+            # Sync to inventory: Disabled as per user request to separate Inventory and E-Shop
+            # from inventory.models import InventoryProductLink
+            # link = InventoryProductLink.objects.filter(online_product=product, sync_stock=True).first()
+            # if link:
+            #     from inventory.services import reduce_stock_fifo
+            #     try:
+            #         reduce_stock_fifo(
+            #             user=request.user,
+            #             item=link.inventory_item,
+            #             quantity=quantity,
+            #             reference_id=f"Order-{order.id}"
+            #         )
+            #     except Exception:
+            #         pass
         created_orders.append(order)
 
     serializer = OrderSerializer(created_orders, many=True, context={'request': request})

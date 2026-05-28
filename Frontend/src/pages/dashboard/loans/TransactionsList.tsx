@@ -257,8 +257,8 @@ const TransactionsList = () => {
           </div>
 
           {/* TABLE */}
-          <div className="w-full">
-            <Table className="border-none w-full table-fixed">
+          <div className="w-full overflow-x-auto">
+            <Table className="border-none w-full min-w-[900px]">
               <TableHeader className="bg-slate-50">
                 <TableRow className="border-b border-slate-200 hover:bg-transparent">
                   <TableHead className="text-[11px] font-semibold text-slate-500 h-11 px-2 w-[4%] text-center border-r border-slate-100 uppercase">SN</TableHead>

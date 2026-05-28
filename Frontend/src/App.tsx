@@ -20,6 +20,8 @@ import Checkout from "./pages/Checkout";
 import Shops from "./pages/Shops";
 import SubShop from "./pages/SubShop";
 import SubShopProduct from "./pages/SubShopProduct";
+import SubShopCart from "./pages/SubShopCart";
+import SubShopCheckout from "./pages/SubShopCheckout";
 import Deals from "./pages/Deals";
 import Search from "./pages/Search";
 import Pricing from "./pages/Pricing";
@@ -108,6 +110,8 @@ const App = () => (
                     <Route path="/privacy" element={<Privacy />} />
                     <Route path="/shop/:shopId" element={<SubShop />} />
                     <Route path="/shop/:shopId/product/:id" element={<SubShopProduct />} />
+                    <Route path="/shop/:shopId/cart" element={<SubShopCart />} />
+                    <Route path="/shop/:shopId/checkout" element={<SubShopCheckout />} />
                     <Route path="/my-orders" element={<MyOrders />} />
                     <Route path="/payment/verify/:reference" element={<PaymentVerify />} />
 

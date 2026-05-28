@@ -3,7 +3,7 @@ from django.utils import timezone
 from .models import (
     ShopCustomer, ShopSale, ShopSaleItem, ShopPayment, 
     Shelf, ShelfItem, ShelfAdjustmentHistory, InventoryCategory,
-    Batch, InventoryMovement
+    Batch, InventoryMovement, Item, InventoryProductLink
 )
 
 # ================================== INVENTORY CATEGORY ==================================
@@ -98,15 +98,17 @@ class ShelfAdjustmentHistorySerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 class ShelfItemSerializer(serializers.ModelSerializer):
-    product_name = serializers.ReadOnlyField(source='product.name')
-    product_code = serializers.ReadOnlyField(source='product.barcode')
-    # Pull from the master product record as requested
-    quantity = serializers.ReadOnlyField(source='product.quantity')
-    price = serializers.ReadOnlyField(source='product.price')
+    product = serializers.PrimaryKeyRelatedField(source='item', queryset=Item.objects.all())
+    product_name = serializers.ReadOnlyField(source='item.name')
+    product_code = serializers.ReadOnlyField(source='item.barcode')
+    # Pull live quantity and price from the master Item record
+    quantity = serializers.ReadOnlyField(source='item.quantity')
+    price = serializers.ReadOnlyField(source='item.price')
 
     class Meta:
         model = ShelfItem
-        fields = '__all__'
+        # Explicit list — avoids conflict between raw `item` FK and the `product` alias
+        fields = ['id', 'shelf', 'product', 'product_name', 'product_code', 'quantity', 'price', 'created_at', 'updated_at']
 
 class ShelfSerializer(serializers.ModelSerializer):
     items_count = serializers.SerializerMethodField()
@@ -125,12 +127,12 @@ class BatchSerializer(serializers.ModelSerializer):
     is_expired = serializers.BooleanField(read_only=True)
     days_to_expire = serializers.IntegerField(read_only=True)
     expiry_status = serializers.CharField(read_only=True)
-    product_name = serializers.ReadOnlyField(source='product.name')
+    product_name = serializers.ReadOnlyField(source='item.name')
 
     class Meta:
         model = Batch
         fields = [
-            'id', 'product', 'product_name', 'batch_no', 
+            'id', 'item', 'product_name', 'batch_no', 
             'quantity_produced', 'quantity_remaining', 
             'production_date', 'expiry_date', 
             'is_expired', 'days_to_expire', 'expiry_status', 
@@ -150,13 +152,13 @@ class BatchSerializer(serializers.ModelSerializer):
         return data
 
 class InventoryMovementSerializer(serializers.ModelSerializer):
-    product_name = serializers.ReadOnlyField(source='product.name')
+    product_name = serializers.ReadOnlyField(source='item.name')
     batch_no = serializers.ReadOnlyField(source='batch.batch_no')
 
     class Meta:
         model = InventoryMovement
         fields = [
-            'id', 'product', 'product_name', 'batch', 'batch_no',
+            'id', 'item', 'product_name', 'batch', 'batch_no',
             'movement_type', 'from_branch', 'to_branch', 'status', 
             'quantity_in', 'quantity_out', 'reference_id', 
             'created_by', 'created_at' 
@@ -183,16 +185,35 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(f"Insufficient stock in batch. Available: {batch.quantity_remaining}")
         return data
 
+# ================================== ITEM & LINK SERIALIZERS ==================================
+
+class ItemSerializer(serializers.ModelSerializer):
+    category_name = serializers.ReadOnlyField(source='category.name')
+
+    class Meta:
+        model = Item
+        fields = '__all__'
+        read_only_fields = ['id', 'vendor', 'created_at', 'updated_at']
+
+class InventoryProductLinkSerializer(serializers.ModelSerializer):
+    inventory_item_name = serializers.ReadOnlyField(source='inventory_item.name')
+    online_product_name = serializers.ReadOnlyField(source='online_product.name')
+
+    class Meta:
+        model = InventoryProductLink
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at']
+
 # ================================== MOST SOLD ANALYTICS ==================================
 from .models import MostSoldItemDaily
 
 class MostSoldItemDailySerializer(serializers.ModelSerializer):
-    product_name = serializers.ReadOnlyField(source='product.name')
+    product_name = serializers.ReadOnlyField(source='item.name')
 
     class Meta:
         model = MostSoldItemDaily
         fields = [
-            'id', 'product', 'product_name', 'sale_date', 
+            'id', 'item', 'product_name', 'sale_date', 
             'quantity_sold', 'total_cost_price', 'total_selling_price', 
             'total_discount', 'total_margin', 'last_sale', 'created_at', 'updated_at'
         ]

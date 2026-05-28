@@ -206,10 +206,42 @@ def upload_whatsapp(request):
             ProductImage.objects.create(product=product, image=image)
         
         # Handle videos for whatsapp
-        videos = request.FILES.getlist('videos')
-        for video in videos:
-            from .models import ProductVideo
-            ProductVideo.objects.create(product=product, video=video)
+        images = request.FILES.getlist('images') # Keep compatibility
+        
+        # Check if settings allow creating inventory item after WhatsApp upload
+        if vendor.create_inventory_item_after_whatsapp_upload:
+            from inventory.models import Item, InventoryProductLink
+            # Create corresponding inventory Item
+            item = Item.objects.create(
+                vendor=vendor,
+                name=product.name,
+                barcode=product.barcode,
+                price=product.price,
+                quantity=product.quantity,
+                reorder_level=product.reorder_level,
+                is_active=product.is_active
+            )
+            # Create InventoryProductLink
+            InventoryProductLink.objects.create(
+                inventory_item=item,
+                online_product=product,
+                sync_stock=False,
+                sync_reports=True
+            )
+            # Create a default batch for the inventory item to hold the stock
+            if product.quantity > 0:
+                from inventory.models import Batch
+                from django.utils import timezone
+                expiry_date = timezone.now().date() + timezone.timedelta(days=365)
+                Batch.objects.create(
+                    item=item,
+                    batch_no=f"WA-{timezone.now().strftime('%Y%m%d%H%M%S')}",
+                    batch_type='production',
+                    quantity_produced=product.quantity,
+                    quantity_remaining=product.quantity,
+                    production_date=timezone.now().date(),
+                    expiry_date=expiry_date
+                )
         
         return Response({'status': 'success', 'product_id': product.id}, status=status.HTTP_201_CREATED)
     
@@ -265,23 +297,20 @@ def list_my_reviewed_products(request):
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def in_stock_products(request):
-    """Return only products with stock > 0, price > 0, and a cost history for the current vendor."""
+    """Return only products with stock > 0 and price > 0 for the current vendor."""
     from inventory.views import get_vendor
     from django.db.models import Q
     vendor = get_vendor(request.user)
     
     # Base filter for valid stock and price
     base_filter = Q(quantity__gt=0) & Q(price__gt=0)
-    # Must have at least one purchase or production to derive a cost price
-    cost_history_filter = Q(purchase_items__isnull=False) | Q(production_runs__isnull=False)
     
     if request.user.is_staff:
-        # For staff, we still filter for validity
-        products = Product.objects.filter(base_filter & cost_history_filter).distinct()
+        products = Product.objects.filter(base_filter).distinct()
     else:
         if not vendor:
             return Response({'error': 'Vendor profile required'}, status=403)
-        products = Product.objects.filter(Q(vendor=vendor) & base_filter & cost_history_filter).distinct()
+        products = Product.objects.filter(Q(vendor=vendor) & base_filter).distinct()
         
     serializer = ProductSerializer(products, many=True)
     return Response(serializer.data)

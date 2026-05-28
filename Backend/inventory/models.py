@@ -19,6 +19,52 @@ class InventoryCategory(models.Model):
         return f"{self.name} ({self.vendor.business_name})"
 
 
+class Item(models.Model):
+    vendor = models.ForeignKey(Vendor, on_delete=models.deletion.CASCADE, related_name='inventory_items')
+    category = models.ForeignKey(InventoryCategory, on_delete=models.deletion.SET_NULL, null=True, blank=True, related_name='items')
+    name = models.CharField(max_length=255)
+    barcode = models.CharField(max_length=100, blank=True, null=True)
+    price = models.DecimalField(max_digits=12, decimal_places=2) # Rate/unit price in inventory
+    quantity = models.PositiveIntegerField(default=0) # cached total quantity
+    reorder_level = models.PositiveIntegerField(default=10)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        old_name = None
+        if not is_new:
+            try:
+                old_instance = Item.objects.get(pk=self.pk)  # type: ignore
+                old_name = old_instance.name
+            except Item.DoesNotExist:  # type: ignore
+                pass
+                
+        super().save(*args, **kwargs)
+        
+        if not is_new and old_name != self.name:
+            # Update the snapshot in ShopSaleItem so reports/tables reflect the new name
+            ShopSaleItem.objects.filter(item=self).update(product_name=self.name)  # type: ignore
+
+    def __str__(self):
+        return str(self.name)
+
+
+class InventoryProductLink(models.Model):
+    inventory_item = models.ForeignKey(Item, on_delete=models.deletion.CASCADE, related_name='product_links')
+    online_product = models.ForeignKey(Product, on_delete=models.deletion.CASCADE, related_name='inventory_links')
+    sync_stock = models.BooleanField(default=True)
+    sync_reports = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('inventory_item', 'online_product')
+
+    def __str__(self):
+        return f"{self.inventory_item.name} <-> {self.online_product.name}"
+
+
 class ShopCustomer(models.Model):
     """Walk-in / physical shop customer registered by a vendor."""
     vendor = models.ForeignKey(Vendor, on_delete=models.deletion.CASCADE, related_name='shop_customers')
@@ -62,23 +108,23 @@ class ShopSale(models.Model):
 
     @property
     def balance_due(self):
-        return self.total_amount - self.discount - self.amount_paid
+        return self.total_amount - self.discount - self.amount_paid  # type: ignore
 
     def __str__(self):
-        return f"Sale #{self.id} – {self.customer_name or 'Walk-in'}"
+        return f"Sale #{self.id} – {self.customer_name or 'Walk-in'}"  # type: ignore
 
 
 class ShopSaleItem(models.Model):
     """A single line item inside a ShopSale."""
     sale = models.ForeignKey(ShopSale, on_delete=models.deletion.CASCADE, related_name='items')
-    product = models.ForeignKey(Product, on_delete=models.deletion.SET_NULL, null=True, blank=True)
+    item = models.ForeignKey(Item, on_delete=models.deletion.SET_NULL, null=True, blank=True)
     product_name = models.CharField(max_length=255)  # snapshot name
     quantity = models.PositiveIntegerField(default=1)
     unit_price = models.DecimalField(max_digits=14, decimal_places=2)
 
     @property
     def total_price(self):
-        return self.unit_price * self.quantity
+        return self.unit_price * self.quantity  # type: ignore
 
     def __str__(self):
         return f"{self.quantity}x {self.product_name}"
@@ -105,11 +151,12 @@ class ShopPayment(models.Model):
 
 
 class Batch(models.Model):
-    """Source of truth for stock. Products can have multiple batches."""
-    product = models.ForeignKey(
-        Product,
+    """Source of truth for stock. Items can have multiple batches."""
+    item = models.ForeignKey(
+        Item,
         on_delete=models.deletion.CASCADE,
-        related_name='batches'
+        related_name='batches',
+        null=True, blank=True
     )
 
     BATCH_TYPE_CHOICES = [
@@ -132,11 +179,12 @@ class Batch(models.Model):
     class Meta:
         ordering = ['expiry_date']
         indexes = [
-            models.Index(fields=['product', 'expiry_date']),
+            models.Index(fields=['item', 'expiry_date']),
         ]
 
     def __str__(self):
-        return f"{self.batch_no} - {self.product.name}"
+        item_name = self.item.name if self.item else 'No Item'
+        return f"{self.batch_no} - {item_name}"
 
     @classmethod
     def generate_next_batch_no(cls, batch_type):
@@ -147,7 +195,7 @@ class Batch(models.Model):
         """
         prefix = "PURB" if batch_type == 'purchase' else "PROB"
         # Find the last batch number for this prefix
-        last_batch = cls.objects.filter(batch_no__startswith=f"{prefix}-").order_by('-batch_no').first()
+        last_batch = cls.objects.filter(batch_no__startswith=f"{prefix}-").order_by('-batch_no').first()  # type: ignore
         
         if not last_batch:
             return f"{prefix}-001"
@@ -170,7 +218,7 @@ class Batch(models.Model):
 
     @property
     def days_to_expire(self):
-        return (self.expiry_date - timezone.now().date()).days
+        return (self.expiry_date - timezone.now().date()).days  # type: ignore
 
     @property
     def expiry_status(self):
@@ -201,7 +249,7 @@ class InventoryMovement(models.Model):
         ('rejected', 'Rejected'),
     )
 
-    product = models.ForeignKey(Product, on_delete=models.deletion.PROTECT, related_name='inventory_movements_new')
+    item = models.ForeignKey(Item, on_delete=models.deletion.PROTECT, related_name='inventory_movements_new', null=True, blank=True)
     batch = models.ForeignKey(Batch, on_delete=models.deletion.SET_NULL, null=True, blank=True, related_name='movements')
     vendor = models.ForeignKey(Vendor, on_delete=models.deletion.CASCADE, related_name='inventory_movements_new', null=True, blank=True)
 
@@ -223,13 +271,14 @@ class InventoryMovement(models.Model):
 
     class Meta:
         indexes = [
-            models.Index(fields=['product', 'created_at']),
+            models.Index(fields=['item', 'created_at']),
             models.Index(fields=['movement_type', 'created_at']),
             models.Index(fields=['reference_id']),
         ]
 
     def __str__(self):
-        return f"{self.movement_type} - {self.product.name} ({self.quantity_in or self.quantity_out})"
+        item_name = self.item.name if self.item else 'No Item'
+        return f"{self.movement_type} - {item_name} ({self.quantity_in or self.quantity_out})"
 
 
 class Shelf(models.Model):
@@ -247,7 +296,7 @@ class Shelf(models.Model):
 
     def save(self, *args, **kwargs):
         if self.name:
-            self.name = self.name.upper().strip()
+            self.name = str(self.name).strip()
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -257,7 +306,7 @@ class Shelf(models.Model):
 class ShelfItem(models.Model):
     """An item assigned to a specific shelf."""
     shelf = models.ForeignKey(Shelf, on_delete=models.deletion.CASCADE, related_name='items')
-    product = models.ForeignKey(Product, on_delete=models.deletion.CASCADE, related_name='shelf_items')
+    item = models.ForeignKey(Item, on_delete=models.deletion.CASCADE, related_name='shelf_items', null=True, blank=True)
     quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -265,10 +314,11 @@ class ShelfItem(models.Model):
 
     class Meta:
         ordering = ['-updated_at']
-        unique_together = ('shelf', 'product')
+        unique_together = ('shelf', 'item')
 
     def __str__(self):
-        return f"{self.product.name} on {self.shelf.name}"
+        item_name = self.item.name if self.item else 'No Item'
+        return f"{item_name} on {self.shelf.name}"
 
 
 class ShelfAdjustmentHistory(models.Model):
@@ -284,7 +334,8 @@ class ShelfAdjustmentHistory(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"Adj: {self.shelf_item.product.name} ({self.previous_quantity} -> {self.new_quantity})"
+        item_name = self.shelf_item.item.name if self.shelf_item.item else 'No Item'
+        return f"Adj: {item_name} ({self.previous_quantity} -> {self.new_quantity})"
 
 
 class CancellationLog(models.Model):
@@ -309,8 +360,8 @@ class CancellationLog(models.Model):
         ]
 
 class MostSoldItemDaily(models.Model):
-    """Tracks aggregated daily sales for products to identify top performers."""
-    product = models.ForeignKey(Product, on_delete=models.deletion.CASCADE, related_name='daily_analytics')
+    """Tracks aggregated daily sales for items to identify top performers."""
+    item = models.ForeignKey(Item, on_delete=models.deletion.CASCADE, related_name='daily_analytics', null=True, blank=True)
     vendor = models.ForeignKey(Vendor, on_delete=models.deletion.CASCADE, related_name='most_sold_items')
     sale_date = models.DateField(db_index=True)
     quantity_sold = models.DecimalField(max_digits=12, decimal_places=2, default=0)
@@ -325,16 +376,17 @@ class MostSoldItemDaily(models.Model):
 
     class Meta:
         ordering = ['-quantity_sold']
-        unique_together = ('product', 'sale_date')
+        unique_together = ('item', 'sale_date')
         indexes = [
             models.Index(fields=['vendor', 'sale_date']),
             models.Index(fields=['sale_date', '-quantity_sold']),
         ]
 
     def __str__(self):
-        return f"{self.product.name} - {self.sale_date} ({self.quantity_sold})"
+        item_name = self.item.name if self.item else 'No Item'
+        return f"{item_name} - {self.sale_date} ({self.quantity_sold})"
 
     def save(self, *args, **kwargs):
         # Always recalculate margin before saving: (Revenue - Discount) - Cost
-        self.total_margin = (self.total_selling_price - self.total_discount) - self.total_cost_price
+        self.total_margin = (self.total_selling_price - self.total_discount) - self.total_cost_price  # type: ignore
         super().save(*args, **kwargs)

@@ -6,8 +6,8 @@ from django.shortcuts import get_object_or_404
 from django.db import transaction, models
 from django.http import HttpResponse, FileResponse
 from django.utils import timezone
-from .models import ShopCustomer, ShopSale, ShopSaleItem, ShopPayment, Shelf, ShelfItem, ShelfAdjustmentHistory, InventoryCategory, InventoryMovement
-from .serializers import ShopCustomerSerializer, ShopSaleSerializer, ShopPaymentSerializer, ShelfSerializer, ShelfItemSerializer, ShelfAdjustmentHistorySerializer, InventoryCategorySerializer
+from .models import ShopCustomer, ShopSale, ShopSaleItem, ShopPayment, Shelf, ShelfItem, ShelfAdjustmentHistory, InventoryCategory, InventoryMovement, Item, InventoryProductLink
+from .serializers import ShopCustomerSerializer, ShopSaleSerializer, ShopPaymentSerializer, ShelfSerializer, ShelfItemSerializer, ShelfAdjustmentHistorySerializer, InventoryCategorySerializer, ItemSerializer, InventoryProductLinkSerializer
 from vendors.models import Vendor, VendorShop
 from products.models import Product
 from customers.models import Customer as MarketplaceCustomer, CustomerLedger as MarketplaceLedger
@@ -203,44 +203,42 @@ def sale_list_create(request):
             notes=data.get('notes', ''),
         )
 
-        for item in items_data:
-            product_id = item.get('product') or None
-            product_name = item.get('product_name', '')
-            qty = int(item.get('quantity', 1))
-            unit_price = Decimal(str(item.get('unit_price', 0)))
+        for item_data in items_data:
+            item_id = item_data.get('item') or item_data.get('product') or None
+            product_name = item_data.get('product_name', '')
+            qty = int(item_data.get('quantity', 1))
+            unit_price = Decimal(str(item_data.get('unit_price', 0)))
 
-            # Resolve product name from DB if not supplied
-            product_obj = None
-            if product_id:
-                from products.models import Product as Product
+            item_obj = None
+            if item_id:
                 try:
-                    product_obj = Product.objects.get(pk=product_id)
+                    item_obj = Item.objects.get(pk=item_id, vendor=vendor)
                     if not product_name:
-                        product_name = product_obj.name
-                except Product.DoesNotExist:
-                    product_id = None
+                        product_name = item_obj.name
+                except Item.DoesNotExist:
+                    item_id = None
 
             ShopSaleItem.objects.create(
                 sale=sale,
-                product=product_obj,
+                item=item_obj,
                 product_name=product_name,
                 quantity=qty,
                 unit_price=unit_price,
             )
 
-            # Deduct stock from the product so the online shop quantity is updated
-            if product_obj:
+            # Deduct stock from the item so the inventory quantity is updated
+            if item_obj:
                 from inventory.services import reduce_stock_fifo
                 from inventory.models import InventoryMovement
                 movement_exists = InventoryMovement.objects.filter(
                     reference_id=f"ShopSale-{sale.id}",
-                    product=product_obj,
+                    item=item_obj,
                     movement_type='sale'
                 ).exists()
                 if not movement_exists:
                     reduce_stock_fifo(
                         user=request.user,
-                        product=product_obj,
+                        item=item_obj,
                         quantity=qty,
                     )
 
@@ -492,10 +490,10 @@ def most_sold_analytics(request):
 
     qs = MostSoldItemDaily.objects.filter(**filters)
 
-    # Search filter by product name
+    # Search filter by item name
     search_query = request.query_params.get('search')
     if search_query:
-        qs = qs.filter(product__name__icontains=search_query)
+        qs = qs.filter(item__name__icontains=search_query)
 
     # If range is used, we might want to aggregate across the range
     # But for now, let's just return the records. 
@@ -503,8 +501,8 @@ def most_sold_analytics(request):
     
     if 'sale_date__range' in filters:
         from django.db.models import Sum, Max, F
-        # Aggregate by product
-        qs = qs.values('product', 'product__name', 'vendor').annotate(
+        # Aggregate by item
+        qs = qs.values('item', 'item__name', 'vendor').annotate(
             id=Max('id'), # placeholder
             quantity_sold=Sum('quantity_sold'),
             total_cost_price=Sum('total_cost_price'),
@@ -513,7 +511,7 @@ def most_sold_analytics(request):
             total_margin=Sum('total_margin'),
             sale_date=Max('sale_date'), # Representative date
             last_sale=Max('last_sale'),
-            product_name=F('product__name')
+            product_name=F('item__name')
         ).order_by('-quantity_sold')
         
         return Response(list(qs))
@@ -638,7 +636,7 @@ def most_sold_items_pdf(request):
             
             table_data.append([
                 Paragraph(str(i), tc),
-                Paragraph(escape(rec.product.name), tl),
+                Paragraph(escape(rec.item.name if rec.item else 'No Item'), tl),
                 Paragraph(f"{qty:g}", tc),
                 Paragraph(f"{cost:,.2f}", tr),
                 Paragraph(f"{sell:,.2f}", tr),
@@ -751,17 +749,16 @@ def inventory_analytics(request):
     
     # Most Sold Items
     from django.db.models import Sum
-    from products.models import Product
     
     sold_items = ShopSaleItem.objects.filter(sale__vendor=vendor) \
-        .values('product', 'product_name') \
+        .values('item', 'product_name') \
         .annotate(total_quantity=Sum('quantity'), total_revenue=Sum('unit_price')) \
         .order_by('-total_quantity')[:10]
         
     most_sold = []
     for item in sold_items:
         most_sold.append({
-            'product_id': item['product'],
+            'product_id': item['item'],
             'product_name': item['product_name'],
             'total_quantity': item['total_quantity'],
             'total_revenue': item['total_revenue'] * item['total_quantity'] # rough approximation
@@ -818,7 +815,7 @@ class ShelfViewSet(viewsets.ModelViewSet):
         if not vendor:
             raise serializers.ValidationError({"error": "Only vendors can create shelves."})
         
-        name = self.request.data.get('name', '').upper().strip()
+        name = self.request.data.get('name', '').strip()
         if Shelf.objects.filter(vendor=vendor, name=name).exists():
             raise serializers.ValidationError({"name": "A shelf with this name already exists for your shop."})
 
@@ -845,15 +842,15 @@ class ShelfItemViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         shelf = serializer.validated_data.get('shelf')
-        product = serializer.validated_data.get('product')
+        item = serializer.validated_data.get('item')
         user = self.request.user
         vendor = get_vendor(user)
 
         if not user.is_staff and shelf.vendor != vendor:
             raise serializers.ValidationError({"error": "You do not own this shelf."})
             
-        if ShelfItem.objects.filter(shelf=shelf, product=product).exists():
-            raise serializers.ValidationError({"product": "This product already exists on this shelf."})
+        if ShelfItem.objects.filter(shelf=shelf, item=item).exists():
+            raise serializers.ValidationError({"item": "This item already exists on this shelf."})
 
         serializer.save()
 
@@ -874,20 +871,19 @@ class ShelfItemViewSet(viewsets.ModelViewSet):
             return Response({"error": "Invalid quantity."}, status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
-            previous_quantity = shelf_item.product.quantity
+            previous_quantity = shelf_item.item.quantity
             
             # Use the new service to adjust batch stock
             from .services import adjust_stock_batch
             adjust_stock_batch(
                 user=request.user,
-                product=shelf_item.product,
+                item=shelf_item.item,
                 new_total_quantity=new_quantity,
                 reference_id=f"ShelfAdj-{shelf_item.id}",
                 note=note or "Shelf manual adjustment"
             )
 
-            # Update ShelfItem itself (for legacy/display consistency if needed, 
-            # though serializer now pulls from product)
+            # Update ShelfItem itself
             shelf_item.quantity = new_quantity
             if 'price' in request.data:
                 shelf_item.price = request.data.get('price')
@@ -921,26 +917,11 @@ class ShelfItemViewSet(viewsets.ModelViewSet):
 @permission_classes([permissions.IsAuthenticated])
 def supplier_purchase(request):
     """
-    Create a supplier purchase for one or more products.
+    Create a supplier purchase for one or more items.
     Each line item creates:
       - A Batch (auto batch_no if not provided, expiry_date optional)
       - An InventoryMovement (purchase inflow)
     Also logs to SupplierLedger if supplier_id provided.
-    
-    Expected payload:
-    {
-      "supplier_id": 3,            # optional
-      "notes": "...",              # optional
-      "items": [
-        {
-          "product_id": 24,
-          "quantity": 10,
-          "unit_cost": 500,
-          "batch_no": "BTH-001",   # optional – auto-generated if blank
-          "expiry_date": "2027-01-01"  # optional
-        }
-      ]
-    }
     """
     from suppliers.models import Supplier, SupplierLedger
     from .models import Batch, InventoryMovement
@@ -983,17 +964,17 @@ def supplier_purchase(request):
                 created_by=request.user
             )
 
-            for item in items:
-                product_id = item.get('product_id')
-                quantity = float(item.get('quantity', 0))
-                unit_cost = float(item.get('unit_cost', 0))
-                batch_no_raw = item.get('batch_no', '').strip()
-                expiry_date = item.get('expiry_date') or None
+            for item_elem in items:
+                product_id = item_elem.get('product_id') or item_elem.get('item_id')
+                quantity = float(item_elem.get('quantity', 0))
+                unit_cost = float(item_elem.get('unit_cost', 0))
+                batch_no_raw = item_elem.get('batch_no', '').strip()
+                expiry_date = item_elem.get('expiry_date') or None
 
                 if not product_id or quantity <= 0:
-                    return Response({'error': 'Each item needs a valid product_id and quantity.'}, status=400)
+                    return Response({'error': 'Each item needs a valid item_id and quantity.'}, status=400)
 
-                product = get_object_or_404(Product, id=product_id, vendor=vendor)
+                item_obj = get_object_or_404(Item, id=product_id, vendor=vendor)
 
                 # Generate auto batch_no if not provided or force prefix
                 if not batch_no_raw:
@@ -1006,7 +987,7 @@ def supplier_purchase(request):
 
                 # Create Batch
                 batch = Batch.objects.create(
-                    product=product,
+                    item=item_obj,
                     batch_no=batch_no,
                     batch_type='purchase',
                     quantity_produced=int(quantity),
@@ -1021,7 +1002,7 @@ def supplier_purchase(request):
                     supplier_note += f" — {notes}"
 
                 InventoryMovement.objects.create(
-                    product=product,
+                    item=item_obj,
                     batch=batch,
                     vendor=vendor,
                     movement_type='purchase',
@@ -1036,15 +1017,15 @@ def supplier_purchase(request):
                 subtotal = quantity * unit_cost
                 PurchaseItem.objects.create(
                     purchase=purchase_record,
-                    product=product,
+                    item=item_obj,
                     quantity=quantity,
                     unit_cost=unit_cost,
                     subtotal=subtotal
                 )
 
-                # Update product quantity
-                product.quantity = (product.quantity or 0) + int(quantity)
-                product.save(update_fields=['quantity'])
+                # Update item quantity
+                item_obj.quantity = (item_obj.quantity or 0) + int(quantity)
+                item_obj.save(update_fields=['quantity'])
 
                 total_amount += subtotal
 
@@ -1091,29 +1072,25 @@ def void_purchase(request, purchase_id):
     vendor = get_vendor(request.user)
     purchase = get_object_or_404(Purchase, id=purchase_id)
     
-    # Check if the supplier of the purchase belongs to this vendor 
-    # (assuming Supplier has vendor or we check via products)
-    # Since we added vendor to Supplier earlier (Wait, did I? No, I planned to).
-    
     if purchase.status == 'Cancelled':
         return Response({'error': 'Purchase is already voided.'}, status=400)
 
     try:
         with transaction.atomic():
-            for item in purchase.items.all():
-                if item.product:
-                    product = item.product
+            for purchase_item in purchase.items.all():
+                if purchase_item.item:
+                    item_obj = purchase_item.item
                     # Reverse total quantity
-                    product.quantity = (product.quantity or 0) - int(item.quantity)
-                    product.save(update_fields=['quantity'])
+                    item_obj.quantity = (item_obj.quantity or 0) - int(purchase_item.quantity)
+                    item_obj.save(update_fields=['quantity'])
                     
                     # Create void movement
                     InventoryMovement.objects.create(
-                        product=product,
+                        item=item_obj,
                         vendor=vendor,
                         movement_type='void',
                         quantity_in=0,
-                        quantity_out=item.quantity,
+                        quantity_out=purchase_item.quantity,
                         reference_id=f"VOID-{purchase.purchase_no}",
                         notes=f"Voiding Purchase {purchase.purchase_no}",
                         created_by=request.user,
@@ -1121,25 +1098,21 @@ def void_purchase(request, purchase_id):
                     
                     # Find and zero out the batches created by this purchase
                     from inventory.models import Batch
-                    # We can find them via InventoryMovement which has reference_id = PURCH-{purchase_no}
-                    movements = InventoryMovement.objects.filter(reference_id=f"PURCH-{purchase.purchase_no}", product=product)
+                    movements = InventoryMovement.objects.filter(reference_id=f"PURCH-{purchase.purchase_no}", item=item_obj)
                     for m in movements:
                         if m.batch:
                             b = m.batch
-                            # We reduce the product quantity by what was actually remaining in THIS batch
-                            # to avoid double-deducting if some was already sold? 
-                            # No, the user wants to reverse the entry.
                             b.quantity_remaining = 0
                             b.save(update_fields=['quantity_remaining'])
 
-            # Synchronize product level total quantity field for all affected products
-            for item in purchase.items.all():
-                if item.product:
-                    total_remaining = Batch.objects.filter(product=item.product).aggregate(
+            # Synchronize item level total quantity field for all affected items
+            for purchase_item in purchase.items.all():
+                if purchase_item.item:
+                    total_remaining = Batch.objects.filter(item=purchase_item.item).aggregate(
                         total=models.Sum('quantity_remaining')
                     )['total'] or 0
-                    item.product.quantity = total_remaining
-                    item.product.save(update_fields=['quantity'])
+                    purchase_item.item.quantity = total_remaining
+                    purchase_item.item.save(update_fields=['quantity'])
 
             # Update status
             purchase.status = 'Cancelled'
@@ -1181,12 +1154,12 @@ def void_purchase(request, purchase_id):
 
 
 # ─────────────────────────────────────────────
-#  PRODUCT LEDGER PDF
+#  ITEM LEDGER PDF
 # ─────────────────────────────────────────────
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
-def product_ledger_pdf(request, product_id):
+def item_ledger_pdf(request, item_id):
     try:
         nigeria_tz = pytz.timezone('Africa/Lagos')
         now_nigeria = timezone.now().astimezone(nigeria_tz)
@@ -1196,9 +1169,8 @@ def product_ledger_pdf(request, product_id):
             print("PDF Error: No vendor profile found for user", request.user)
             return Response({'error': 'Vendor profile required'}, status=403)
 
-        product = get_object_or_404(Product, id=product_id, vendor=vendor)
-        movements = InventoryMovement.objects.filter(product=product).order_by('created_at')
-        
+        item = get_object_or_404(Item, id=item_id, vendor=vendor)
+        movements = InventoryMovement.objects.filter(item=item).order_by('created_at')
 
         # Prepare PDF buffer
         buffer = io.BytesIO()
@@ -1273,7 +1245,7 @@ def product_ledger_pdf(request, product_id):
         elements.append(Spacer(1, 10*mm))
 
         # Title
-        elements.append(Paragraph(f"{product.name} Ledger", title_style))
+        elements.append(Paragraph(f"{item.name} Ledger", title_style))
         elements.append(Paragraph(f"As at {now_nigeria.strftime('%d %b %Y, %I:%M %p')}", subtitle_style))
         elements.append(Spacer(1, 6*mm))
 
@@ -1290,7 +1262,6 @@ def product_ledger_pdf(request, product_id):
             outflow = float(m.quantity_out) if m.quantity_out > 0 else 0
             running_balance += (inflow - outflow)
             
-            # Resolve Description
             desc = m.notes or ""
             ref_no = m.reference_id or ""
             
@@ -1353,7 +1324,7 @@ def product_ledger_pdf(request, product_id):
         # Page Number Footer
         def on_page(canvas, doc):
             canvas.saveState()
-            canvas.setTitle(f"{product.name} Ledger Report")
+            canvas.setTitle(f"{item.name} Ledger Report")
             canvas.setFont('Helvetica', 8)
             page_num = canvas.getPageNumber()
             footer_text = f"Kymetra Innovations  {now_nigeria.strftime('%d-%b-%Y')}  Page {page_num}"
@@ -1366,8 +1337,7 @@ def product_ledger_pdf(request, product_id):
         buffer.close()
         
         response = HttpResponse(pdf_bytes, content_type='application/pdf')
-        # 'inline' tells the browser to display it, not download it
-        response['Content-Disposition'] = f'inline; filename="{product.name}_ledger.pdf"'
+        response['Content-Disposition'] = f'inline; filename="{item.name}_ledger.pdf"'
         return response
     except Exception as e:
         import traceback
@@ -1394,7 +1364,6 @@ def export_inventory_report(request):
         from suppliers.models import PurchaseItem
         from production.models import Production
         
-        # ── Layout ──────────────────────────────────────────────────────────────
         buffer = io.BytesIO()
         page_w, page_h = A4
         L_MARGIN = R_MARGIN = 12 * mm
@@ -1443,17 +1412,17 @@ def export_inventory_report(request):
         total_sell = Decimal('0.00')
         total_margin = Decimal('0.00')
 
-        # Fetch products for the vendor
-        products = list(Product.objects.filter(vendor=vendor).order_by('name'))
-        valid_products = []
+        # Fetch items for the vendor
+        items = list(Item.objects.filter(vendor=vendor).order_by('name'))
+        valid_items = []
 
-        for i, product in enumerate(products, start=1):
-            qty = Decimal(str(product.quantity or 0))
-            selling_price = product.price or Decimal('0.00')
+        for i, item in enumerate(items, start=1):
+            qty = Decimal(str(item.quantity or 0))
+            selling_price = item.price or Decimal('0.00')
             
             # Latest Cost Logic: Check Purchase then Production
-            last_purchase = PurchaseItem.objects.filter(product=product).order_by('-created_at').first()
-            last_production = Production.objects.filter(product=product).order_by('-created_at').first()
+            last_purchase = PurchaseItem.objects.filter(item=item).order_by('-created_at').first()
+            last_production = Production.objects.filter(item=item).order_by('-created_at').first()
             
             unit_cost = Decimal('0.00')
             if last_purchase and last_production:
@@ -1472,8 +1441,8 @@ def export_inventory_report(request):
             if qty <= 0 or unit_cost <= 0 or selling_price <= 0:
                 continue
             
-            product.unit_cost_calc = unit_cost # Store for total sum
-            valid_products.append(product)
+            item.unit_cost_calc = unit_cost
+            valid_items.append(item)
 
             cost_total = qty * unit_cost
             sell_total = qty * selling_price
@@ -1485,8 +1454,8 @@ def export_inventory_report(request):
             total_margin += margin
 
             data.append([
-                Paragraph(str(len(valid_products)), tc),
-                Paragraph(product.name.upper(), tl),
+                Paragraph(str(len(valid_items)), tc),
+                Paragraph(escape(item.name), tl),
                 Paragraph(f"{unit_cost:,.2f}", tr),
                 Paragraph(f"{qty:g}", tl),
                 Paragraph(f"{cost_total:,.2f}", tr),
@@ -1494,9 +1463,8 @@ def export_inventory_report(request):
                 Paragraph(f"{margin:,.2f}", tr),
             ])
         
-        products = valid_products # Use filtered list for total calculation
+        items = valid_items
 
-        # Separator Row (for margin)
         data.append([''] * 7)
 
         # ====== TOTAL ROW ======
@@ -1504,37 +1472,26 @@ def export_inventory_report(request):
         ts = ParagraphStyle('TS', fontName='Helvetica-Bold', fontSize=10, alignment=1, textColor=rl_colors.black)
         tr_bold = ParagraphStyle('TRB', fontName='Helvetica-Bold', fontSize=10, alignment=0, textColor=rl_colors.black)
         
-        # Calculate sum of individual cost prices
-        total_unit_cost = sum(Decimal(str(p.last_purchase.unit_cost if hasattr(p, 'last_purchase') and p.last_purchase else 0)) for p in products)
-        # Actually, let's use the unit_cost calculated in the loop
-        
         data.append([
             Paragraph('TOTAL', ts_left), '', 
-            Paragraph(f"{sum(float(p.unit_cost_calc) for p in products if hasattr(p, 'unit_cost_calc')):,.2f}", tr_bold),
+            Paragraph(f"{sum(float(p.unit_cost_calc) for p in items if hasattr(p, 'unit_cost_calc')):,.2f}", tr_bold),
             Paragraph(f"{total_qty:g}", ts_left),
             Paragraph(f"{total_cost:,.2f}", tr_bold),
             Paragraph(f"{total_sell:,.2f}", tr_bold),
             Paragraph(f"{total_margin:,.2f}", tr_bold),
         ])
 
-
-        # ====== TABLE STYLING ======
         col_widths = [10*mm, 55*mm, 25*mm, 20*mm, 25*mm, 25*mm, 25*mm]
         table = Table(data, colWidths=col_widths, repeatRows=1)
         table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), _BRAND_COLOR),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('GRID', (0, 0), (-1, -1), 0.5, rl_colors.black),
-            
-            # Merge SN and Item Name for TOTAL label
             ('SPAN', (0, -1), (1, -1)),
-            
-            # Hide grid for separator row
             ('GRID', (0, -2), (-1, -2), 0, rl_colors.white),
             ('LINEBELOW', (0, -2), (-1, -2), 0, rl_colors.white),
-            ('TOPPADDING', (0, -2), (-1, -2), 4), # Margin
+            ('TOPPADDING', (0, -2), (-1, -2), 4),
             ('BOTTOMPADDING', (0, -2), (-1, -2), 4),
-
             ('BACKGROUND', (0, -1), (-1, -1), rl_colors.HexColor('#F1F5F9')), 
             ('TOPPADDING', (0, -1), (-1, -1), 3),
             ('BOTTOMPADDING', (0, -1), (-1, -1), 3),
@@ -1543,7 +1500,6 @@ def export_inventory_report(request):
         elements.append(table)
         elements.append(Spacer(1, 10))
 
-        # Footer
         def on_page(canvas, doc):
             canvas.saveState()
             canvas.setTitle("Item Report")
@@ -1567,3 +1523,48 @@ def export_inventory_report(request):
         import traceback
         traceback.print_exc()
         return Response({'error': f'Failed to generate report: {str(e)}'}, status=500)
+
+
+# ================================== NEW VIEWSETS ==================================
+
+class ItemViewSet(viewsets.ModelViewSet):
+    serializer_class = ItemSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff:
+            return Item.objects.all()
+        vendor = get_vendor(user)
+        return Item.objects.filter(vendor=vendor) if vendor else Item.objects.none()
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        vendor = get_vendor(user)
+        if not vendor:
+            raise serializers.ValidationError({"error": "Only vendors can create items."})
+        serializer.save(vendor=vendor)
+
+
+class InventoryProductLinkViewSet(viewsets.ModelViewSet):
+    serializer_class = InventoryProductLinkSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff:
+            return InventoryProductLink.objects.all()
+        vendor = get_vendor(user)
+        return InventoryProductLink.objects.filter(inventory_item__vendor=vendor) if vendor else InventoryProductLink.objects.none()
+
+    def perform_create(self, serializer):
+        inventory_item = serializer.validated_data.get('inventory_item')
+        online_product = serializer.validated_data.get('online_product')
+        user = self.request.user
+        vendor = get_vendor(user)
+        
+        if not user.is_staff:
+            if inventory_item.vendor != vendor or online_product.vendor != vendor:
+                raise serializers.ValidationError({"error": "Unauthorized item or product."})
+        
+        serializer.save()

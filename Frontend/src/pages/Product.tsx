@@ -325,10 +325,10 @@ export default function Product({ hideNavs = false, backLink = '/' }: { hideNavs
             Back to products
           </Link>
 
-          <div className="grid lg:grid-cols-2 gap-10">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10">
             {/* Image/Video Showcase */}
-            <div className="space-y-4">
-              <div className="relative aspect-square rounded-2xl overflow-hidden bg-card border border-border group">
+            <div className="space-y-3 w-full min-w-0">
+              <div className="relative w-full aspect-square sm:aspect-[4/3] lg:aspect-square max-h-[480px] rounded-2xl overflow-hidden bg-card border border-border group">
                 {product.discount && product.discount > 0 && (
                   <Badge className="absolute top-4 left-4 bg-destructive z-10 font-bold px-3 py-1 shadow-lg border-none">
                     -{product.discount}% OFF
@@ -381,7 +381,7 @@ export default function Product({ hideNavs = false, backLink = '/' }: { hideNavs
                 </button>
               </div>
 
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
                 {product.images.map((img, index) => (
                   <button
                     key={index}
@@ -400,7 +400,7 @@ export default function Product({ hideNavs = false, backLink = '/' }: { hideNavs
             </div>
 
             {/* Details */}
-            <div>
+            <div className="min-w-0">
               <div className="mb-4">
                 <Link to={`/shop/${product.vendor_id}`} className="text-sm text-primary hover:underline">
                   {product.vendor_name}
@@ -479,12 +479,12 @@ export default function Product({ hideNavs = false, backLink = '/' }: { hideNavs
               {product.variants?.some((v: ProductVariant) => v.size) && (
                 <div className="mb-6">
                   <span className="font-medium text-sm mb-2 block">Size: <span className="text-muted-foreground">{selectedSize || 'Select size'}</span></span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     {Array.from(new Set(product.variants?.map((v: ProductVariant) => v.size) || [])).filter(Boolean).map((size: string) => (
                       <button
                         key={size}
                         onClick={() => setSelectedSize(size)}
-                        className={`h-10 min-w-[2.5rem] px-3 rounded-lg border text-sm font-medium transition-all ${
+                        className={`h-8 sm:h-10 min-w-[2rem] sm:min-w-[2.5rem] px-2 sm:px-3 rounded-md sm:rounded-lg border text-xs sm:text-sm font-medium transition-all ${
                           selectedSize === size
                             ? 'border-primary bg-primary text-primary-foreground'
                             : 'border-border bg-card hover:border-primary/50'

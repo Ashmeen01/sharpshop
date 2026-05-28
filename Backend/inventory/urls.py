@@ -6,6 +6,8 @@ router = DefaultRouter()
 router.register(r'shelves', views.ShelfViewSet, basename='shelf')
 router.register(r'shelf-items', views.ShelfItemViewSet, basename='shelf-item')
 router.register(r'categories', views.InventoryCategoryViewSet, basename='inventory-category')
+router.register(r'items', views.ItemViewSet, basename='inventory-item')
+router.register(r'product-links', views.InventoryProductLinkViewSet, basename='inventory-product-link')
 
 urlpatterns = [
     path('report/inventory/', views.export_inventory_report, name='export_inventory_report'),
@@ -32,7 +34,7 @@ urlpatterns = [
     path('most-sold/pdf/', views.most_sold_items_pdf, name='most_sold_items_pdf'),
 
     # PDF Reports
-    path('products/<int:product_id>/ledger-pdf/', views.product_ledger_pdf, name='product_ledger_pdf'),
+    path('items/<int:item_id>/ledger-pdf/', views.item_ledger_pdf, name='item_ledger_pdf'),
     # Supplier Purchase
     path('supplier-purchase/', views.supplier_purchase, name='supplier_purchase'),
     path('supplier-purchase/<int:purchase_id>/void/', views.void_purchase, name='void_purchase'),

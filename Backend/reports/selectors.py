@@ -1,8 +1,7 @@
 from django.db.models import Sum, Count, Avg, F, Q
-from inventory.models import ShopSale, ShopSaleItem, InventoryMovement, Batch
+from inventory.models import ShopSale, ShopSaleItem, InventoryMovement, Batch, Item
 from production.models import Production, ProductionExpense
 from suppliers.models import Purchase, Supplier
-from products.models import Product
 from decimal import Decimal
 
 def get_sales_data(vendor, start_date, end_date):
@@ -41,7 +40,7 @@ def get_top_selling_products(vendor, start_date, end_date, limit=10):
         sale__vendor=vendor,
         sale__created_at__range=(start_date, end_date)
     ).values(
-        'product__name', 'product_id'
+        'item__name', 'item_id'
     ).annotate(
         total_qty=Sum('quantity'),
         total_revenue=Sum(F('quantity') * F('unit_price'))
@@ -49,8 +48,7 @@ def get_top_selling_products(vendor, start_date, end_date, limit=10):
 
 def get_low_stock_products(vendor):
     """Identifies products below their reorder level."""
-    # Note: Assuming 'reorder_level' field exists or using a default
-    return Product.objects.filter(
+    return Item.objects.filter(
         vendor=vendor,
         quantity__lte=F('reorder_level')
     ).order_by('quantity')
@@ -59,7 +57,7 @@ def get_expired_batches(vendor):
     """Retrieves all expired batches for a vendor."""
     from django.utils import timezone
     return Batch.objects.filter(
-        product__vendor=vendor,
+        item__vendor=vendor,
         expiry_date__lt=timezone.now().date(),
         quantity_remaining__gt=0
     )

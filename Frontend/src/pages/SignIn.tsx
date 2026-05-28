@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, ArrowLeft, Mail, Lock, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,6 +35,8 @@ export default function SignIn() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = searchParams.get('returnTo');
 
   const [adIndex, setAdIndex] = useState(0);
   const [imageIndex, setImageIndex] = useState(0);
@@ -76,7 +78,18 @@ export default function SignIn() {
           sessionStorage.setItem('user_info', JSON.stringify(response.user));
         }
         showToast.success('Welcome back! 🙌', 'Login successful. Redirecting you now...');
-        window.location.href = '/';
+        
+        if (returnTo) {
+          window.location.href = returnTo;
+        } else if (response.user?.is_vendor) {
+          if (response.user?.shop_slug) {
+            window.location.href = `/shop/${response.user.shop_slug}`;
+          } else {
+            window.location.href = '/dashboard';
+          }
+        } else {
+          window.location.href = '/';
+        }
       } else {
         throw new Error('Invalid response from server');
       }
@@ -191,7 +204,7 @@ export default function SignIn() {
                     <div className="mt-6 text-center border-t border-dashed border-muted-foreground/20 pt-4">
                       <p className="text-xs text-muted-foreground font-medium">
                         NO ACCOUNT?{' '}
-                        <Link to="/signup" className="text-primary font-medium hover:underline ml-1 uppercase tracking-tighter">
+                        <Link to={returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : "/signup"} className="text-primary font-medium hover:underline ml-1 uppercase tracking-tighter">
                           Create one now
                         </Link>
                       </p>

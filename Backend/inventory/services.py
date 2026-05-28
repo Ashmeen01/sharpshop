@@ -2,27 +2,34 @@ from django.db import transaction, models
 from django.utils import timezone
 from .models import InventoryMovement, Batch
 
-def reduce_stock_fifo(user, product, quantity, store_id=None, reference_id=None):
+def reduce_stock_fifo(user, item, quantity, store_id=None, reference_id=None):
     """
     Deducts stock quantity from non-expired batches using FIFO logic.
-    Logs movements and updates the cached product quantity.
+    Logs movements and updates the cached item quantity.
     """
     with transaction.atomic():
-        # Lock the product row for update to avoid race conditions
-        product.__class__.objects.select_for_update().get(pk=product.pk)
+        # Lock the item row for update to avoid race conditions
+        item.__class__.objects.select_for_update().get(pk=item.pk)
         
-        # Get active, non-expired batches sorted by expiry date
-        active_batches = Batch.objects.filter(
-            product=product,
+        # Get active, non-expired batches sorted by expiry date (FIFO preferred)
+        active_batches = list(Batch.objects.filter(
+            item=item,
             quantity_remaining__gt=0,
             expiry_date__gte=timezone.now().date()
-        ).order_by('expiry_date').select_for_update()
+        ).order_by('expiry_date').select_for_update())
+
+        # Fallback: if no valid non-expired batches, use expired ones (stock physically exists)
+        if not active_batches:
+            active_batches = list(Batch.objects.filter(
+                item=item,
+                quantity_remaining__gt=0,
+            ).order_by('expiry_date').select_for_update())
 
         remaining_to_deduct = float(quantity)
         
         total_available = sum(float(b.quantity_remaining) for b in active_batches)
         if total_available < remaining_to_deduct:
-             raise ValueError(f"Insufficient stock across all batches for {product.name}. Required: {remaining_to_deduct}, Available: {total_available}")
+             raise ValueError(f"Insufficient stock for {item.name}. Required: {remaining_to_deduct}, Available: {total_available}")
 
         for batch in active_batches:
             if remaining_to_deduct <= 0:
@@ -36,9 +43,9 @@ def reduce_stock_fifo(user, product, quantity, store_id=None, reference_id=None)
             
             # Log the movement for this specific batch
             InventoryMovement.objects.create(
-                product=product,
+                item=item,
                 batch=batch,
-                vendor=product.vendor if hasattr(product, 'vendor') else None,
+                vendor=item.vendor,
                 movement_type='sale',
                 quantity_out=deduction,
                 reference_id=reference_id or '',
@@ -48,12 +55,21 @@ def reduce_stock_fifo(user, product, quantity, store_id=None, reference_id=None)
             
             remaining_to_deduct -= deduction
 
-        # Synchronize product level total quantity field
-        total_remaining = Batch.objects.filter(product=product).aggregate(
+        # Synchronize item level total quantity field
+        total_remaining = Batch.objects.filter(item=item).aggregate(
             total=models.Sum('quantity_remaining')
         )['total'] or 0
-        product.quantity = total_remaining
-        product.save(update_fields=['quantity'])
+        item.quantity = total_remaining
+        item.save(update_fields=['quantity'])
+
+
+        # Stock Syncing: Disabled as per user request to separate Inventory and E-Shop
+        # from .models import InventoryProductLink
+        # links = InventoryProductLink.objects.filter(inventory_item=item, sync_stock=True)
+        # for link in links:
+        #     product = link.online_product
+        #     product.quantity = item.quantity
+        #     product.save(update_fields=['quantity'])
         
 def update_most_sold_daily(sale):
     """
@@ -68,24 +84,36 @@ def update_most_sold_daily(sale):
     sale_date = sale.created_at.date()
     vendor = sale.vendor
 
-    for item in sale.items.all():
-        product = getattr(item, 'product_id', None) or getattr(item, 'product', None)
-        if not product:
+    for sale_item in sale.items.all():
+        # Always resolve to an Item *instance*, never a bare integer.
+        # .item gives the FK instance (or None); .item_id gives the raw PK int.
+        item_obj = getattr(sale_item, 'item', None)
+        if item_obj is None:
+            # Fallback: try resolving via item_id integer
+            raw_id = getattr(sale_item, 'item_id', None)
+            if raw_id:
+                from inventory.models import Item
+                try:
+                    item_obj = Item.objects.get(pk=raw_id)
+                except Item.DoesNotExist:
+                    item_obj = None
+        if not item_obj:
             continue
+
         
         # Robust vendor fallback
-        item_vendor = vendor or getattr(product, 'vendor', None)
+        item_vendor = vendor or getattr(item_obj, 'vendor', None)
         if not item_vendor:
             continue
 
-        qty = float(item.quantity)
-        selling_price = float(getattr(item, 'unit_price', getattr(item, 'price', 0)))
+        qty = float(sale_item.quantity)
+        selling_price = float(getattr(sale_item, 'unit_price', getattr(sale_item, 'price', 0)))
         
         # Try to find the cost price from the most recent source (Purchase or Production)
         from production.models import Production
         
-        last_purchase = PurchaseItem.objects.filter(product=product).order_by('-created_at').first()
-        last_production = Production.objects.filter(product=product).order_by('-created_at').first()
+        last_purchase = PurchaseItem.objects.filter(item=item_obj).order_by('-created_at').first()
+        last_production = Production.objects.filter(item=item_obj).order_by('-created_at').first()
         
         cost_price = 0
         
@@ -120,7 +148,7 @@ def update_most_sold_daily(sale):
 
         # Update or create daily record
         obj, created = MostSoldItemDaily.objects.get_or_create(
-            product=product,
+            item=item_obj,
             sale_date=sale_date,
             defaults={
                 'vendor': item_vendor,
@@ -142,17 +170,17 @@ def update_most_sold_daily(sale):
             # Note: total_margin is recalculated in the save() method override
 
 
-def adjust_stock_batch(user, product, new_total_quantity, reference_id=None, note=None):
+def adjust_stock_batch(user, item, new_total_quantity, reference_id=None, note=None):
     """
-    Adjusts total product stock to a new value by updating batches.
+    Adjusts total item stock to a new value by updating batches.
     If decrease: reduces from batches using FIFO.
     If increase: adds to the most recent non-expired batch.
     """
     with transaction.atomic():
-        # Lock product
-        product.__class__.objects.select_for_update().get(pk=product.pk)
+        # Lock item
+        item.__class__.objects.select_for_update().get(pk=item.pk)
         
-        current_total = float(product.quantity)
+        current_total = float(item.quantity)
         target_total = float(new_total_quantity)
         diff = target_total - current_total
         
@@ -161,12 +189,12 @@ def adjust_stock_batch(user, product, new_total_quantity, reference_id=None, not
             
         if diff < 0:
             # Decrease stock
-            reduce_stock_fifo(user, product, abs(diff), reference_id=reference_id)
+            reduce_stock_fifo(user, item, abs(diff), reference_id=reference_id)
         else:
             # Increase stock
             # Find latest non-expired batch to add to
             latest_batch = Batch.objects.filter(
-                product=product,
+                item=item,
                 expiry_date__gte=timezone.now().date()
             ).order_by('-created_at').first()
             
@@ -174,7 +202,7 @@ def adjust_stock_batch(user, product, new_total_quantity, reference_id=None, not
                 # Create a default adjustment batch if no valid batch exists
                 expiry_date = timezone.now().date() + timezone.timedelta(days=365)
                 latest_batch = Batch.objects.create(
-                    product=product,
+                    item=item,
                     batch_no=f"ADJ-{timezone.now().strftime('%Y%m%d%H%M%S')}",
                     quantity_produced=int(diff),
                     quantity_remaining=int(diff),
@@ -189,9 +217,9 @@ def adjust_stock_batch(user, product, new_total_quantity, reference_id=None, not
                 
             # Log movement
             InventoryMovement.objects.create(
-                product=product,
+                item=item,
                 batch=latest_batch,
-                vendor=product.vendor if hasattr(product, 'vendor') else None,
+                vendor=item.vendor,
                 movement_type='adjustment',
                 quantity_in=diff,
                 reference_id=reference_id or '',
@@ -199,9 +227,17 @@ def adjust_stock_batch(user, product, new_total_quantity, reference_id=None, not
                 notes=note or f"Manual adjustment increase (+{diff})"
             )
             
-            # Sync product total
-            total_remaining = Batch.objects.filter(product=product).aggregate(
+            # Sync item total
+            total_remaining = Batch.objects.filter(item=item).aggregate(
                 total=models.Sum('quantity_remaining')
             )['total'] or 0
-            product.quantity = total_remaining
-            product.save(update_fields=['quantity'])
+            item.quantity = total_remaining
+            item.save(update_fields=['quantity'])
+
+        # Stock Syncing: Disabled as per user request to separate Inventory and E-Shop
+        # from .models import InventoryProductLink
+        # links = InventoryProductLink.objects.filter(inventory_item=item, sync_stock=True)
+        # for link in links:
+        #     product = link.online_product
+        #     product.quantity = item.quantity
+        #     product.save(update_fields=['quantity'])

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, ArrowLeft, User, Briefcase, Mail, Phone, Lock, Home, MapPin, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,6 +37,8 @@ export default function SignUp() {
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = searchParams.get('returnTo');
 
   // Form states
   const [fullName, setFullName] = useState('');
@@ -137,7 +139,19 @@ export default function SignUp() {
       showToast.success('Account Created! 🎉', 'Welcome to SharpShop. Redirecting you now...');
       
       // Small delay so they can read the success message before redirect
-      setTimeout(() => { window.location.href = '/'; }, 1500);
+      setTimeout(() => { 
+        if (returnTo) {
+          window.location.href = returnTo;
+        } else if (loginResponse.user?.is_vendor) {
+          if (loginResponse.user?.shop_slug) {
+            window.location.href = `/shop/${loginResponse.user.shop_slug}`;
+          } else {
+            window.location.href = '/dashboard';
+          }
+        } else {
+          window.location.href = '/'; 
+        }
+      }, 1500);
     } catch (err: unknown) {
       const error = err as Error;
       setFormError(error.message || "Registration failed. Please check your data.");
@@ -392,7 +406,7 @@ export default function SignUp() {
                       <div className="mt-6 text-center border-t border-dashed border-muted-foreground/20 pt-4">
                         <p className="text-xs text-muted-foreground font-medium uppercase tracking-tighter">
                           ALREADY REGISTERED?{' '}
-                          <Link to="/signin" className="text-primary font-medium hover:underline ml-1">
+                          <Link to={returnTo ? `/signin?returnTo=${encodeURIComponent(returnTo)}` : "/signin"} className="text-primary font-medium hover:underline ml-1">
                             Sign In here
                           </Link>
                         </p>

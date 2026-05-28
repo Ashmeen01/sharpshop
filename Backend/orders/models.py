@@ -17,7 +17,7 @@ class Order(models.Model):
     full_name = models.CharField(max_length=255)
     email = models.EmailField()
     phone = models.CharField(max_length=20)
-    address = models.TextField()
+    address = models.TextField(blank=True, null=True)
     total_amount = models.DecimalField(max_digits=12, decimal_places=2)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Pending')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -42,28 +42,24 @@ class Order(models.Model):
         # Deduct stock when the order is Confirmed
         if self.status == 'Confirmed' and old_status != 'Confirmed':
             from inventory.services import reduce_stock_fifo
-            from inventory.models import InventoryMovement
+            from inventory.models import InventoryProductLink
             
             for item in self.items.all():
                 if item.product:
-                    # Check if movement already exists to prevent double deduction
-                    movement_exists = InventoryMovement.objects.filter(
-                        reference_id=f"Order-{self.id}",
-                        product=item.product,
-                        movement_type='sale'
-                    ).exists()
+                    product = item.product
+                    # 1. Deduct directly from online product quantity
+                    product.quantity = max(0, product.quantity - item.quantity)
+                    product.save(update_fields=['quantity'])
                     
-                    if not movement_exists:
+                    # 2. If sync_stock is enabled, find linked inventory item and deduct using FIFO
+                    link = InventoryProductLink.objects.filter(online_product=product, sync_stock=True).first()
+                    if link:
                         reduce_stock_fifo(
-                            user=self.customer,  # Can be None for guest checkout
-                            product=item.product,
+                            user=self.vendor.user if hasattr(self.vendor, 'user') else None,
+                            item=link.inventory_item,
                             quantity=item.quantity,
                             reference_id=f"Order-{self.id}"
                         )
-            
-            # Update Daily Analytics
-            from inventory.services import update_most_sold_daily
-            update_most_sold_daily(self)
 
 
 class OrderItem(models.Model):

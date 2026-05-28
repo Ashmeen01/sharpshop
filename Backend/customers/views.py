@@ -165,19 +165,19 @@ def void_sale(request, sale_id):
             from inventory.models import InventoryMovement, Batch, CancellationLog
             
             # Reverse Inventory
-            for item in sale.items.all():
-                if item.product:
-                    product = item.product
+            for sale_item in sale.items.all():
+                if sale_item.item:
+                    item_obj = sale_item.item
                     # Add quantity back
-                    product.quantity = (product.quantity or 0) + int(item.quantity)
-                    product.save(update_fields=['quantity'])
+                    item_obj.quantity = (item_obj.quantity or 0) + int(sale_item.quantity)
+                    item_obj.save(update_fields=['quantity'])
                     
                     # Create void movement
                     InventoryMovement.objects.create(
-                        product=product,
+                        item=item_obj,
                         vendor=vendor,
                         movement_type='void',
-                        quantity_in=item.quantity,
+                        quantity_in=sale_item.quantity,
                         quantity_out=0,
                         reference_id=f"VOID-{sale.invoice_no}",
                         notes=f"Voiding Sale {sale.invoice_no}",
@@ -185,19 +185,27 @@ def void_sale(request, sale_id):
                     )
                     
                     # Add back to the latest batch
-                    latest_batch = Batch.objects.filter(product=product).order_by('-created_at').first()
+                    latest_batch = Batch.objects.filter(item=item_obj).order_by('-created_at').first()
                     if latest_batch:
-                        latest_batch.quantity_remaining += int(item.quantity)
+                        latest_batch.quantity_remaining += int(sale_item.quantity)
                         latest_batch.save(update_fields=['quantity_remaining'])
             
-            # Re-sync product total quantity just to be sure
-            for item in sale.items.all():
-                if item.product:
-                    total_remaining = Batch.objects.filter(product=item.product).aggregate(
+            # Re-sync item total quantity just to be sure
+            for sale_item in sale.items.all():
+                if sale_item.item:
+                    total_remaining = Batch.objects.filter(item=sale_item.item).aggregate(
                         total=Sum('quantity_remaining')
                     )['total'] or 0
-                    item.product.quantity = total_remaining
-                    item.product.save(update_fields=['quantity'])
+                    sale_item.item.quantity = total_remaining
+                    sale_item.item.save(update_fields=['quantity'])
+                    
+                    # Cascade to online products: Disabled as per user request to separate Inventory and E-Shop
+                    # from inventory.models import InventoryProductLink
+                    # links = InventoryProductLink.objects.filter(inventory_item=sale_item.item, sync_stock=True)
+                    # for link in links:
+                    #     product = link.online_product
+                    #     product.quantity = sale_item.item.quantity
+                    #     product.save(update_fields=['quantity'])
 
             # Update Sale Status
             sale.status = 'Cancelled'

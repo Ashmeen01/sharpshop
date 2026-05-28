@@ -82,7 +82,7 @@ const menuGroups: MenuGroup[] = [
         roles: ['admin', 'vendor'],
         children: [
           { label: 'Product List', path: '/dashboard/products', roles: ['admin', 'vendor'], icon: List },
-          { label: 'Categories', path: '/dashboard/categories', roles: ['admin', 'vendor'], icon: Tag }
+          { label: 'Categories', path: '/dashboard/categories', roles: ['admin'], icon: Tag }
         ]
       },
     ]

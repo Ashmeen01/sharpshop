@@ -17,13 +17,21 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         data = super().validate(attrs)
-        # Add extra data to the response (not just the token)
-        data['user'] = {
+        user_data = {
             'full_name': self.user.full_name,
             'is_vendor': self.user.is_vendor,
             'is_staff': self.user.is_staff,
             'email': self.user.email
         }
+        
+        if self.user.is_vendor:
+            try:
+                if hasattr(self.user, 'vendor_profile') and hasattr(self.user.vendor_profile, 'shop'):
+                    user_data['shop_slug'] = self.user.vendor_profile.shop.slug
+            except:
+                pass
+                
+        data['user'] = user_data
         return data
 
 class UserRegistrationSerializer(serializers.ModelSerializer):

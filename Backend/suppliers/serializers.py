@@ -84,11 +84,11 @@ class SupplierPaymentSerializer(serializers.ModelSerializer):
 class PurchaseItemSerializer(serializers.ModelSerializer):
     item_name = serializers.SerializerMethodField()
     material_name = serializers.CharField(source="material.name", read_only=True)
-    product_name = serializers.CharField(source="product.name", read_only=True)
+    product_name = serializers.CharField(source="item.name", read_only=True)
 
     def get_item_name(self, obj):
-        if obj.product:
-            return obj.product.name
+        if getattr(obj, 'item', None):
+            return obj.item.name
         if obj.material:
             return obj.material.name
         return "Unknown Item"
@@ -148,7 +148,8 @@ class PurchaseSerializer(serializers.ModelSerializer):
             for item in items_data:
                 PurchaseItem.objects.create(
                     purchase=purchase,
-                    material_id=item["material"],
+                    material_id=item.get("material"),
+                    item_id=item.get("item") or item.get("product"),
                     quantity=item["quantity"],
                     unit_cost=item["unit_cost"],
                     subtotal=item["subtotal"],
@@ -204,13 +205,19 @@ class PurchaseSerializer(serializers.ModelSerializer):
 
 # ==================================================PURCHASE CART ITEM SERIALIZERS===============================================>
 class PurchaseCartItemSerializer(serializers.ModelSerializer):
-    product_name = serializers.CharField(source="product.name", read_only=True)
-    product_barcode = serializers.CharField(source="product.barcode", read_only=True)
+    product_name = serializers.CharField(source="item.name", read_only=True)
+    product_barcode = serializers.CharField(source="item.barcode", read_only=True)
 
     class Meta:
         model = PurchaseCartItem
         fields = "__all__"
         read_only_fields = ("id",)
+
+    def to_internal_value(self, data):
+        # Map frontend's 'product' to 'item'
+        if 'product' in data:
+            data['item'] = data.pop('product')
+        return super().to_internal_value(data)
 
 # ==================================================PURCHASE CART SESSION SERIALIZERS===============================================>
 class PurchaseCartSessionSerializer(serializers.ModelSerializer):
