@@ -18,7 +18,9 @@ from vendors.models import Vendor
 def public_product_list(request):
     """Public: list products visible in the Master Marketplace."""
     # Only show products explicitly marked for Master Shop visibility
-    products = Product.objects.filter(is_active=True, is_master_visible=True, product_type='ecommerce').select_related('vendor', 'category').order_by('-created_at')
+    products = Product.objects.filter(
+        is_active=True, is_master_visible=True, product_type='ecommerce'
+    ).select_related('vendor', 'category').prefetch_related('images').order_by('-created_at')
 
     category_slug = request.query_params.get('category')
     if category_slug:
@@ -50,18 +52,25 @@ def public_product_list(request):
         except ValueError:
             pass
 
-    return Response([{
-        'id': p.id,
-        'name': p.name,
-        'price': str(p.price),
-        'quantity': p.quantity,
-        'discount': getattr(p, 'discount_percentage', 0),
-        'image': request.build_absolute_uri(p.images.first().image.url) if p.images.exists() else None,
-        'images': [request.build_absolute_uri(img.image.url) for img in p.images.all()],
-        'vendor_name': p.vendor.business_name,
-        'vendor_id': p.vendor.id,
-        'category': p.category.name if p.category else None,
-    } for p in products])
+    result = []
+    for p in products:
+        # Use prefetched images — no extra DB queries per product
+        imgs = list(p.images.all())
+        result.append({
+            'id': p.id,
+            'name': p.name,
+            'price': str(p.price),
+            'quantity': p.quantity,
+            'discount': getattr(p, 'discount_percentage', 0),
+            'image': request.build_absolute_uri(imgs[0].image.url) if imgs else None,
+            'images': [request.build_absolute_uri(img.image.url) for img in imgs],
+            'vendor_name': p.vendor.business_name,
+            'vendor_id': p.vendor.id,
+            'category': p.category.name if p.category else None,
+        })
+    return Response(result)
+
+
 
 
 @api_view(['GET'])
@@ -212,7 +221,7 @@ def product_detail(request, product_id):
         from orders.models import OrderItem
         from customers.models import SaleItem
         
-        if OrderItem.objects.filter(product=product).exists() or SaleItem.objects.filter(product_id=product).exists():
+        if OrderItem.objects.filter(product=product).exists() or SaleItem.objects.filter(item__product_links__online_product=product).exists():
             return Response({'error': 'Cannot delete product: It has been sold in orders or sales.'}, status=status.HTTP_400_BAD_REQUEST)
             
         try:

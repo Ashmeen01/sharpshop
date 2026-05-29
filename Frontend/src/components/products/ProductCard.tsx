@@ -104,17 +104,17 @@ export function ProductCard({
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
         >
-          {/* Static/Cycling Images */}
-          {images.map((img, index) => (
-            <img
-              key={index}
-              src={img}
-              alt={index === 0 ? name : ''}
-              className={`absolute inset-0 w-full h-full object-cover transition-all duration-500 ${
-                currentImageIndex === index ? 'opacity-100' : 'opacity-0'
-              } ${isHovered && !video ? 'scale-110' : 'scale-100'}`}
-            />
-          ))}
+          {/* Active Image Only - prevents browser from unloading off-screen stacked images */}
+          <img
+            key={currentImageIndex}
+            src={images[currentImageIndex]}
+            alt={currentImageIndex === 0 ? name : ''}
+            loading="lazy"
+            decoding="async"
+            className={`absolute inset-0 w-full h-full object-cover transition-all duration-500 ${
+              isHovered && !video ? 'scale-110' : 'scale-100'
+            }`}
+          />
 
           {/* Video overlay (when MP4 is available) */}
           {video && (

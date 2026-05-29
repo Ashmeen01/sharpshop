@@ -209,6 +209,12 @@ export default function Products() {
       toast.error('Please fill in all required fields for each row');
       return;
     }
+    
+    const missingImages = rows.some(r => r.images.length === 0);
+    if (missingImages) {
+      toast.error('Please upload at least one image for each product');
+      return;
+    }
 
     setSubmitting(true);
     let successCount = 0;
@@ -769,7 +775,246 @@ export default function Products() {
                 </div>
               </div>
             </DialogContent>
-          </Dialog>                <div className="flex flex-col gap-1 border-l-0 sm:border-l sm:pl-6 border-slate-100">
+          </Dialog>
+
+          {/* EDIT DIALOG */}
+          <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+            <DialogContent className="max-w-[95vw] md:max-w-4xl max-h-[90vh] overflow-y-auto p-0 border-none bg-secondary/20 rounded-[2.5rem] shadow-2xl">
+              <div className="bg-white p-8 rounded-t-[2.5rem] sticky top-0 z-10 border-b border-slate-100">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-primary/5 rounded-2xl">
+                    <Edit className="h-6 w-6 text-primary" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-2xl font-light text-primary tracking-tight">Edit Product</DialogTitle>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mt-1">Update Product Information</p>
+                  </div>
+                </div>
+              </div>
+
+              {editingProduct && (
+                <div className="p-8 space-y-6">
+                  <Card className="border-slate-100 shadow-sm relative overflow-visible rounded-[2rem] bg-white/80 backdrop-blur-sm">
+                    <CardContent className="p-4 space-y-4 pt-6">
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                        <div className="md:col-span-4 space-y-1.5">
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Product Name *</Label>
+                          <Input 
+                            value={editingProduct.name}
+                            onChange={e => updateEditProduct('name', e.target.value)}
+                            placeholder="e.g. Nike Air Max"
+                            className="bg-slate-50 border-border/40 focus:bg-white transition-all h-10 font-bold text-primary"
+                          />
+                        </div>
+                        <div className="md:col-span-2 space-y-1.5">
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Category *</Label>
+                          <select 
+                            className="w-full h-10 px-3 rounded-md border border-border/40 bg-slate-50 text-sm focus:ring-1 focus:ring-primary font-bold text-primary"
+                            value={editingProduct.category}
+                            onChange={e => updateEditProduct('category', e.target.value)}
+                          >
+                            <option value="">Select Category</option>
+                            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                          </select>
+                        </div>
+                        <div className="md:col-span-2 space-y-1.5">
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Qty *</Label>
+                          <Input 
+                            type="number"
+                            value={editingProduct.quantity}
+                            onChange={e => updateEditProduct('quantity', e.target.value)}
+                            className="bg-slate-50 border-border/40 h-10 font-black"
+                          />
+                        </div>
+                        <div className="md:col-span-2 space-y-1.5">
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Price (₦) *</Label>
+                          <Input 
+                            type="number"
+                            value={editingProduct.price}
+                            onChange={e => updateEditProduct('price', e.target.value)}
+                            placeholder="0"
+                            className="bg-slate-50 border-border/40 h-10 font-black"
+                          />
+                        </div>
+                        <div className="md:col-span-2 space-y-1.5">
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Discount %</Label>
+                          <Input 
+                            type="number"
+                            value={editingProduct.discount_percentage}
+                            onChange={e => updateEditProduct('discount_percentage', e.target.value)}
+                            placeholder="0"
+                            className="bg-slate-50 border-border/40 h-10 font-black text-destructive"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="mt-6 mb-2">
+                        <Label className="text-xs font-black uppercase text-primary">Product Variants Configuration</Label>
+                        <p className="text-[10px] text-muted-foreground">Select a custom color mix and configure specific sizes and dimensions.</p>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 bg-slate-50 p-4 rounded-xl border border-border/40 shadow-inner">
+                        <div className="md:col-span-3 space-y-3">
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider">Color Mix (RGB)</Label>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {(editingProduct.colorConfig || []).map((color: string, idx: number) => (
+                              <div 
+                                key={idx}
+                                title={hexToColorName(color)}
+                                className="group relative flex flex-col items-center gap-0.5"
+                              >
+                                <div
+                                  className="h-8 w-8 rounded-full border-2 border-white shadow-md cursor-default"
+                                  style={{ backgroundColor: color }}
+                                />
+                                <span className="text-[9px] font-bold text-slate-500 max-w-[52px] text-center leading-tight truncate">
+                                  {hexToColorName(color)}
+                                </span>
+                                <button 
+                                  onClick={() => {
+                                    const newColors = [...editingProduct.colorConfig!];
+                                    newColors.splice(idx, 1);
+                                    updateEditProduct('colorConfig', newColors);
+                                  }}
+                                  className="absolute -top-1 -right-1 bg-destructive text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </div>
+                            ))}
+                            <div className="relative flex flex-col items-center gap-0.5">
+                              <Button variant="outline" size="icon" className="h-8 w-8 rounded-full border-dashed" type="button">
+                                <Plus className="h-4 w-4" />
+                              </Button>
+                              <span className="text-[9px] font-bold text-slate-400">Add</span>
+                              <input 
+                                type="color" 
+                                value="#000000"
+                                onChange={(e) => {
+                                  const newColors = [...(editingProduct.colorConfig || [])];
+                                  if (!newColors.includes(e.target.value)) {
+                                    newColors.push(e.target.value);
+                                    updateEditProduct('colorConfig', newColors);
+                                  }
+                                }}
+                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="md:col-span-9 space-y-3">
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider">Available Sizes & Dimensions</Label>
+                          <div className="flex flex-wrap gap-3">
+                            {['S', 'M', 'L', 'X', 'XL', 'XXL'].map(size => {
+                              const sizeConfig = editingProduct.sizeConfig || {};
+                              const isSelected = sizeConfig[size] !== undefined;
+                              return (
+                                <div key={size} className={`flex flex-col gap-2 p-2.5 rounded-xl border transition-all w-[110px] ${isSelected ? 'bg-white border-primary shadow-md ring-1 ring-primary/20' : 'bg-transparent border-border/40 hover:bg-white hover:border-border/80'}`}>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const newSizes = { ...sizeConfig };
+                                        if (isSelected) {
+                                          delete newSizes[size];
+                                        } else {
+                                          newSizes[size] = '';
+                                        }
+                                        updateEditProduct('sizeConfig', newSizes);
+                                      }}
+                                      className={`h-7 w-7 rounded-full flex items-center justify-center text-[11px] font-black transition-all ${isSelected ? 'bg-primary text-white shadow-inner scale-110' : 'bg-slate-200 text-slate-500 hover:bg-slate-300'}`}
+                                    >
+                                      {size}
+                                    </button>
+                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{isSelected ? 'Active' : 'Enable'}</span>
+                                  </div>
+                                  {isSelected && (
+                                    <div className="space-y-1 animate-in fade-in slide-in-from-top-1 duration-200">
+                                      <Input
+                                        placeholder="e.g. 20 inches"
+                                        value={sizeConfig[size] || ''}
+                                        onChange={(e) => {
+                                          const newSizes = { ...sizeConfig };
+                                          newSizes[size] = e.target.value;
+                                          updateEditProduct('sizeConfig', newSizes);
+                                        }}
+                                        className="h-7 text-[10px] bg-slate-50"
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mt-6">
+                        <div className="md:col-span-8 space-y-1.5">
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Description</Label>
+                          <Textarea 
+                            value={editingProduct.description}
+                            onChange={e => updateEditProduct('description', e.target.value)}
+                            placeholder="Tell customers more about this item..."
+                            className="bg-slate-50 border-border/40 h-20 resize-none font-medium"
+                          />
+                        </div>
+                        <div className="md:col-span-4 space-y-1.5">
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Status & Visibility</Label>
+                          <div className="flex items-center gap-2 h-8">
+                             <Checkbox 
+                               id={`edit-master`} 
+                               checked={editingProduct.is_master_visible} 
+                               onCheckedChange={(checked) => updateEditProduct('is_master_visible', !!checked)}
+                             />
+                             <Label htmlFor={`edit-master`} className="text-xs font-bold text-muted-foreground cursor-pointer">Show in Master Shop</Label>
+                          </div>
+                          <div className="flex items-center gap-2 h-8">
+                             <Checkbox 
+                               id={`edit-active`} 
+                               checked={editingProduct.is_active} 
+                               onCheckedChange={(checked) => updateEditProduct('is_active', !!checked)}
+                             />
+                             <Label htmlFor={`edit-active`} className="text-xs font-bold text-muted-foreground cursor-pointer">Product is Active</Label>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <div className="flex items-center justify-end gap-3 pt-4 border-t border-border/30">
+                    <Button 
+                      variant="ghost" 
+                      onClick={() => setIsEditOpen(false)}
+                      className="font-bold text-muted-foreground"
+                    >
+                      Cancel
+                    </Button>
+                    <Button 
+                      onClick={handleUpdateProduct}
+                      disabled={submitting}
+                      className="bg-primary hover:bg-primary/90 font-black px-8 shadow-lg shadow-primary/20"
+                    >
+                      {submitting ? (
+                        <>
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent mr-2" />
+                          Updating...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-4 w-4 mr-2" />
+                          Update Product
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
+
+          <div className="flex flex-col gap-1 border-l-0 sm:border-l sm:pl-6 border-slate-100">
                   <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Marketplace Value</span>
                   <span className="text-xl font-light text-primary tracking-tight">₦{totalStockValue.toLocaleString()}</span>
                 </div>

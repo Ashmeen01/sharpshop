@@ -391,12 +391,89 @@ def list_public_shops(request):
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
+def public_product_list(request):
+    """Public: list products visible in the Master Marketplace."""
+    # Only show products explicitly marked for Master Shop visibility
+    products = Product.objects.filter(
+        is_active=True, is_master_visible=True, product_type='ecommerce'
+    ).select_related('vendor', 'category').prefetch_related('images').order_by('-created_at')
+
+    category_slug = request.query_params.get('category')
+    if category_slug:
+        products = products.filter(category__slug=category_slug)
+
+    vendor_id = request.query_params.get('vendor_id')
+    if vendor_id:
+        products = products.filter(vendor_id=vendor_id)
+
+    min_price = request.query_params.get('min_price')
+    if min_price:
+        products = products.filter(price__gte=min_price)
+
+    max_price = request.query_params.get('max_price')
+    if max_price:
+        products = products.filter(price__lte=max_price)
+
+    search = request.query_params.get('search')
+    if search:
+        from django.db.models import Q
+        products = products.filter(Q(name__icontains=search) | Q(description__icontains=search))
+
+    # Exclude products already in cart (passed as comma-separated IDs)
+    exclude_ids = request.query_params.get('exclude_ids')
+    if exclude_ids:
+        try:
+            ids = [int(i) for i in exclude_ids.split(',') if i.strip().isdigit()]
+            products = products.exclude(id__in=ids)
+        except ValueError:
+            pass
+
+    result = []
+    for p in products:
+        # Use prefetched images — no extra DB queries
+        imgs = list(p.images.all())
+        first_img_url = request.build_absolute_uri(imgs[0].image.url) if imgs else None
+        all_img_urls = [request.build_absolute_uri(img.image.url) for img in imgs]
+        result.append({
+            'id': p.id,
+            'name': p.name,
+            'price': str(p.price),
+            'quantity': p.quantity,
+            'discount': getattr(p, 'discount_percentage', 0),
+            'image': first_img_url,
+            'images': all_img_urls,
+            'vendor_name': p.vendor.business_name,
+            'vendor_id': p.vendor.id,
+            'category': p.category.name if p.category else None,
+        })
+    return Response(result)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
 def get_shop_details(request, slug):
     """Public: get specific shop details."""
     try:
         shop = VendorShop.objects.get(slug=slug, is_active=True)
-        products = Product.objects.filter(vendor=shop.vendor, is_active=True, product_type='ecommerce')
-        
+        products = Product.objects.filter(
+            vendor=shop.vendor, is_active=True, product_type='ecommerce'
+        ).prefetch_related('images').select_related('category')
+
+        product_list = []
+        for p in products:
+            imgs = list(p.images.all())  # uses prefetch cache
+            product_list.append({
+                'id': p.id,
+                'name': p.name,
+                'price': str(p.price),
+                'quantity': p.quantity,
+                'description': p.description,
+                'discount': getattr(p, 'discount_percentage', 0),
+                'image': request.build_absolute_uri(imgs[0].image.url) if imgs else None,
+                'images': [request.build_absolute_uri(img.image.url) for img in imgs],
+                'category_name': p.category.name if p.category else 'General'
+            })
+
         return Response({
             'id': shop.id,
             'name': shop.shop_name,
@@ -410,19 +487,9 @@ def get_shop_details(request, slug):
             'vendor_name': shop.vendor.business_name,
             'vendor_is_verified': shop.vendor.is_verified,
             'subscription_type': shop.vendor.subscription_type,
-            'rating': 5.0,  # Fallback for now
-            'review_count': 0, # Fallback for now
-            'products': [{
-                'id': p.id,
-                'name': p.name,
-                'price': str(p.price),
-                'quantity': p.quantity,
-                'description': p.description,
-                'discount': getattr(p, 'discount_percentage', 0),
-                'image': request.build_absolute_uri(p.images.first().image.url) if p.images.exists() else None,
-                'images': [request.build_absolute_uri(img.image.url) for img in p.images.all()],
-                'category_name': p.category.name if p.category else 'General'
-            } for p in products]
+            'rating': 5.0,
+            'review_count': 0,
+            'products': product_list
         })
     except VendorShop.DoesNotExist:
         return Response({'error': 'Shop not found or inactive'}, status=404)
