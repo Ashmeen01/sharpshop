@@ -2,10 +2,12 @@ from rest_framework import status, permissions
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
+from django.http import HttpResponse
 from .models import Order, OrderItem
 from products.models import Product
 from vendors.models import Vendor
 from .serializers import OrderSerializer
+import io
 
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
@@ -106,6 +108,127 @@ def customer_orders(request):
     serializer = OrderSerializer(orders, many=True, context={'request': request})
     return Response(serializer.data)
 
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def get_order_detail(request, order_id):
+    order = get_object_or_404(Order, id=order_id)
+    user = request.user
+    if not user.is_staff:
+        if hasattr(user, 'vendor_profile'):
+            if order.vendor != user.vendor_profile:
+                return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+        elif order.customer != user:
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+    serializer = OrderSerializer(order, context={'request': request})
+    return Response(serializer.data)
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def order_receipt_pdf(request, order_id):
+    """Generate a downloadable 80mm thermal receipt PDF for an order."""
+    order = get_object_or_404(Order, id=order_id)
+    user = request.user
+    if not user.is_staff:
+        if hasattr(user, 'vendor_profile'):
+            if order.vendor != user.vendor_profile:
+                return HttpResponse('Permission denied', status=403)
+        elif order.customer != user:
+            return HttpResponse('Permission denied', status=403)
+
+    try:
+        from reportlab.lib.pagesizes import mm
+        from reportlab.pdfgen import canvas
+        from reportlab.lib import colors
+        from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import mm as mm_unit
+        from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+    except ImportError:
+        return HttpResponse('reportlab not installed. Run: pip install reportlab', status=500)
+
+    # 80mm thermal roll width = 80mm, dynamic height
+    page_width = 80 * mm_unit
+    margin = 5 * mm_unit
+    content_width = page_width - (2 * margin)
+
+    # Build the PDF in memory
+    buffer = io.BytesIO()
+    
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('title', fontSize=10, fontName='Helvetica-Bold', alignment=TA_CENTER, spaceAfter=2)
+    normal_style = ParagraphStyle('normal', fontSize=7, fontName='Helvetica', alignment=TA_LEFT, spaceAfter=1)
+    center_style = ParagraphStyle('center', fontSize=7, fontName='Helvetica', alignment=TA_CENTER, spaceAfter=1)
+    bold_style = ParagraphStyle('bold', fontSize=7, fontName='Helvetica-Bold', alignment=TA_LEFT, spaceAfter=1)
+    right_style = ParagraphStyle('right', fontSize=7, fontName='Helvetica-Bold', alignment=TA_RIGHT, spaceAfter=1)
+    small_style = ParagraphStyle('small', fontSize=6, fontName='Helvetica', alignment=TA_CENTER, spaceAfter=1, textColor=colors.grey)
+
+    short_id = f"ORD-{str(order.id).zfill(5)}"
+    
+    story = []
+    story.append(Paragraph(order.vendor.business_name if order.vendor else 'SharpShop', title_style))
+    story.append(Paragraph('ORDER RECEIPT', ParagraphStyle('sub', fontSize=7, fontName='Helvetica-Bold', alignment=TA_CENTER, textColor=colors.grey)))
+    story.append(Spacer(1, 3*mm_unit))
+    story.append(Paragraph('─' * 32, center_style))
+    story.append(Paragraph(f'Order: {short_id}', bold_style))
+    story.append(Paragraph(f'Date: {order.created_at.strftime("%d %b %Y, %I:%M %p")}', normal_style))
+    story.append(Paragraph(f'Status: {order.status}', normal_style))
+    story.append(Spacer(1, 2*mm_unit))
+    story.append(Paragraph('─' * 32, center_style))
+    story.append(Paragraph('CUSTOMER', ParagraphStyle('sec', fontSize=6, fontName='Helvetica-Bold', alignment=TA_LEFT, textColor=colors.grey)))
+    story.append(Paragraph(order.full_name or 'N/A', bold_style))
+    story.append(Paragraph(order.phone or '', normal_style))
+    if order.address:
+        story.append(Paragraph(order.address, normal_style))
+    story.append(Spacer(1, 2*mm_unit))
+    story.append(Paragraph('─' * 32, center_style))
+    story.append(Paragraph('ITEMS', ParagraphStyle('sec2', fontSize=6, fontName='Helvetica-Bold', alignment=TA_LEFT, textColor=colors.grey)))
+    story.append(Spacer(1, 1*mm_unit))
+
+    item_data = [['Item', 'Qty', 'Price', 'Total']]
+    for item in order.items.all():
+        name = (item.product.name if item.product else 'Unknown')[:20]
+        item_data.append([
+            name,
+            str(item.quantity),
+            f"{float(item.price):,.0f}",
+            f"{float(item.price) * item.quantity:,.0f}"
+        ])
+
+    table = Table(item_data, colWidths=[content_width * 0.45, content_width * 0.1, content_width * 0.2, content_width * 0.25])
+    table.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 6.5),
+        ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+        ('LINEBELOW', (0, 0), (-1, 0), 0.5, colors.black),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+    ]))
+    story.append(table)
+    story.append(Spacer(1, 2*mm_unit))
+    story.append(Paragraph('─' * 32, center_style))
+    story.append(Paragraph(f'TOTAL: \u20a6{float(order.total_amount):,.2f}', 
+                 ParagraphStyle('total', fontSize=9, fontName='Helvetica-Bold', alignment=TA_RIGHT)))
+    story.append(Spacer(1, 3*mm_unit))
+    story.append(Paragraph('Thank you for your order!', center_style))
+    story.append(Paragraph('Powered by SharpShop', small_style))
+
+    # Calculate page height dynamically (estimate ~15mm per story item)
+    page_height = max(150 * mm_unit, len(story) * 7 * mm_unit + 40 * mm_unit)
+    
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=(page_width, page_height),
+        rightMargin=margin, leftMargin=margin,
+        topMargin=5*mm_unit, bottomMargin=5*mm_unit
+    )
+    doc.build(story)
+    
+    buffer.seek(0)
+    response = HttpResponse(buffer.read(), content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="receipt-{short_id}.pdf"'
+    return response
+
 @api_view(['PATCH'])
 @permission_classes([permissions.IsAuthenticated])
 def update_order_status(request, order_id):
@@ -126,6 +249,34 @@ def update_order_status(request, order_id):
             
         order.status = new_status
         order.save()
-        
+
+        # Send order status email to customer (non-blocking)
+        try:
+            customer = order.customer
+            if customer and customer.email and not customer.email.endswith('@sharpshop.local'):
+                from services.email_service import EmailService
+                user_name = customer.full_name or customer.email.split('@')[0]
+                order_number = f"ORD-{str(order.id).zfill(5)}"
+                EmailService.send_order_status_email(
+                    user_name=user_name,
+                    email=customer.email,
+                    order_number=order_number,
+                    status=new_status,
+                )
+        except Exception:
+            pass
+
+        # Audit log the status change
+        try:
+            from accounts.audit import log_security_event
+            log_security_event(
+                user=user,
+                action='ORDER_ACTION',
+                resource=f'Order/{order.id} | Status changed to {new_status}',
+                request=request,
+            )
+        except Exception:
+            pass
+
     serializer = OrderSerializer(order, context={'request': request})
     return Response(serializer.data)

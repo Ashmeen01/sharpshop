@@ -1,5 +1,5 @@
 from django.db import models, transaction
-from django.contrib.auth import get_user_model
+from accounts.models import User
 from products.models import Product
 from inventory.models import Item
 from inventory.services import reduce_stock_fifo
@@ -7,8 +7,6 @@ from customers.ledger_service import add_customer_ledger_entry
 from customers.id_generators import generate_next_code
 
 from vendors.models import Vendor
-
-User = get_user_model()
 
 # ============================CUSTOMER MODEL==================================>
 class Customer(models.Model):

@@ -34,6 +34,7 @@ interface UserInfo {
 export function MasterNavbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { user, isStaff, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -66,14 +67,12 @@ export function MasterNavbar() {
         <div className="flex h-16 items-center justify-between gap-4">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2 shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-              <span className="text-primary-foreground font-medium text-lg">S</span>
-            </div>
+            <img src="/logo.png" alt="SharpShop Logo" className="w-8 h-8 object-contain" />
             <span className="font-medium text-xl hidden sm:block">SharpShop</span>
           </Link>
 
           {/* Expanded Search */}
-          <form onSubmit={handleSearch} className="flex flex-1 max-w-2xl px-2">
+          <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-2xl px-2">
             <div className="relative w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -88,6 +87,15 @@ export function MasterNavbar() {
 
           {/* Actions */}
           <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsMobileSearchOpen(true)}
+              className="flex md:hidden shrink-0 text-slate-800 hover:bg-white/10"
+            >
+              <Search className="h-5 w-5" />
+            </Button>
+
             <Button
               variant="ghost"
               size="icon"
@@ -294,6 +302,46 @@ export function MasterNavbar() {
           </div>
         </div>
       </div>
+      {/* Mobile Search Sleek Header-Height Overlay */}
+      {isMobileSearchOpen && (
+        <div className="absolute inset-x-0 top-0 h-16 z-[100] bg-[#A2CFFC] dark:bg-slate-900 flex items-center justify-between px-4 animate-in slide-in-from-top duration-200 border-b border-border/50">
+          <form 
+            onSubmit={(e) => {
+              handleSearch(e);
+              setIsMobileSearchOpen(false);
+            }} 
+            className="flex items-center gap-3 w-[90%] mx-auto"
+          >
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input
+                type="search"
+                placeholder="Search products, vendors..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 pr-10 bg-white dark:bg-slate-800 border-0 h-10 w-full rounded-xl text-sm text-slate-900 dark:text-white focus-visible:ring-1 focus-visible:ring-primary/30"
+                autoFocus
+              />
+              <button 
+                type="submit"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary transition-colors"
+                title="Search"
+              >
+                <Search className="h-4 w-4" />
+              </button>
+            </div>
+            <Button 
+              type="button"
+              variant="ghost" 
+              size="icon" 
+              onClick={() => setIsMobileSearchOpen(false)}
+              className="rounded-full shrink-0 text-slate-700 dark:text-slate-200 hover:bg-white/10"
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          </form>
+        </div>
+      )}
     </header>
   );
 }

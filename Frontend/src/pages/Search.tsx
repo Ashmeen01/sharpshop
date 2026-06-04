@@ -23,6 +23,11 @@ export default function Search() {
   const [searchValue, setSearchValue] = useState(query);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(15);
+
+  useEffect(() => {
+    setVisibleCount(15);
+  }, [query]);
 
   useEffect(() => {
     const fetchResults = async () => {
@@ -90,19 +95,32 @@ export default function Search() {
               )}
 
               {products.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
-                  {products.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      id={product.id.toString()}
-                      name={product.name}
-                      price={parseFloat(product.price)}
-                      image={product.image}
-                      vendorId={product.vendor_id}
-                      vendorName={product.vendor_name}
-                    />
-                  ))}
-                </div>
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
+                    {products.slice(0, visibleCount).map((product) => (
+                      <ProductCard
+                        key={product.id}
+                        id={product.id.toString()}
+                        name={product.name}
+                        price={parseFloat(product.price)}
+                        image={product.image}
+                        vendorId={product.vendor_id}
+                        vendorName={product.vendor_name}
+                      />
+                    ))}
+                  </div>
+                  {visibleCount < products.length && (
+                    <div className="mt-8 flex justify-center">
+                      <Button 
+                        onClick={() => setVisibleCount(prev => prev + 15)}
+                        className="font-bold rounded-full px-8 border-2 border-primary text-primary hover:bg-primary hover:text-white"
+                        variant="outline"
+                      >
+                        Show More
+                      </Button>
+                    </div>
+                  )}
+                </>
               ) : query ? (
                 <div className="text-center py-12 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
                   <p className="text-lg font-bold text-slate-400 mb-2">No products found for "{query}"</p>

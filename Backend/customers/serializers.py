@@ -10,7 +10,7 @@ class CustomerSerializer(serializers.ModelSerializer):
     name = serializers.SerializerMethodField()
     balance = serializers.SerializerMethodField()
 
-    class Meta:
+    class Meta:  # type: ignore
         model = Customer
         fields = ['id', 'vendor', 'customer_code', 'first_name', 'last_name', 'name', 'phone_no', 'email_address', 'address', 'balance', 'status', 'created_at']
         extra_kwargs = {
@@ -29,7 +29,7 @@ class CustomerSerializer(serializers.ModelSerializer):
 class SaleItemSerializer(serializers.ModelSerializer):
     product_id = serializers.PrimaryKeyRelatedField(source='item', queryset=Item.objects.all())
     product_name = serializers.CharField(source='item.name', read_only=True)
-    class Meta:
+    class Meta:  # type: ignore
         model = SaleItem
         fields = ['id', 'sale', 'product_id', 'product_name', 'batch_id', 'quantity', 'unit_price', 'subtotal']
         extra_kwargs = {
@@ -45,7 +45,7 @@ class PaymentSerializer(serializers.ModelSerializer):
     staff_name = serializers.SerializerMethodField()
     date_formatted = serializers.DateTimeField(source='created_at', format='%d-%b-%y', read_only=True)
 
-    class Meta:
+    class Meta:  # type: ignore
         model = Payment
         fields = [
             'id', 'vendor', 'customer', 'customer_name', 'customer_phone', 
@@ -75,7 +75,7 @@ class SaleSerializer(serializers.ModelSerializer):
     payment_method_name = serializers.CharField(source='payment_method.name', read_only=True)
     account_type_name = serializers.CharField(source='account_type.name', read_only=True)
 
-    class Meta:
+    class Meta:  # type: ignore
         model = Sale
         fields = [
             'id', 'vendor', 'customer', 'customer_name', 'customer_phone', 'store', 'store_name',
@@ -136,7 +136,7 @@ class SaleSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'detail': str(e)})
 
 class AccountTypeSerializer(serializers.ModelSerializer):
-    class Meta:
+    class Meta:  # type: ignore
         model = AccountType
         fields = ['id', 'vendor', 'name', 'account_number', 'description', 'created_at']
         extra_kwargs = {
@@ -144,7 +144,7 @@ class AccountTypeSerializer(serializers.ModelSerializer):
         }
 
 class CustomerLedgerSerializer(serializers.ModelSerializer):
-    class Meta:
+    class Meta:  # type: ignore
         model = CustomerLedger
         fields = "__all__"
         read_only_fields = ("balance_after", "created_at")
@@ -153,7 +153,7 @@ class CartItemSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source='product.name', read_only=True)
     product_price = serializers.DecimalField(source='product.price', max_digits=12, decimal_places=2, read_only=True)
     
-    class Meta:
+    class Meta:  # type: ignore
         model = CartItem
         fields = '__all__'
 
@@ -161,19 +161,19 @@ class CartSessionSerializer(serializers.ModelSerializer):
     items = CartItemSerializer(many=True, read_only=True)
     customer_name = serializers.CharField(source="customer.first_name", read_only=True)
 
-    class Meta:
+    class Meta:  # type: ignore
         model = CartSession
         fields = '__all__'
 
 class TruckLoadSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source="customer.get_full_name", read_only=True)
     
-    class Meta:
+    class Meta:  # type: ignore
         model = TruckLoad
         fields = '__all__'
 
 class PaymentMethodSerializer(serializers.ModelSerializer):
-    class Meta:
+    class Meta:  # type: ignore
         model = PaymentMethod
         fields = ['id', 'name']
 

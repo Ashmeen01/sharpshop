@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Sharp Shop{% endblock %}</title>
+  <style>
+    /* Reset & Base Styles */
+    body, p, h1, h2, h3, h4, h5, h6 {
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #F3F4F6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      color: #1F2937;
+      line-height: 1.6;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    img {
+      border: 0;
+      outline: none;
+      text-decoration: none;
+      display: block;
+    }
+    /* Responsive Wrapper */
+    .wrapper {
+      width: 100%;
+      background-color: #F3F4F6;
+      padding: 40px 0;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    /* Header Area */
+    .header {
+      text-align: center;
+      padding-bottom: 24px;
+    }
+    .logo {
+      height: 40px;
+      margin: 0 auto;
+      display: inline-block;
+    }
+    /* Card Styling */
+    .card {
+      background-color: #FFFFFF;
+      border-radius: 12px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+      border: 1px solid #E5E7EB;
+      overflow: hidden;
+    }
+    .card-content {
+      padding: 40px 32px;
+    }
+    /* Typography */
+    .title {
+      font-size: 24px;
+      font-weight: 700;
+      color: #111827;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .message {
+      font-size: 16px;
+      color: #4B5563;
+      margin-bottom: 24px;
+    }
+    /* Call To Action Button */
+    .cta-container {
+      text-align: center;
+      margin: 32px 0;
+    }
+    .cta-button {
+      background-color: #2563EB;
+      color: #FFFFFF !important;
+      text-decoration: none;
+      padding: 14px 30px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 8px;
+      display: inline-block;
+      box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2), 0 2px 4px -1px rgba(37, 99, 235, 0.1);
+      transition: background-color 0.2s ease;
+    }
+    /* Footer Area */
+    .footer {
+      text-align: center;
+      padding-top: 32px;
+      padding-bottom: 20px;
+      font-size: 13px;
+      color: #9CA3AF;
+    }
+    .footer p {
+      margin-bottom: 6px;
+    }
+    .footer a {
+      color: #9CA3AF;
+      text-decoration: underline;
+    }
+    /* Mobile styles */
+    @media only screen and (max-width: 600px) {
+      .wrapper {
+        padding: 20px 0;
+      }
+      .card-content {
+        padding: 30px 20px;
+      }
+      .title {
+        font-size: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="container">
+      <!-- Header with Logo -->
+      <div class="header">
+        <!-- Render inline CID logo attachment directly -->
+        <img src="cid:logo" alt="Sharp Shop Logo" class="logo" onerror="this.style.display='none'; document.getElementById('text-logo').style.display='block';" />
+        <div id="text-logo" style="display: none; font-size: 24px; font-weight: 800; color: #2563EB; letter-spacing: -0.5px;">Sharp Shop</div>
+      </div>
+
+      <!-- Main Email Content Card -->
+      <div class="card">
+        <div class="card-content">
+          {% block content %}
+          <!-- Template content goes here -->
+          {% endblock %}
+        </div>
+      </div>
+
+      <!-- Footer Area -->
+      <div class="footer">
+        <div style="margin-bottom: 12px; display: inline-flex; align-items: center; justify-content: center;">
+          <img src="cid:logo" alt="Logo" style="height: 18px; vertical-align: middle; margin-right: 6px; display: inline-block;" />
+          <span style="font-weight: 700; color: #4B5563; font-size: 14px; vertical-align: middle;">Sharp Shop</span>
+        </div>
+        <p>&copy; {% now "Y" %} Sharp Shop. All rights reserved.</p>
+        <p>If you have any questions, contact us at <a href="mailto:support@sharpshop.com">support@sharpshop.com</a></p>
+        <p><a href="https://sharpshop.com">Visit our website</a></p>
+        {% block footer_note %}{% endblock %}
+      </div>
+    </div>
+  </div>
+</body>
+</html>

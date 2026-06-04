@@ -29,9 +29,12 @@ import Help from "./pages/Help";
 import Contact from "./pages/Contact";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
+import About from "./pages/About";
 import NotFound from "./pages/NotFound";
 import MyOrders from "./pages/MyOrders";
 import PaymentVerify from "./pages/PaymentVerify";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
 // Vendor Dashboard
 import DashboardLayout from "./pages/dashboard/DashboardLayout";
@@ -69,6 +72,8 @@ import SupplierDetail from "./pages/dashboard/SupplierDetail";
 import Production from "./pages/dashboard/Production";
 import ExpenseCategories from "./pages/dashboard/ExpenseCategories";
 import LoansDashboard from "./pages/dashboard/loans/LoansDashboard";
+import OrderDetail from "./pages/dashboard/OrderDetail";
+import VendorAnalytics from "./pages/dashboard/VendorAnalytics";
 
 // Admin Dashboard (Legacy/Reference)
 import AdminShops from "./pages/admin/AdminShops";
@@ -108,12 +113,15 @@ const App = () => (
                     <Route path="/contact" element={<Contact />} />
                     <Route path="/terms" element={<Terms />} />
                     <Route path="/privacy" element={<Privacy />} />
+                    <Route path="/about" element={<About />} />
                     <Route path="/shop/:shopId" element={<SubShop />} />
                     <Route path="/shop/:shopId/product/:id" element={<SubShopProduct />} />
                     <Route path="/shop/:shopId/cart" element={<SubShopCart />} />
                     <Route path="/shop/:shopId/checkout" element={<SubShopCheckout />} />
                     <Route path="/my-orders" element={<MyOrders />} />
                     <Route path="/payment/verify/:reference" element={<PaymentVerify />} />
+                    <Route path="/forgot-password" element={<ForgotPassword />} />
+                    <Route path="/reset-password" element={<ResetPassword />} />
 
                     {/* Unified Dashboard Routes */}
                     <Route path="/dashboard" element={<DashboardLayout />}>
@@ -130,6 +138,7 @@ const App = () => (
                       <Route path="profit" element={<Profit />} />
                       <Route path="most-sold-items" element={<MostSoldItem />} />
                       <Route path="orders" element={<Orders />} />
+                      <Route path="orders/:id" element={<OrderDetail />} />
                       <Route path="expenses" element={<Expenses />} />
                       <Route path="reports" element={<Reports />} />
                       <Route path="settings" element={<Settings />} />
@@ -156,6 +165,7 @@ const App = () => (
                       <Route path="expense-categories" element={<ExpenseCategories />} />
                       <Route path="production" element={<Production />} />
                       <Route path="loans" element={<LoansDashboard />} />
+                      <Route path="vendor-analytics" element={<VendorAnalytics />} />
                     </Route>
 
                     {/* Admin Specific Routes (Unified) */}

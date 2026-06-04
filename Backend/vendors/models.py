@@ -10,6 +10,7 @@ class Vendor(models.Model):
     local_government = models.CharField(max_length=100)
     address = models.TextField()
     is_verified = models.BooleanField(default=False)
+    is_featured = models.BooleanField(default=False)
     
     # Subscription status tracking
     has_subscription = models.BooleanField(default=False)
@@ -54,3 +55,19 @@ class VendorShop(models.Model):
 
     def __str__(self):
         return self.shop_name
+
+
+class ShopVisitor(models.Model):
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name='visitors')
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    session_key = models.CharField(max_length=255, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['vendor', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f"Visitor to {self.vendor.business_name} at {self.created_at}"

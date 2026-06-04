@@ -1,0 +1,23 @@
+{% extends "emails/base.html" %}
+
+{% block title %}Verify Your Sharp Shop Account{% endblock %}
+
+{% block content %}
+  <h1 class="title">Verify Your Account</h1>
+  
+  <p class="message">Hello {{ user_name }},</p>
+  
+  <p class="message">Thanks for signing up with Sharp Shop! To get started, please confirm your email address by clicking the button below.</p>
+  
+  <!-- CTA Button -->
+  <div class="cta-container">
+    <a href="{{ verification_url }}" class="cta-button" target="_blank">Verify Email Address</a>
+  </div>
+  
+  <p class="message" style="font-size: 14px; color: #6B7280; text-align: center;">If the button above does not work, copy and paste the following link into your browser:<br/>
+  <a href="{{ verification_url }}" style="color: #2563EB; word-break: break-all;">{{ verification_url }}</a></p>
+{% endblock %}
+
+{% block footer_note %}
+  <p style="margin-top: 16px; font-size: 12px; color: #9CA3AF; line-height: 1.5;">If you did not create a Sharp Shop account, please ignore this email.</p>
+{% endblock %}

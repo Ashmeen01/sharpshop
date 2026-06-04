@@ -8,6 +8,7 @@ import { normaliseColorName, colorNameToHex } from '@/lib/colorNames';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/contexts/ThemeContext';
 import { apiCall } from '@/lib/api';
+import { Footer } from '@/components/layout/Footer';
 import { Input } from '@/components/ui/input';
 
 interface Shop {
@@ -324,26 +325,7 @@ export default function SubShopCart() {
         </div>
       </main>
 
-      {/* FOOTER */}
-      <footer className="border-t border-border py-6 bg-secondary/20 mt-auto">
-        <div className="container-main">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-md bg-primary flex items-center justify-center overflow-hidden">
-                {shop.logo ? (
-                  <img src={shop.logo} alt={shop.name} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-primary-foreground font-bold text-sm">{shop.name[0]}</span>
-                )}
-              </div>
-              <span className="font-bold">{shop.name}</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Powered by <Link to="/" className="text-primary hover:underline">SharpShop</Link>
-            </p>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

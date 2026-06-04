@@ -70,6 +70,13 @@ def vendor_dashboard(request):
         is_blocked = False
         current_plan = vendor.subscription_type or "None"
 
+        # Check for expired subscriptions in real-time
+        from django.core.management import call_command
+        try:
+            call_command('check_expired_subscriptions')
+        except Exception:
+            pass
+
         active_sub = VendorSubscription.objects.filter(vendor=vendor, is_active=True).order_by('-end_date').first()
         
         if active_sub:
@@ -454,10 +461,25 @@ def public_product_list(request):
 def get_shop_details(request, slug):
     """Public: get specific shop details."""
     try:
+        from django.db.models import Avg, Count
+        from django.db.models.functions import Coalesce
+        from .models import ShopVisitor
+
         shop = VendorShop.objects.get(slug=slug, is_active=True)
+        
+        # Log visitor statistics
+        try:
+            ip_address = request.META.get('REMOTE_ADDR')
+            session_key = request.session.session_key if request.session else None
+            ShopVisitor.objects.create(vendor=shop.vendor, ip_address=ip_address, session_key=session_key)
+        except Exception:
+            pass
         products = Product.objects.filter(
             vendor=shop.vendor, is_active=True, product_type='ecommerce'
-        ).prefetch_related('images').select_related('category')
+        ).annotate(
+            avg_rating=Coalesce(Avg('reviews__rating'), 0.0),
+            reviews_count=Count('reviews')
+        ).prefetch_related('images').select_related('category').order_by('-avg_rating', '-created_at')
 
         product_list = []
         for p in products:
@@ -471,7 +493,9 @@ def get_shop_details(request, slug):
                 'discount': getattr(p, 'discount_percentage', 0),
                 'image': request.build_absolute_uri(imgs[0].image.url) if imgs else None,
                 'images': [request.build_absolute_uri(img.image.url) for img in imgs],
-                'category_name': p.category.name if p.category else 'General'
+                'category_name': p.category.name if p.category else 'General',
+                'rating': getattr(p, 'avg_rating', 0.0),
+                'reviews_count': getattr(p, 'reviews_count', 0),
             })
 
         return Response({
@@ -498,9 +522,14 @@ def get_shop_details(request, slug):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def featured_vendors(request):
-    """Return top 6 featured vendors (Premium or most active)"""
-    # Simply get 6 verified vendors with shops for now
-    vendors = Vendor.objects.filter(is_verified=True, shop__is_active=True)[:6]
+    """Return top 6 featured vendors (Premium and manually featured)"""
+    vendors = Vendor.objects.filter(
+        is_verified=True, 
+        shop__is_active=True,
+        is_featured=True,
+        has_subscription=True,
+        subscription_type='Premium'
+    )[:6]
     data = []
     for v in vendors:
         data.append({
@@ -511,6 +540,7 @@ def featured_vendors(request):
             'subscription_type': v.subscription_type
         })
     return Response(data)
+
 
 
 # ─────────────────────────────────────────────
@@ -750,3 +780,183 @@ def admin_shop_detail(request, shop_id):
     elif request.method == 'DELETE':
         shop.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def vendor_analytics(request):
+    """Return comprehensive analytics for the vendor dashboard"""
+    user = request.user
+    if not hasattr(user, 'vendor_profile'):
+        return Response({'error': 'Vendor profile required'}, status=403)
+        
+    vendor = user.vendor_profile
+    
+    from django.db.models import Sum, F
+    from django.utils import timezone
+    from datetime import timedelta
+    from orders.models import Order, OrderItem
+    from customers.models import Sale, SaleItem
+    from .models import ShopVisitor
+    
+    now = timezone.now()
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    week_start = today_start - timedelta(days=today_start.weekday())
+    month_start = today_start.replace(day=1)
+    
+    # 1. Revenue queries (confirmed, shipped, delivered orders + confirmed, paid, part-payment sales)
+    online_orders = Order.objects.filter(vendor=vendor)
+    online_revenue_orders = online_orders.exclude(status='Cancelled')
+    
+    shop_sales = Sale.objects.filter(vendor=vendor)
+    shop_revenue_sales = shop_sales.exclude(status='Cancelled')
+    
+    # Revenue calculations
+    online_rev_today = online_revenue_orders.filter(created_at__gte=today_start).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+    shop_rev_today = shop_revenue_sales.filter(created_at__gte=today_start).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+    revenue_today = float(online_rev_today + shop_rev_today)
+    
+    online_rev_week = online_revenue_orders.filter(created_at__gte=week_start).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+    shop_rev_week = shop_revenue_sales.filter(created_at__gte=week_start).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+    revenue_week = float(online_rev_week + shop_rev_week)
+    
+    online_rev_month = online_revenue_orders.filter(created_at__gte=month_start).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+    shop_rev_month = shop_revenue_sales.filter(created_at__gte=month_start).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+    revenue_month = float(online_rev_month + shop_rev_month)
+    
+    online_rev_total = online_revenue_orders.aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+    shop_rev_total = shop_revenue_sales.aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+    revenue_total = float(online_rev_total + shop_rev_total)
+    
+    # 2. Orders queries
+    orders_today = online_orders.filter(created_at__gte=today_start).count() + shop_sales.filter(created_at__gte=today_start).count()
+    orders_week = online_orders.filter(created_at__gte=week_start).count() + shop_sales.filter(created_at__gte=week_start).count()
+    orders_month = online_orders.filter(created_at__gte=month_start).count() + shop_sales.filter(created_at__gte=month_start).count()
+    orders_total = online_orders.count() + shop_sales.count()
+    
+    # 3. Visitors queries
+    visitors_today = ShopVisitor.objects.filter(vendor=vendor, created_at__gte=today_start).count()
+    visitors_week = ShopVisitor.objects.filter(vendor=vendor, created_at__gte=week_start).count()
+    visitors_month = ShopVisitor.objects.filter(vendor=vendor, created_at__gte=month_start).count()
+    visitors_total = ShopVisitor.objects.filter(vendor=vendor).count()
+    
+    # 4. Conversion Rate (Online Orders vs Visitors)
+    online_ord_today = online_orders.filter(created_at__gte=today_start).count()
+    online_ord_week = online_orders.filter(created_at__gte=week_start).count()
+    online_ord_month = online_orders.filter(created_at__gte=month_start).count()
+    online_ord_total = online_orders.count()
+    
+    cr_today = (online_ord_today / visitors_today * 100) if visitors_today > 0 else 0.0
+    cr_week = (online_ord_week / visitors_week * 100) if visitors_week > 0 else 0.0
+    cr_month = (online_ord_month / visitors_month * 100) if visitors_month > 0 else 0.0
+    cr_total = (online_ord_total / visitors_total * 100) if visitors_total > 0 else 0.0
+    
+    # 5. Best selling products (Top 5 by Quantity)
+    top_ecommerce_qty = OrderItem.objects.filter(order__vendor=vendor).exclude(order__status='Cancelled') \
+        .values('product__name') \
+        .annotate(qty_sold=Sum('quantity'), revenue=Sum(F('quantity') * F('price'))) \
+        .order_by('-qty_sold')[:5]
+        
+    top_shop_qty = SaleItem.objects.filter(sale__vendor=vendor).exclude(sale__status='Cancelled') \
+        .values('item__name') \
+        .annotate(qty_sold=Sum('quantity'), revenue=Sum('subtotal')) \
+        .order_by('-qty_sold')[:5]
+        
+    best_sellers_qty = []
+    for item in top_ecommerce_qty:
+        if item['product__name']:
+            best_sellers_qty.append({
+                'name': item['product__name'],
+                'type': 'Online Product',
+                'qty': float(item['qty_sold']),
+                'revenue': float(item['revenue'] or 0)
+            })
+    for item in top_shop_qty:
+        if item['item__name']:
+            best_sellers_qty.append({
+                'name': item['item__name'],
+                'type': 'Shop Item',
+                'qty': float(item['qty_sold']),
+                'revenue': float(item['revenue'] or 0)
+            })
+    best_sellers_qty = sorted(best_sellers_qty, key=lambda x: x['qty'], reverse=True)[:5]
+    
+    # Best selling products (Top 5 by Revenue)
+    top_ecommerce_rev = OrderItem.objects.filter(order__vendor=vendor).exclude(order__status='Cancelled') \
+        .values('product__name') \
+        .annotate(qty_sold=Sum('quantity'), revenue=Sum(F('quantity') * F('price'))) \
+        .order_by('-revenue')[:5]
+        
+    top_shop_rev = SaleItem.objects.filter(sale__vendor=vendor).exclude(sale__status='Cancelled') \
+        .values('item__name') \
+        .annotate(qty_sold=Sum('quantity'), revenue=Sum('subtotal')) \
+        .order_by('-revenue')[:5]
+        
+    best_sellers_revenue = []
+    for item in top_ecommerce_rev:
+        if item['product__name']:
+            best_sellers_revenue.append({
+                'name': item['product__name'],
+                'type': 'Online Product',
+                'qty': float(item['qty_sold']),
+                'revenue': float(item['revenue'] or 0)
+            })
+    for item in top_shop_rev:
+        if item['item__name']:
+            best_sellers_revenue.append({
+                'name': item['item__name'],
+                'type': 'Shop Item',
+                'qty': float(item['qty_sold']),
+                'revenue': float(item['revenue'] or 0)
+            })
+    best_sellers_revenue = sorted(best_sellers_revenue, key=lambda x: x['revenue'], reverse=True)[:5]
+    
+    # 6. Chart data last 7 days
+    chart_data = []
+    for i in range(6, -1, -1):
+        day = now - timedelta(days=i)
+        day_start = day.replace(hour=0, minute=0, second=0, microsecond=0)
+        day_end = day_start + timedelta(days=1)
+        
+        v_count = ShopVisitor.objects.filter(vendor=vendor, created_at__range=(day_start, day_end)).count()
+        o_count = online_orders.filter(created_at__range=(day_start, day_end)).count()
+        s_count = shop_sales.filter(created_at__range=(day_start, day_end)).count()
+        
+        chart_data.append({
+            'name': day.strftime('%a'),
+            'visitors': v_count,
+            'orders': o_count + s_count,
+            'online_orders': o_count,
+            'shop_orders': s_count,
+            'date': day.strftime('%Y-%m-%d')
+        })
+        
+    return Response({
+        'revenue': {
+            'today': revenue_today,
+            'week': revenue_week,
+            'month': revenue_month,
+            'total': revenue_total,
+        },
+        'orders': {
+            'today': orders_today,
+            'week': orders_week,
+            'month': orders_month,
+            'total': orders_total,
+        },
+        'visitors': {
+            'today': visitors_today,
+            'week': visitors_week,
+            'month': visitors_month,
+            'total': visitors_total,
+        },
+        'conversion_rate': {
+            'today': cr_today,
+            'week': cr_week,
+            'month': cr_month,
+            'total': cr_total,
+        },
+        'best_sellers_qty': best_sellers_qty,
+        'best_sellers_revenue': best_sellers_revenue,
+        'chart_data': chart_data
+    })

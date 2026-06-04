@@ -1,0 +1,44 @@
+{% extends "emails/base.html" %}
+
+{% block title %}Payment Receipt - Sharp Shop{% endblock %}
+
+{% block content %}
+  <h1 class="title">Payment Received!</h1>
+  
+  <p class="message">Hello {{ user_name }},</p>
+  
+  <p class="message">Your payment has been successfully processed. Thank you for your business! Below is your payment receipt summary.</p>
+  
+  <!-- Receipt Card Details -->
+  <div style="background-color: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
+    <h2 style="font-size: 16px; font-weight: 700; color: #111827; margin-bottom: 16px; border-bottom: 1px solid #E5E7EB; padding-bottom: 8px;">Receipt Details</h2>
+    
+    <table style="width: 100%; font-size: 14px;">
+      <tr>
+        <td style="padding: 6px 0; color: #6B7280; font-weight: 500;">Transaction Ref:</td>
+        <td style="padding: 6px 0; text-align: right; color: #111827; font-weight: 700; font-family: monospace;">{{ tx_ref }}</td>
+      </tr>
+      <tr>
+        <td style="padding: 6px 0; color: #6B7280; font-weight: 500;">Order ID:</td>
+        <td style="padding: 6px 0; text-align: right; color: #111827;">#{{ order_id }}</td>
+      </tr>
+      <tr>
+        <td style="padding: 6px 0; color: #6B7280; font-weight: 500;">Payment Date:</td>
+        <td style="padding: 6px 0; text-align: right; color: #111827;">{{ payment_date }}</td>
+      </tr>
+      <tr>
+        <td style="padding: 6px 0; color: #6B7280; font-weight: 500;">Payment Method:</td>
+        <td style="padding: 6px 0; text-align: right; color: #111827;">{{ payment_method }}</td>
+      </tr>
+      <tr style="border-top: 1px solid #E5E7EB;">
+        <td style="padding: 12px 0 0 0; color: #111827; font-weight: 700; font-size: 15px;">Amount Paid:</td>
+        <td style="padding: 12px 0 0 0; text-align: right; color: #10B981; font-weight: 800; font-size: 18px;">₦{{ amount }}</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- CTA Button -->
+  <div class="cta-container">
+    <a href="{{ receipt_url }}" class="cta-button" target="_blank">View Receipt Online</a>
+  </div>
+{% endblock %}

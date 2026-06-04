@@ -18,6 +18,7 @@ class Payment(models.Model):
 
     PROVIDER_CHOICES = (
         ('monnify', 'Monnify'),
+        ('opay', 'OPay'),
         ('manual', 'Manual Bank Transfer'),
     )
 

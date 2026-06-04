@@ -118,6 +118,8 @@ interface Product {
   vendor_name: string;
   discount?: number;
   quantity?: number;
+  rating?: number;
+  reviews_count?: number;
 }
 
 export default function Category() {
@@ -132,6 +134,12 @@ export default function Category() {
   const [selectedCategory, setSelectedCategory] = useState(slug || 'all');
   const [selectedVendor, setSelectedVendor] = useState('all');
   const [priceRange, setPriceRange] = useState('all');
+  const [sortBy, setSortBy] = useState('rating');
+  const [visibleCount, setVisibleCount] = useState(12);
+
+  useEffect(() => {
+    setVisibleCount(12);
+  }, [selectedCategory, selectedVendor, priceRange, sortBy]);
 
   useEffect(() => {
     const fetchInitialData = async () => {
@@ -168,6 +176,7 @@ export default function Category() {
 
       const params = new URLSearchParams();
       if (selectedVendor !== 'all') params.append('vendor_id', selectedVendor);
+      params.append('sort_by', sortBy);
       
       if (priceRange === 'under-10k') {
         params.append('max_price', '10000');
@@ -193,7 +202,7 @@ export default function Category() {
     } finally {
       setLoading(false);
     }
-  }, [selectedCategory, selectedVendor, priceRange]);
+  }, [selectedCategory, selectedVendor, priceRange, sortBy]);
 
   useEffect(() => {
     fetchProducts();
@@ -240,11 +249,12 @@ export default function Category() {
                   </div>
                 </SheetContent>
               </Sheet>
-              <Select defaultValue="newest">
+              <Select value={sortBy} onValueChange={setSortBy}>
                 <SelectTrigger className="w-[160px] border-border/50 bg-white">
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="rating">Best Rating</SelectItem>
                   <SelectItem value="newest">Newest First</SelectItem>
                   <SelectItem value="price-low">Price: Low to High</SelectItem>
                   <SelectItem value="price-high">Price: High to Low</SelectItem>
@@ -288,18 +298,33 @@ export default function Category() {
                   ))}
                 </div>
               ) : products.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
-                  {products.map(product => (
-                    <ProductCard 
-                      key={product.id} 
-                      {...product} 
-                      vendorId={product.vendor_id}
-                      vendorName={product.vendor_name}
-                      price={parseFloat(product.price)}
-                      previewImages={typeof product.images === 'object' ? product.images : []}
-                    />
-                  ))}
-                </div>
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
+                    {products.slice(0, visibleCount).map(product => (
+                      <ProductCard 
+                        key={product.id} 
+                        {...product} 
+                        vendorId={product.vendor_id}
+                        vendorName={product.vendor_name}
+                        price={parseFloat(product.price)}
+                        previewImages={typeof product.images === 'object' ? product.images : []}
+                        rating={product.rating}
+                        reviewsCount={product.reviews_count}
+                      />
+                    ))}
+                  </div>
+                  {visibleCount < products.length && (
+                    <div className="mt-8 flex justify-center">
+                      <Button 
+                        onClick={() => setVisibleCount(prev => prev + 12)}
+                        className="font-bold rounded-full px-8 border-2 border-primary text-primary hover:bg-primary hover:text-white"
+                        variant="outline"
+                      >
+                        Show More
+                      </Button>
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="bg-white rounded-2xl border border-dashed border-border/50 py-20 text-center flex flex-col items-center gap-4">
                   <PackageSearch className="h-12 w-12 text-muted-foreground/30" />

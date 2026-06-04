@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingCart, MessageCircle, Play, Check } from 'lucide-react';
+import { ShoppingCart, MessageCircle, Play, Check, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +21,8 @@ interface ProductCardProps {
   previewImages?: string[]; // Multiple images to cycle through like a gif
   quantity?: number;
   shopSlug?: string; // If provided, routes to SubMarketplace product page
+  rating?: number;
+  reviewsCount?: number;
 }
 
 export function ProductCard({
@@ -37,6 +39,8 @@ export function ProductCard({
   previewImages,
   quantity,
   shopSlug,
+  rating,
+  reviewsCount,
 }: ProductCardProps) {
   const { addItem } = useCart();
   const [isHovered, setIsHovered] = useState(false);
@@ -67,19 +71,24 @@ export function ProductCard({
     };
   }, [isHovered, video, images.length]);
 
-  // Play video on hover if available
+  // Reset video playback state when hover state is false
   useEffect(() => {
-    if (video && videoRef.current) {
-      if (isHovered) {
-        videoRef.current.currentTime = 0;
-        videoRef.current.play().then(() => setIsVideoPlaying(true)).catch(() => {});
-      } else {
-        videoRef.current.pause();
-        videoRef.current.currentTime = 0;
-        setIsVideoPlaying(false);
-      }
+    if (!isHovered) {
+      setIsVideoPlaying(false);
     }
-  }, [isHovered, video]);
+  }, [isHovered]);
+
+  // Preload hover preview images on mount/images change to eliminate image display delay
+  useEffect(() => {
+    if (images && images.length > 1) {
+      images.forEach(src => {
+        if (src) {
+          const img = new window.Image();
+          img.src = src;
+        }
+      });
+    }
+  }, [images]);
 
   const [isAdded, setIsAdded] = useState(false);
 
@@ -104,26 +113,25 @@ export function ProductCard({
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
         >
-          {/* Active Image Only - prevents browser from unloading off-screen stacked images */}
+          {/* Eagerly rendered image with no key to prevent unmount flashes */}
           <img
-            key={currentImageIndex}
             src={images[currentImageIndex]}
             alt={currentImageIndex === 0 ? name : ''}
-            loading="lazy"
-            decoding="async"
             className={`absolute inset-0 w-full h-full object-cover transition-all duration-500 ${
               isHovered && !video ? 'scale-110' : 'scale-100'
             }`}
           />
 
-          {/* Video overlay (when MP4 is available) */}
-          {video && (
+          {/* Video overlay (when MP4 is available and card is hovered) */}
+          {video && isHovered && (
             <video
               ref={videoRef}
               src={video}
               muted
               loop
               playsInline
+              autoPlay
+              onPlay={() => setIsVideoPlaying(true)}
               className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
                 isVideoPlaying ? 'opacity-100' : 'opacity-0'
               }`}
@@ -164,9 +172,33 @@ export function ProductCard({
         </div>
         <CardContent className="p-4">
           <p className="text-xs text-muted-foreground mb-1">{vendorName}</p>
-          <h3 className="font-medium text-sm line-clamp-2 mb-2 group-hover:text-primary transition-colors">
+          <h3 className="font-medium text-sm line-clamp-2 mb-1 group-hover:text-primary transition-colors">
             {name}
           </h3>
+          
+          {/* Star Rating Display */}
+          {rating !== undefined && rating > 0 && (
+            <div className="flex items-center gap-1 mb-2">
+              <div className="flex items-center">
+                {[...Array(5)].map((_, i) => (
+                  <Star
+                    key={i}
+                    className={cn(
+                      "h-3.5 w-3.5",
+                      i < Math.round(rating)
+                        ? "fill-warning text-warning"
+                        : "text-muted-foreground/30"
+                    )}
+                  />
+                ))}
+              </div>
+              <span className="text-xs font-semibold text-foreground/85">{rating.toFixed(1)}</span>
+              {reviewsCount !== undefined && reviewsCount > 0 && (
+                <span className="text-[10px] text-muted-foreground">({reviewsCount})</span>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center gap-2 mb-3">
             <span className="font-medium text-lg">₦{discountedPrice.toLocaleString()}</span>
             {discount > 0 && (

@@ -37,6 +37,7 @@ import {
   ShoppingBag,
   History,
   FileCheck,
+  Activity,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -145,6 +146,7 @@ const menuGroups: MenuGroup[] = [
         ]
       },
       { icon: BarChart3, label: 'Reports', path: '/dashboard/reports', roles: ['admin', 'vendor'] },
+      { icon: Activity, label: 'Analytics', path: '/dashboard/vendor-analytics', roles: ['vendor'] },
       { icon: ShieldCheck, label: 'Subscriptions', path: '/dashboard/subscriptions', roles: ['admin'] },
       { icon: SettingsIcon, label: 'Settings', path: '/dashboard/settings', roles: ['admin', 'vendor'] },
       { 
@@ -326,9 +328,8 @@ export default function DashboardLayout() {
           <div className="flex flex-col h-full">
             {/* Sidebar Logo Section */}
             <div className="flex items-center gap-3 px-6 h-16 border-b border-white/10 shrink-0">
-              <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shrink-0">
-                <img src="/logo.png" alt="Logo" className="w-7 h-7 object-contain" onError={(e) => (e.currentTarget.style.display = 'none')} />
-                <span className="text-primary font-medium text-xl">S</span>
+              <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shrink-0 overflow-hidden">
+                <img src="/logo.png" alt="Logo" className="w-8 h-8 object-contain" />
               </div>
               {!isSidebarCollapsed && (
                 <div className="flex flex-col leading-tight">

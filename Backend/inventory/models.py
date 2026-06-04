@@ -48,7 +48,7 @@ class Item(models.Model):
             ShopSaleItem.objects.filter(item=self).update(product_name=self.name)  # type: ignore
 
     def __str__(self):
-        return str(self.name)
+        return self.name
 
 
 class InventoryProductLink(models.Model):
@@ -296,7 +296,7 @@ class Shelf(models.Model):
 
     def save(self, *args, **kwargs):
         if self.name:
-            self.name = str(self.name).strip()
+            self.name = self.name.strip()
         super().save(*args, **kwargs)
 
     def __str__(self):

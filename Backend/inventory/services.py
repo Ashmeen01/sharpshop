@@ -25,9 +25,9 @@ def reduce_stock_fifo(user, item, quantity, store_id=None, reference_id=None):
                 quantity_remaining__gt=0,
             ).order_by('expiry_date').select_for_update())
 
-        remaining_to_deduct = float(quantity)
+        remaining_to_deduct = int(quantity)
         
-        total_available = sum(float(b.quantity_remaining) for b in active_batches)
+        total_available = sum(int(b.quantity_remaining) for b in active_batches)
         if total_available < remaining_to_deduct:
              raise ValueError(f"Insufficient stock for {item.name}. Required: {remaining_to_deduct}, Available: {total_available}")
 
@@ -35,7 +35,7 @@ def reduce_stock_fifo(user, item, quantity, store_id=None, reference_id=None):
             if remaining_to_deduct <= 0:
                 break
                 
-            batch_qty = float(batch.quantity_remaining)
+            batch_qty = int(batch.quantity_remaining)
             deduction = min(batch_qty, remaining_to_deduct)
             
             batch.quantity_remaining -= deduction
@@ -161,10 +161,10 @@ def update_most_sold_daily(sale):
         )
 
         if not created:
-            obj.quantity_sold = F('quantity_sold') + qty
-            obj.total_cost_price = F('total_cost_price') + total_cost
-            obj.total_selling_price = F('total_selling_price') + total_selling
-            obj.total_discount = F('total_discount') + item_discount
+            obj.quantity_sold = F('quantity_sold') + qty  # type: ignore
+            obj.total_cost_price = F('total_cost_price') + total_cost  # type: ignore
+            obj.total_selling_price = F('total_selling_price') + total_selling  # type: ignore
+            obj.total_discount = F('total_discount') + item_discount  # type: ignore
             obj.last_sale = sale.created_at
             obj.save()
             # Note: total_margin is recalculated in the save() method override

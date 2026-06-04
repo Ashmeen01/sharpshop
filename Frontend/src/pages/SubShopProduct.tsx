@@ -6,6 +6,7 @@ import { MessageCircle, Sun, Moon, Search, Menu, X, ShoppingCart, ChevronDown, H
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { apiCall } from '@/lib/api';
+import { Footer } from '@/components/layout/Footer';
 import Product from './Product';
 
 interface Shop {
@@ -130,26 +131,7 @@ export default function SubShopProduct() {
       {/* RENDER MAIN PRODUCT PAGE CONTENT WITHOUT GLOBAL NAVBAR/FOOTER */}
       <Product hideNavs={true} backLink={`/shop/${shopId}`} />
 
-      {/* FOOTER from SubShop */}
-      <footer className="border-t border-border py-6 bg-secondary/20">
-        <div className="container-main">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-md bg-primary flex items-center justify-center overflow-hidden">
-                {shop.logo ? (
-                  <img src={shop.logo} alt={shop.name} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-primary-foreground font-bold text-sm">{shop.name[0]}</span>
-                )}
-              </div>
-              <span className="font-bold">{shop.name}</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Powered by <Link to="/" className="text-primary hover:underline">SharpShop</Link>
-            </p>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

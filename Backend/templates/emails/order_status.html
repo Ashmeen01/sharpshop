@@ -1,0 +1,82 @@
+{% extends "emails/base.html" %}
+
+{% block title %}Order Update – Sharp Shop{% endblock %}
+
+{% block content %}
+
+{% if status == "Confirmed" %}
+  {% with icon="✅" status_color="#16A34A" status_bg="#D1FAE5" heading="Order Confirmed!" %}
+  <h2 class="title">{{ icon }} {{ heading }}</h2>
+  {% endwith %}
+{% elif status == "Shipped" %}
+  <h2 class="title">📦 Your Order is on the Way!</h2>
+{% elif status == "Delivered" %}
+  <h2 class="title">🎉 Order Delivered!</h2>
+{% elif status == "Cancelled" %}
+  <h2 class="title">❌ Order Cancelled</h2>
+{% else %}
+  <h2 class="title">Order Status Update</h2>
+{% endif %}
+
+<p class="message">Hi <strong>{{ user_name }}</strong>,</p>
+
+<p class="message">
+  {% if status == "Confirmed" %}
+    Great news! Your order <strong>{{ order_number }}</strong> has been confirmed and is being prepared for dispatch.
+  {% elif status == "Shipped" %}
+    Your order <strong>{{ order_number }}</strong> has been shipped and is on its way to you.
+  {% elif status == "Delivered" %}
+    Your order <strong>{{ order_number }}</strong> has been delivered. We hope you love it!
+  {% elif status == "Cancelled" %}
+    We're sorry — your order <strong>{{ order_number }}</strong> has been cancelled. If this was unexpected, please contact our support team.
+  {% else %}
+    Your order <strong>{{ order_number }}</strong> has been updated to: <strong>{{ status }}</strong>.
+  {% endif %}
+</p>
+
+<!-- Status Banner -->
+<div style="
+  text-align: center;
+  padding: 20px;
+  border-radius: 10px;
+  margin: 20px 0;
+  {% if status == 'Cancelled' %}
+    background-color: #FEE2E2; border: 1px solid #FECACA;
+  {% elif status == 'Delivered' %}
+    background-color: #D1FAE5; border: 1px solid #A7F3D0;
+  {% elif status == 'Shipped' %}
+    background-color: #DBEAFE; border: 1px solid #BFDBFE;
+  {% else %}
+    background-color: #FEF3C7; border: 1px solid #FDE68A;
+  {% endif %}
+">
+  <p style="font-size: 24px; margin-bottom: 4px;">
+    {% if status == "Confirmed" %}🕐{% elif status == "Shipped" %}🚚{% elif status == "Delivered" %}✔️{% elif status == "Cancelled" %}🚫{% else %}📋{% endif %}
+  </p>
+  <p style="font-size: 15px; font-weight: 700;
+    {% if status == 'Cancelled' %}color: #DC2626;
+    {% elif status == 'Delivered' %}color: #059669;
+    {% elif status == 'Shipped' %}color: #1D4ED8;
+    {% else %}color: #D97706;{% endif %}
+  ">{{ status }}</p>
+  <p style="font-size: 13px; color: #6B7280; margin-top: 4px;">Order: {{ order_number }}</p>
+</div>
+
+{% if details %}
+<div style="background-color: #F9FAFB; border-radius: 8px; padding: 16px; border: 1px solid #E5E7EB; margin: 16px 0;">
+  <p style="font-size: 13px; color: #374151;">{{ details }}</p>
+</div>
+{% endif %}
+
+<div class="cta-container">
+  <a href="{{ order_url }}" class="cta-button">Track Your Order</a>
+</div>
+
+<p style="font-size: 13px; color: #9CA3AF; text-align: center; margin-top: 20px;">
+  Questions? Reply to this email or contact our support team.
+</p>
+{% endblock %}
+
+{% block footer_note %}
+<p>You're receiving this because you placed an order on Sharp Shop.</p>
+{% endblock %}

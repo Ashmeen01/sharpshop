@@ -39,6 +39,12 @@ class Product(models.Model):
     quantity = models.PositiveIntegerField(default=0)
     reorder_level = models.PositiveIntegerField(default=10)
     discount_percentage = models.PositiveIntegerField(default=0)
+    fixed_discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    deal_start_date = models.DateTimeField(null=True, blank=True)
+    deal_end_date = models.DateTimeField(null=True, blank=True)
+    is_featured_product = models.BooleanField(default=False)
+    is_deal_product = models.BooleanField(default=False)
+    is_recommended_product = models.BooleanField(default=False)
     is_master_visible = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     product_type = models.CharField(max_length=20, choices=PRODUCT_TYPE_CHOICES, default='ecommerce')
@@ -67,6 +73,26 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+    def get_deal_price(self):
+        from django.utils import timezone
+        now = timezone.now()
+        # Check if deal is currently active
+        if self.is_deal_product and self.deal_start_date and self.deal_end_date and self.deal_start_date <= now <= self.deal_end_date:
+            if self.fixed_discount_amount > 0:
+                return max(0, self.price - self.fixed_discount_amount)
+            elif self.discount_percentage > 0:
+                discount = (self.price * self.discount_percentage) / 100
+                return max(0, self.price - discount)
+        # Fallback to standard discount if any
+        elif self.discount_percentage > 0:
+            discount = (self.price * self.discount_percentage) / 100
+            return max(0, self.price - discount)
+        return self.price
+
+    def get_savings(self):
+        return self.price - self.get_deal_price()
+
 
     @property
     def total_stock(self):
@@ -108,3 +134,22 @@ class ProductReview(models.Model):
 
     def __str__(self):
         return f"Review for {self.product.name} by {self.user.username}"
+
+class PromotionAnalytics(models.Model):
+    EVENT_CHOICES = [
+        ('view', 'View'),
+        ('click', 'Click'),
+        ('deal_click', 'Deal Click'),
+    ]
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='promo_analytics')
+    event_type = models.CharField(max_length=20, choices=EVENT_CHOICES)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    session_key = models.CharField(max_length=255, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = "Promotion Analytics"
+
+    def __str__(self):
+        return f"{self.event_type} on {self.product.name} at {self.created_at}"
+

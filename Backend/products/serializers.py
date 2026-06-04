@@ -47,4 +47,4 @@ class ProductSerializer(serializers.ModelSerializer):
             'is_master_visible', 'is_active', 'product_type', 'source', 'images', 'videos', 'variants', 'reviews',
             'created_at', 'updated_at'
         ]
-        read_only_fields = ['vendor', 'shop', 'is_master_visible', 'slug']
+        read_only_fields = ['vendor', 'shop', 'slug', 'created_at', 'updated_at']

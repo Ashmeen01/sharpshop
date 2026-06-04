@@ -6,6 +6,7 @@ urlpatterns = [
     path('lgas/', views.get_lgas, name='get_lgas'),
     path('dashboard/', views.vendor_dashboard, name='vendor_dashboard'),
     path('dashboard/stats/', views.dashboard_stats, name='dashboard_stats'),
+    path('dashboard/analytics/', views.vendor_analytics, name='vendor_analytics'),
     path('claim-trial/', views.claim_free_trial, name='claim_free_trial'),
     path('shop/create/', views.setup_shop, name='setup_shop'),
     path('shops/public/', views.list_public_shops, name='list_public_shops'),

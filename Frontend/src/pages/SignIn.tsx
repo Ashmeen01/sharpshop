@@ -163,12 +163,7 @@ export default function SignIn() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between ml-1">
-                          <Label htmlFor="password" className="text-[11px] font-medium uppercase text-muted-foreground">Password</Label>
-                          <Link to="/forgot-password"  className="text-[11px] font-medium text-primary hover:text-primary/70 transition-colors">
-                            RECOVERY
-                          </Link>
-                        </div>
+                        <Label htmlFor="password" className="text-[11px] font-medium uppercase text-muted-foreground ml-1">Password</Label>
                         <div className="relative group">
                           <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                           <Input 
@@ -188,6 +183,11 @@ export default function SignIn() {
                           >
                             {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                           </Button>
+                        </div>
+                        <div className="flex justify-end pr-1 pt-0.5">
+                          <Link to="/forgot-password" className="text-[11px] font-medium text-primary hover:text-primary/70 transition-colors uppercase">
+                            Forgot Password? / Recovery
+                          </Link>
                         </div>
                       </div>
 

@@ -35,17 +35,31 @@ def subscribe_to_plan(request):
         return Response({"error": "Invalid Plan ID."}, status=status.HTTP_404_NOT_FOUND)
         
     # Check if a pending active sub exists
-    existing_sub = VendorSubscription.objects.filter(vendor=vendor, payment_status='pending').first()
+    existing_sub = VendorSubscription.objects.filter(vendor=vendor, status='Pending').first()
     if existing_sub:
         existing_sub.plan = plan
         existing_sub.save()
-        return Response({"message": "Subscription request updated.", "status": "pending"}, status=status.HTTP_200_OK)
+        return Response({"message": "Subscription request updated.", "status": "Pending"}, status=status.HTTP_200_OK)
         
     new_sub = VendorSubscription.objects.create(
         vendor=vendor,
+        customer=user,
         plan=plan,
-        payment_status='pending',
-        end_date=timezone.now() + timedelta(days=30)
+        status='Pending',
+        amount_paid=0.00,
+        start_date=timezone.now(),
+        expiry_date=timezone.now() + timedelta(days=30)
     )
     
-    return Response({"message": "Subscription request created successfully. Awaiting payment confirmation.", "status": new_sub.payment_status}, status=status.HTTP_201_CREATED)
+    return Response({"message": "Subscription request created successfully. Awaiting payment confirmation.", "status": new_sub.status}, status=status.HTTP_201_CREATED)
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def admin_list_subscriptions(request):
+    """Admin-only endpoint to list all vendor subscriptions."""
+    if not request.user.is_staff:
+        return Response({'error': 'Permission denied'}, status=403)
+    from .serializers import VendorSubscriptionSerializer
+    subs = VendorSubscription.objects.select_related('vendor', 'plan', 'customer').order_by('-start_date')
+    serializer = VendorSubscriptionSerializer(subs, many=True)
+    return Response(serializer.data)

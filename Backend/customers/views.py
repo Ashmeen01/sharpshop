@@ -5,6 +5,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from django.db.models import Sum, F
+from decimal import Decimal
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
@@ -33,7 +34,7 @@ def get_vendor(user):
 class CustomerListCreateView(generics.ListCreateAPIView):
     serializer_class = CustomerSerializer
     permission_classes = [permissions.IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]  # type: ignore
     filterset_fields = ['status']
     search_fields = ['first_name', 'last_name', 'customer_code', 'phone_no', 'email_address']
     ordering_fields = ['first_name', 'created_at', 'customer_code']
@@ -94,7 +95,7 @@ class CustomerLedgerView(generics.ListAPIView):
 class SaleListCreateView(generics.ListCreateAPIView):
     serializer_class = SaleSerializer
     permission_classes = [permissions.IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]  # type: ignore
     filterset_fields = ['status', 'customer']
     search_fields = ['invoice_no', 'waybill_no', 'customer__first_name', 'customer__customer_code']
     ordering_fields = ['created_at', 'total_amount']
@@ -165,7 +166,7 @@ def void_sale(request, sale_id):
             from inventory.models import InventoryMovement, Batch, CancellationLog
             
             # Reverse Inventory
-            for sale_item in sale.items.all():
+            for sale_item in sale.items.all():  # type: ignore
                 if sale_item.item:
                     item_obj = sale_item.item
                     # Add quantity back
@@ -191,7 +192,7 @@ def void_sale(request, sale_id):
                         latest_batch.save(update_fields=['quantity_remaining'])
             
             # Re-sync item total quantity just to be sure
-            for sale_item in sale.items.all():
+            for sale_item in sale.items.all():  # type: ignore
                 if sale_item.item:
                     total_remaining = Batch.objects.filter(item=sale_item.item).aggregate(
                         total=Sum('quantity_remaining')
@@ -279,7 +280,7 @@ class PaymentAccountDetailView(generics.RetrieveUpdateDestroyAPIView):
 class PaymentListCreateView(generics.ListCreateAPIView):
     serializer_class = PaymentSerializer
     permission_classes = [permissions.IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]  # type: ignore
     filterset_fields = ['customer', 'account_type']
     search_fields = ['reference_no', 'customer__customer_code']
     ordering_fields = ['created_at', 'amount']
@@ -313,7 +314,7 @@ class PaymentDetailView(generics.RetrieveAPIView):
 class TruckLoadListCreateView(generics.ListCreateAPIView):
     serializer_class = TruckLoadSerializer
     permission_classes = [permissions.IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]  # type: ignore
     filterset_fields = ['status', 'customer']
     search_fields = ['truck_no', 'driver_name']
     ordering_fields = ['created_at']
@@ -343,7 +344,7 @@ class TruckLoadDetailView(generics.RetrieveUpdateDestroyAPIView):
 class CartSessionListCreateView(generics.ListCreateAPIView):
     serializer_class = CartSessionSerializer
     permission_classes = [permissions.IsAuthenticated]
-    filter_backends = [DjangoFilterBackend]
+    filter_backends = [DjangoFilterBackend]  # type: ignore
     filterset_fields = ['status', 'customer']
     ordering = ['-created_at']
 
@@ -400,7 +401,7 @@ class CartSessionDetailView(generics.RetrieveUpdateDestroyAPIView):
                 created_by=self.request.user
             )
             
-            total_amount = 0
+            total_amount = Decimal('0.00')
             for cart_item in cart_session.items.all():
                 subtotal = cart_item.quantity * cart_item.product.price
                 SaleItem.objects.create(
@@ -747,7 +748,7 @@ def generate_invoice_receipt(request, sale_id):
     customer = sale.customer
 
     buffer = io.BytesIO()
-    items_count = sale.items.count()
+    items_count = sale.items.count()  # type: ignore
     # Increased height multiplier to add a small margin
     height = (135 + (items_count * 10)) * mm
     width = 80 * mm
@@ -1041,7 +1042,7 @@ def generate_customer_statement_pdf(request, customer_id):
                 obj = payment_map.get(entry.reference_id)
             if obj and obj.created_by:
                 u = obj.created_by
-                return getattr(u, 'full_name', None) or f"{u.first_name} {u.last_name}".strip() or u.username
+                return getattr(u, 'full_name', None) or f"{getattr(u, 'first_name', '')} {getattr(u, 'last_name', '')}".strip() or getattr(u, 'email', '-')
         except Exception:
             pass
         return '-'
@@ -1340,7 +1341,7 @@ def generate_billing_order_pdf(request, sale_id):
         Paragraph('Total', th),
     ]]
 
-    for i, item in enumerate(sale.items.all(), 1):
+    for i, item in enumerate(sale.items.all(), 1):  # type: ignore
         movements = InventoryMovement.objects.filter(
             reference_id=sale.invoice_no,
             product=item.product_id,

@@ -13,6 +13,8 @@ interface Product {
   vendor_name: string;
   quantity?: number;
   discount?: number;
+  rating?: number;
+  reviews_count?: number;
 }
 
 export function FeaturedProducts() {
@@ -106,6 +108,8 @@ export function FeaturedProducts() {
               isPremium={true} 
               quantity={product.quantity}
               discount={product.discount}
+              rating={product.rating}
+              reviewsCount={product.reviews_count}
             />
           ))}
         </div>

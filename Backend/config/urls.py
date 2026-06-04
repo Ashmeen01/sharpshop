@@ -18,10 +18,31 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from accounts.views import (
+    TestSendEmailView,
+    NotificationListView,
+    UnreadNotificationsView,
+    MarkNotificationReadView,
+    MarkAllNotificationsReadView,
+    NotificationPreferenceView,
+    TestNotificationsView,
+    AdminNotificationMetricsView,
+)
 
 urlpatterns = [
     path('ashmeen-control/', admin.site.urls),
+    path('api/test/send-email/', TestSendEmailView.as_view(), name='test_send_email'),
     path('api/auth/', include('accounts.urls')),
+    
+    # Notifications Routing
+    path('api/notifications/', NotificationListView.as_view(), name='notification_list'),
+    path('api/notifications/unread/', UnreadNotificationsView.as_view(), name='notification_unread'),
+    path('api/notifications/<int:pk>/mark-read/', MarkNotificationReadView.as_view(), name='notification_mark_read'),
+    path('api/notifications/mark-all-read/', MarkAllNotificationsReadView.as_view(), name='notification_mark_all_read'),
+    path('api/notifications/preferences/', NotificationPreferenceView.as_view(), name='notification_preferences'),
+    path('api/test/notifications/', TestNotificationsView.as_view(), name='test_notifications'),
+    path('api/notifications/admin/metrics/', AdminNotificationMetricsView.as_view(), name='admin_notification_metrics'),
+
     path('api/vendors/', include('vendors.urls')),
     path('api/subscription/', include('subscriptions.urls')),
     path('api/products/', include('products.urls')),
@@ -38,5 +59,15 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+    from django.views.static import serve as static_serve
+    
+    def cache_controlled_serve(request, path, document_root=None, show_indexes=False):
+        response = static_serve(request, path, document_root, show_indexes)
+        if response.status_code == 200:
+            response["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+    urlpatterns += [
+        path(f'{settings.MEDIA_URL.lstrip("/")}<path:path>', cache_controlled_serve, {'document_root': settings.MEDIA_ROOT}),
+        path(f'{settings.STATIC_URL.lstrip("/")}<path:path>', cache_controlled_serve, {'document_root': settings.STATIC_ROOT}),
+    ]

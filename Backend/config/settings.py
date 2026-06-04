@@ -84,7 +84,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -184,7 +184,22 @@ AUTH_USER_MODEL = 'accounts.User'
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
-    )
+    ),
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+        'rest_framework.throttling.ScopedRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        # Scoped throttles applied per-view via throttle_scope
+        # NOTE: DRF only supports single-character period codes: s, m, h, d
+        'login':    '5/m',         # Login endpoint – prevent brute force (5/min)
+        'register': '5/m',         # Registration – prevent spam accounts (5/min)
+        'otp':      '5/h',         # OTP generation – prevent OTP flooding (5/hour)
+        'payment':  '10/m',        # Payment endpoints (10/min)
+        'anon':     '100/m',       # Anonymous public API traffic (100/min)
+        'user':     '1000/m',      # Authenticated user general traffic (1000/min)
+    }
 }
 
 from datetime import timedelta
@@ -200,3 +215,61 @@ MONNIFY_API_KEY = os.getenv('MONNIFY_API_KEY', 'pk_test_placeholder')
 MONNIFY_SECRET_KEY = os.getenv('MONNIFY_SECRET_KEY', 'sk_test_placeholder')
 MONNIFY_CONTRACT_CODE = os.getenv('MONNIFY_CONTRACT_CODE', 'contract_placeholder')
 MONNIFY_BASE_URL = os.getenv('MONNIFY_BASE_URL', 'https://sandbox.monnify.com')
+
+# Email Configuration
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', 587))
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True') == 'True'
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Sharp Shop <alameenrabiu99@gmail.com>')
+
+# Fallback to console backend in development if SMTP user is not configured
+if DEBUG and not EMAIL_HOST_USER:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+# Sharp Shop Email Branding Settings
+SHARPSHOP_LOGO_URL = os.getenv('SHARPSHOP_LOGO_URL', 'http://localhost:5173/logo.png')
+
+# ──────────────────────────────────────────────────────────
+# SMS Provider Configuration
+# Set SMS_PROVIDER_CLASS to one of:
+#   'services.sms_service.TwilioSMSProvider'
+#   'services.sms_service.TermiiSMSProvider'
+#   'services.sms_service.AfricasTalkingSMSProvider'
+#   'services.sms_service.MockSMSProvider'  (default — logs to terminal)
+# ──────────────────────────────────────────────────────────
+SMS_PROVIDER_CLASS = os.getenv('SMS_PROVIDER_CLASS', 'services.sms_service.MockSMSProvider')
+
+# Twilio
+TWILIO_ACCOUNT_SID = os.getenv('TWILIO_ACCOUNT_SID', '')
+TWILIO_AUTH_TOKEN = os.getenv('TWILIO_AUTH_TOKEN', '')
+TWILIO_PHONE_NUMBER = os.getenv('TWILIO_PHONE_NUMBER', '')
+
+# Termii
+TERMII_API_KEY = os.getenv('TERMII_API_KEY', '')
+TERMII_SENDER_ID = os.getenv('TERMII_SENDER_ID', 'SharpShop')
+
+# Africa's Talking
+AT_USERNAME = os.getenv('AT_USERNAME', '')
+AT_API_KEY = os.getenv('AT_API_KEY', '')
+AT_SENDER_ID = os.getenv('AT_SENDER_ID', '')
+
+# ──────────────────────────────────────────────────────────
+# Security Hardening
+# ──────────────────────────────────────────────────────────
+# Log security events for failed logins and suspicious activity
+SECURITY_LOG_FAILED_LOGINS = True
+
+# In production, set SECURE_SSL_REDIRECT = True and configure HSTS
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000  # 1 year
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = 'DENY'

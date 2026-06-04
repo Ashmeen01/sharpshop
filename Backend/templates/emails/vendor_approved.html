@@ -1,0 +1,22 @@
+{% extends "emails/base.html" %}
+
+{% block title %}Order Approved - Sharp Shop{% endblock %}
+
+{% block content %}
+  <h1 class="title">Order Approved</h1>
+  
+  <p class="message">Hello {{ user_name }},</p>
+  
+  <p class="message">Great news! Your order has been approved by the vendor and is currently being prepared for shipment.</p>
+  
+  <!-- Order Overview -->
+  <div style="margin: 24px 0; border: 1px solid #E5E7EB; border-radius: 8px; padding: 18px; background-color: #F9FAFB;">
+    <p style="font-size: 14px; color: #4B5563; margin-bottom: 6px;"><strong>Order Number:</strong> {{ order_number }}</p>
+    <p style="font-size: 14px; color: #4B5563; margin-bottom: 0;"><strong>Status:</strong> Approved / Preparing</p>
+  </div>
+
+  <!-- CTA Button -->
+  <div class="cta-container">
+    <a href="{{ track_url }}" class="cta-button" target="_blank">Track Order</a>
+  </div>
+{% endblock %}

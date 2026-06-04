@@ -1,9 +1,7 @@
 from rest_framework import serializers
-from django.contrib.auth import get_user_model
+from accounts.models import User
 from vendors.models import Vendor
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-
-User = get_user_model()
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     @classmethod
@@ -16,18 +14,23 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return token
 
     def validate(self, attrs):
-        data = super().validate(attrs)
+        from typing import Any, cast
+        data = cast(dict[str, Any], super().validate(attrs))
+        user = self.user
+        if not user:
+            raise serializers.ValidationError("Authentication failed.")
+        
         user_data = {
-            'full_name': self.user.full_name,
-            'is_vendor': self.user.is_vendor,
-            'is_staff': self.user.is_staff,
-            'email': self.user.email
+            'full_name': getattr(user, 'full_name', ''),
+            'is_vendor': getattr(user, 'is_vendor', False),
+            'is_staff': getattr(user, 'is_staff', False),
+            'email': getattr(user, 'email', '')
         }
         
-        if self.user.is_vendor:
+        if getattr(user, 'is_vendor', False):
             try:
-                if hasattr(self.user, 'vendor_profile') and hasattr(self.user.vendor_profile, 'shop'):
-                    user_data['shop_slug'] = self.user.vendor_profile.shop.slug
+                if hasattr(user, 'vendor_profile') and hasattr(user.vendor_profile, 'shop'):
+                    user_data['shop_slug'] = user.vendor_profile.shop.slug
             except:
                 pass
                 
@@ -39,7 +42,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(required=False, allow_blank=True, default='')
     full_name = serializers.CharField(required=False, allow_blank=True, default='')
 
-    class Meta:
+    class Meta:  # type: ignore
         model = User
         fields = ('email', 'full_name', 'phone_number', 'password')
 
@@ -64,7 +67,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         if not email and phone:
             email = f"{phone}@sharpshop.local"
         
-        user = User.objects.create_user(
+        user = User.objects.create_user(  # type: ignore
             email=email,
             password=validated_data['password'],
             full_name=full_name,
@@ -84,7 +87,7 @@ class VendorRegistrationSerializer(serializers.ModelSerializer):
     local_government = serializers.CharField()
     address = serializers.CharField()
 
-    class Meta:
+    class Meta:  # type: ignore
         model = Vendor
         fields = ('email', 'password', 'full_name', 'business_name', 'phone', 'state', 'local_government', 'address')
 
@@ -106,7 +109,7 @@ class VendorRegistrationSerializer(serializers.ModelSerializer):
         full_name = validated_data['full_name']
         
         # 1. Create the base User
-        user = User.objects.create_user(
+        user = User.objects.create_user(  # type: ignore
             email=email,
             password=password,
             full_name=full_name,
@@ -120,4 +123,44 @@ class VendorRegistrationSerializer(serializers.ModelSerializer):
             **validated_data
         )
         return vendor
+
+
+class ForgotPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+    def validate_email(self, value):
+        if not User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("This email address is not registered.")
+        return value
+
+
+class VerifyResetOTPSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    otp = serializers.CharField(max_length=5, min_length=5)
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    otp = serializers.CharField(max_length=5, min_length=5)
+    password = serializers.CharField(min_length=6, write_only=True)
+
+
+from accounts.models import Notification, NotificationPreference, NewsletterSubscription
+
+class NotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notification
+        fields = '__all__'
+
+class NotificationPreferenceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NotificationPreference
+        fields = ('email_enabled', 'sms_enabled', 'whatsapp_enabled', 'in_app_enabled')
+
+class NewsletterSubscriptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NewsletterSubscription
+        fields = '__all__'
+
+
 

@@ -17,14 +17,38 @@ from vendors.models import Vendor
 @permission_classes([AllowAny])
 def public_product_list(request):
     """Public: list products visible in the Master Marketplace."""
+    from django.db.models import Avg, Count
+    from django.db.models.functions import Coalesce
+
     # Only show products explicitly marked for Master Shop visibility
     products = Product.objects.filter(
         is_active=True, is_master_visible=True, product_type='ecommerce'
-    ).select_related('vendor', 'category').prefetch_related('images').order_by('-created_at')
+    ).select_related('vendor', 'category').prefetch_related('images').annotate(
+        avg_rating=Coalesce(Avg('reviews__rating'), 0.0),
+        reviews_count=Count('reviews')
+    )
 
     category_slug = request.query_params.get('category')
     if category_slug:
         products = products.filter(category__slug=category_slug)
+
+    is_featured = request.query_params.get('is_featured')
+    if is_featured == 'true':
+        products = products.filter(is_featured_product=True)
+
+    is_deal = request.query_params.get('is_deal')
+    if is_deal == 'true':
+        from django.utils import timezone
+        now = timezone.now()
+        products = products.filter(
+            is_deal_product=True,
+            deal_start_date__lte=now,
+            deal_end_date__gte=now
+        )
+
+    is_recommended = request.query_params.get('is_recommended')
+    if is_recommended == 'true':
+        products = products.filter(is_recommended_product=True)
 
     vendor_id = request.query_params.get('vendor_id')
     if vendor_id:
@@ -52,23 +76,45 @@ def public_product_list(request):
         except ValueError:
             pass
 
+    # Sort logic
+    sort_by = request.query_params.get('sort_by', 'rating')
+    if sort_by == 'newest':
+        products = products.order_by('-created_at', '-avg_rating')
+    elif sort_by == 'price-low':
+        products = products.order_by('price', '-avg_rating', '-created_at')
+    elif sort_by == 'price-high':
+        products = products.order_by('-price', '-avg_rating', '-created_at')
+    else: # Default is rating
+        products = products.order_by('-avg_rating', '-created_at')
+
     result = []
     for p in products:
-        # Use prefetched images — no extra DB queries per product
         imgs = list(p.images.all())
+        deal_price = p.get_deal_price()
+        savings = p.get_savings()
         result.append({
             'id': p.id,
             'name': p.name,
-            'price': str(p.price),
+            'price': str(deal_price),
+            'original_price': str(p.price),
+            'savings_amount': str(savings),
+            'discounted_price': str(deal_price),
             'quantity': p.quantity,
             'discount': getattr(p, 'discount_percentage', 0),
+            'fixed_discount_amount': str(p.fixed_discount_amount),
+            'is_deal': p.is_deal_product,
+            'is_featured': p.is_featured_product,
+            'is_recommended': p.is_recommended_product,
             'image': request.build_absolute_uri(imgs[0].image.url) if imgs else None,
             'images': [request.build_absolute_uri(img.image.url) for img in imgs],
             'vendor_name': p.vendor.business_name,
             'vendor_id': p.vendor.id,
             'category': p.category.name if p.category else None,
+            'rating': getattr(p, 'avg_rating', 0.0),
+            'reviews_count': getattr(p, 'reviews_count', 0),
         })
     return Response(result)
+
 
 
 
@@ -85,15 +131,25 @@ def public_product_detail(request, product_id):
     except:
         return Response({'error': 'Product not found'}, status=404)
     
+    deal_price = product.get_deal_price()
+    savings = product.get_savings()
     return Response({
         'id': product.id,
         'name': product.name,
         'description': product.description,
-        'price': str(product.price),
+        'price': str(deal_price),
+        'original_price': str(product.price),
+        'savings_amount': str(savings),
+        'discounted_price': str(deal_price),
         'quantity': product.quantity,
         'discount': getattr(product, 'discount_percentage', 0),
+        'fixed_discount_amount': str(product.fixed_discount_amount),
+        'is_deal': product.is_deal_product,
+        'is_featured': product.is_featured_product,
+        'is_recommended': product.is_recommended_product,
         'category': product.category.name if product.category else None,
         'category_slug': product.category.slug if product.category else None,
+
         'vendor_name': product.vendor.business_name,
         'vendor_id': product.vendor.id,
         'images': [request.build_absolute_uri(img.image.url) for img in product.images.all()],
@@ -253,3 +309,31 @@ def adjust_stock(request, product_id):
     product.save()
     
     return Response({'status': 'success', 'new_quantity': product.quantity})
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def log_promotion_event(request):
+    """Log view/click event for featured or deal products."""
+    product_id = request.data.get('product_id')
+    event_type = request.data.get('event_type')  # 'view', 'click', 'deal_click'
+    
+    if not product_id or event_type not in ['view', 'click', 'deal_click']:
+        return Response({'error': 'Invalid parameters'}, status=status.HTTP_400_BAD_REQUEST)
+        
+    product = get_object_or_404(Product, id=product_id)
+    
+    # Extract client IP and session details
+    ip_address = request.META.get('REMOTE_ADDR')
+    session_key = request.session.session_key
+    
+    from products.models import PromotionAnalytics
+    PromotionAnalytics.objects.create(
+        product=product,
+        event_type=event_type,
+        ip_address=ip_address,
+        session_key=session_key
+    )
+    
+    return Response({'status': 'success'}, status=status.HTTP_201_CREATED)
+

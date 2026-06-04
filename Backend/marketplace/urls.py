@@ -8,6 +8,8 @@ urlpatterns = [
     path('products/public/<str:product_id>/', views.public_product_detail, name='public_product_detail'),
     path('products/public/<str:product_id>/review/', views.submit_review, name='submit_review'),
     path('categories/', views.category_list, name='category_list'),
+    path('promotions/analytics/log/', views.log_promotion_event, name='log_promotion_event'),
+
 
     # Auth required (vendor sees own, admin sees all)
     path('manage/products/', views.product_list, name='product_list'),

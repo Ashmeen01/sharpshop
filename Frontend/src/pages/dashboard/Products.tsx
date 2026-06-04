@@ -353,10 +353,11 @@ export default function Products() {
       const formData = new FormData();
       formData.append('name', editingProduct.name);
       if (editingProduct.category) {
-      formData.append('category', String(editingProduct.category));
+        formData.append('category', String(editingProduct.category));
       }
       formData.append('price', String(editingProduct.price));
-      formData.append('description', editingProduct.description);
+      formData.append('quantity', String(editingProduct.quantity ?? 0));
+      formData.append('description', editingProduct.description || '');
       formData.append('is_active', String(editingProduct.is_active));
       formData.append('is_master_visible', String(editingProduct.is_master_visible));
       formData.append('discount_percentage', editingProduct.discount_percentage || '0');

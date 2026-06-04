@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from accounts.models import User
+from accounts.models import User, ResetOTP
 
 
 class UserAdmin(BaseUserAdmin):
@@ -23,3 +23,9 @@ class UserAdmin(BaseUserAdmin):
     )
 
 admin.site.register(User, UserAdmin)
+
+@admin.register(ResetOTP)
+class ResetOTPAdmin(admin.ModelAdmin):
+    list_display = ('user', 'otp_code', 'created_at', 'expires_at', 'is_used', 'verification_attempts')
+    list_filter = ('is_used', 'created_at')
+    search_fields = ('user__email', 'otp_code')

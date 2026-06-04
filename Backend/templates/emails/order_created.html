@@ -1,0 +1,23 @@
+{% extends "emails/base.html" %}
+
+{% block title %}Order Created Successfully - Sharp Shop{% endblock %}
+
+{% block content %}
+  <h1 class="title">Order Created Successfully</h1>
+  
+  <p class="message">Hello {{ user_name }},</p>
+  
+  <p class="message">Your order has been received successfully.</p>
+  
+  <!-- Order Overview -->
+  <div style="margin: 24px 0; border: 1px solid #E5E7EB; border-radius: 8px; padding: 18px; background-color: #F9FAFB;">
+    <p style="font-size: 14px; color: #4B5563; margin-bottom: 6px;"><strong>Order Number:</strong> {{ order_number }}</p>
+    <p style="font-size: 14px; color: #4B5563; margin-bottom: 6px;"><strong>Amount:</strong> ₦{{ amount }}</p>
+    <p style="font-size: 14px; color: #4B5563; margin-bottom: 0;"><strong>Status:</strong> Pending Payment</p>
+  </div>
+
+  <!-- CTA Button -->
+  <div class="cta-container">
+    <a href="{{ order_url }}" class="cta-button" target="_blank">View Order</a>
+  </div>
+{% endblock %}
