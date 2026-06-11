@@ -210,11 +210,27 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
-# Monnify Configuration
+# ──────────────────────────────────────────────────────────
+# Payment Gateway Configuration
+# ──────────────────────────────────────────────────────────
+
+# Monnify
 MONNIFY_API_KEY = os.getenv('MONNIFY_API_KEY', 'pk_test_placeholder')
 MONNIFY_SECRET_KEY = os.getenv('MONNIFY_SECRET_KEY', 'sk_test_placeholder')
 MONNIFY_CONTRACT_CODE = os.getenv('MONNIFY_CONTRACT_CODE', 'contract_placeholder')
 MONNIFY_BASE_URL = os.getenv('MONNIFY_BASE_URL', 'https://sandbox.monnify.com')
+
+# OPay
+OPAY_MERCHANT_ID = os.getenv('OPAY_MERCHANT_ID', '')
+OPAY_PUBLIC_KEY = os.getenv('OPAY_PUBLIC_KEY', '')
+OPAY_SECRET_KEY = os.getenv('OPAY_SECRET_KEY', '')
+OPAY_BASE_URL = os.getenv('OPAY_BASE_URL', 'https://sandboxapi.opaycheckout.com')
+
+# Frontend base URL (used for callback/receipt URLs)
+FRONTEND_BASE_URL = os.getenv('FRONTEND_BASE_URL', 'http://localhost:5173')
+
+# Manual payment bank account details shown to customers
+MANUAL_PAYMENT_ACCOUNT = os.getenv('MANUAL_PAYMENT_ACCOUNT', '8035932192 Aminu Rabiu Opay')
 
 # Email Configuration
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
@@ -273,3 +289,9 @@ if not DEBUG:
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = 'DENY'
+
+# Central Software Branding Configuration (Phase 2)
+SOFTWARE_NAME = os.getenv('SOFTWARE_NAME', 'Sharp Shop')
+SOFTWARE_LOGO = os.path.join(BASE_DIR, 'media', 'sharpshop_logo.png')
+SOFTWARE_WEBSITE = os.getenv('SOFTWARE_WEBSITE', 'https://sharpshop.com')
+SOFTWARE_SUPPORT_EMAIL = os.getenv('SOFTWARE_SUPPORT_EMAIL', 'support@sharpshop.com')

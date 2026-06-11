@@ -226,7 +226,7 @@ class SMSService:
 
     @classmethod
     def send_order_created_sms(cls, user_name: str, phone_number: str, order_number: str) -> bool:
-        body = f"Sharp Shop:\nOrder {order_number} created successfully. We'll notify you when it ships."
+        body = f"Sharp Shop:\nOrder {order_number} created successfully. We will notify you of any updates."
         return cls.send_sms(phone_number, body)
 
     @classmethod
@@ -253,9 +253,10 @@ class SMSService:
     def send_order_status_sms(cls, phone_number: str, order_number: str, status: str) -> bool:
         status_messages = {
             'Confirmed': f"Sharp Shop:\nOrder {order_number} has been confirmed.",
-            'Shipped': f"Sharp Shop:\nOrder {order_number} has been shipped and is on its way!",
+            'Collected': f"Sharp Shop:\nOrder {order_number} has been collected.",
             'Delivered': f"Sharp Shop:\nOrder {order_number} has been delivered. Enjoy!",
-            'Cancelled': f"Sharp Shop:\nOrder {order_number} has been cancelled. Contact support for help.",
+            'Cancelled': f"Sharp Shop:\nOrder {order_number} has been cancelled.",
+            'Rejected': f"Sharp Shop:\nOrder {order_number} has been rejected.",
         }
         body = status_messages.get(status, f"Sharp Shop:\nOrder {order_number} status updated to: {status}.")
         return cls.send_sms(phone_number, body)

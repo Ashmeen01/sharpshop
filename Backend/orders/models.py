@@ -7,9 +7,10 @@ class Order(models.Model):
     STATUS_CHOICES = (
         ('Pending', 'Pending'),
         ('Confirmed', 'Confirmed'),
-        ('Shipped', 'Shipped'),
+        ('Collected', 'Collected'),
         ('Delivered', 'Delivered'),
         ('Cancelled', 'Cancelled'),
+        ('Rejected', 'Rejected'),
     )
     
     vendor = models.ForeignKey(Vendor, on_delete=models.deletion.CASCADE, related_name='orders')

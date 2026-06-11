@@ -138,7 +138,7 @@ export default function SignIn() {
               <div className="w-full max-w-[360px] space-y-8 animate-in fade-in slide-in-from-right-4 duration-700">
                 <div className="space-y-1">
                   <Link to="/" className="inline-flex items-center gap-1.5 text-xs text-primary font-medium hover:underline mb-2">
-                    <ArrowLeft className="h-3 w-3" /> BACK TO HOME
+                    <ArrowLeft className="h-3 w-3" /> Back to home
                   </Link>
                   <h2 className="text-2xl font-medium tracking-tight text-foreground">Sign In</h2>
                   <p className="text-muted-foreground text-xs font-medium">Please enter your credentials.</p>
@@ -148,7 +148,7 @@ export default function SignIn() {
                   <CardContent className="p-0">
                     <form onSubmit={handleSubmit} className="space-y-4">
                       <div className="space-y-1.5">
-                        <Label htmlFor="email" className="text-[11px] font-medium uppercase text-muted-foreground ml-1">Email Address</Label>
+                        <Label htmlFor="email" className="text-[11px] font-medium text-muted-foreground ml-1">Email Address</Label>
                         <div className="relative group">
                           <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                           <Input 
@@ -163,7 +163,7 @@ export default function SignIn() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="password" className="text-[11px] font-medium uppercase text-muted-foreground ml-1">Password</Label>
+                        <Label htmlFor="password" className="text-[11px] font-medium text-muted-foreground ml-1">Password</Label>
                         <div className="relative group">
                           <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                           <Input 
@@ -185,8 +185,8 @@ export default function SignIn() {
                           </Button>
                         </div>
                         <div className="flex justify-end pr-1 pt-0.5">
-                          <Link to="/forgot-password" className="text-[11px] font-medium text-primary hover:text-primary/70 transition-colors uppercase">
-                            Forgot Password? / Recovery
+                          <Link to="/forgot-password" className="text-[11px] font-medium text-primary hover:text-primary/70 transition-colors">
+                            Forgot password? / Recovery
                           </Link>
                         </div>
                       </div>
@@ -197,14 +197,14 @@ export default function SignIn() {
                             <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
                             Verifying...
                           </div>
-                        ) : 'ACCESS ACCOUNT'}
+                        ) : 'Access account'}
                       </Button>
                     </form>
 
                     <div className="mt-6 text-center border-t border-dashed border-muted-foreground/20 pt-4">
                       <p className="text-xs text-muted-foreground font-medium">
-                        NO ACCOUNT?{' '}
-                        <Link to={returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : "/signup"} className="text-primary font-medium hover:underline ml-1 uppercase tracking-tighter">
+                        No account?{' '}
+                        <Link to={returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : "/signup"} className="text-primary font-medium hover:underline ml-1 tracking-tighter">
                           Create one now
                         </Link>
                       </p>

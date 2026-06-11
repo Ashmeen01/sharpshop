@@ -7,6 +7,7 @@ export interface User {
   is_staff: boolean;
   is_vendor: boolean;
   role?: string;
+  vendor_logo?: string;
 }
 
 export interface AuthContextType {

@@ -339,6 +339,15 @@ def setup_shop(request):
             address=data.get('address', vendor.address),
             description=data.get('description', '')
         )
+
+        # Update store/vendor branding fields
+        for field in ['store_name', 'store_phone', 'store_email', 'store_address', 'store_website', 'store_tagline']:
+            if field in data:
+                setattr(shop, field, data[field])
+        if 'store_logo' in request.FILES:
+            shop.store_logo = request.FILES['store_logo']
+        shop.save()
+
         return Response({'message': 'Shop created successfully!', 'shop_id': shop.id, 'slug': shop.slug})
 
     elif request.method in ['PUT', 'PATCH']:
@@ -347,7 +356,8 @@ def setup_shop(request):
         
         shop = vendor.shop
         data = request.data
-        for field in ['shop_name', 'phone', 'email', 'address', 'whatsapp_number', 'description', 'is_active']:
+        for field in ['shop_name', 'phone', 'email', 'address', 'whatsapp_number', 'description', 'is_active',
+                      'store_name', 'store_phone', 'store_email', 'store_address', 'store_website', 'store_tagline']:
             if field in data:
                 value = data[field]
                 if field == 'is_active' and isinstance(value, str):
@@ -356,6 +366,8 @@ def setup_shop(request):
         
         if 'logo' in request.FILES:
             shop.logo = request.FILES['logo']
+        if 'store_logo' in request.FILES:
+            shop.store_logo = request.FILES['store_logo']
             
         shop.save()
 
@@ -513,7 +525,14 @@ def get_shop_details(request, slug):
             'subscription_type': shop.vendor.subscription_type,
             'rating': 5.0,
             'review_count': 0,
-            'products': product_list
+            'products': product_list,
+            'store_name': shop.store_name or shop.shop_name,
+            'store_logo': request.build_absolute_uri(shop.store_logo.url) if shop.store_logo else (request.build_absolute_uri(shop.logo.url) if shop.logo else None),
+            'store_phone': shop.store_phone or shop.phone,
+            'store_email': shop.store_email or shop.email,
+            'store_address': shop.store_address or shop.address,
+            'store_website': shop.store_website or '',
+            'store_tagline': shop.store_tagline or '',
         })
     except VendorShop.DoesNotExist:
         return Response({'error': 'Shop not found or inactive'}, status=404)
@@ -804,9 +823,9 @@ def vendor_analytics(request):
     week_start = today_start - timedelta(days=today_start.weekday())
     month_start = today_start.replace(day=1)
     
-    # 1. Revenue queries (confirmed, shipped, delivered orders + confirmed, paid, part-payment sales)
+    # 1. Revenue queries (confirmed, collected, delivered orders + confirmed, paid, part-payment sales)
     online_orders = Order.objects.filter(vendor=vendor)
-    online_revenue_orders = online_orders.exclude(status='Cancelled')
+    online_revenue_orders = online_orders.exclude(status__in=['Cancelled', 'Rejected'])
     
     shop_sales = Sale.objects.filter(vendor=vendor)
     shop_revenue_sales = shop_sales.exclude(status='Cancelled')
@@ -852,7 +871,7 @@ def vendor_analytics(request):
     cr_total = (online_ord_total / visitors_total * 100) if visitors_total > 0 else 0.0
     
     # 5. Best selling products (Top 5 by Quantity)
-    top_ecommerce_qty = OrderItem.objects.filter(order__vendor=vendor).exclude(order__status='Cancelled') \
+    top_ecommerce_qty = OrderItem.objects.filter(order__vendor=vendor).exclude(order__status__in=['Cancelled', 'Rejected']) \
         .values('product__name') \
         .annotate(qty_sold=Sum('quantity'), revenue=Sum(F('quantity') * F('price'))) \
         .order_by('-qty_sold')[:5]
@@ -882,7 +901,7 @@ def vendor_analytics(request):
     best_sellers_qty = sorted(best_sellers_qty, key=lambda x: x['qty'], reverse=True)[:5]
     
     # Best selling products (Top 5 by Revenue)
-    top_ecommerce_rev = OrderItem.objects.filter(order__vendor=vendor).exclude(order__status='Cancelled') \
+    top_ecommerce_rev = OrderItem.objects.filter(order__vendor=vendor).exclude(order__status__in=['Cancelled', 'Rejected']) \
         .values('product__name') \
         .annotate(qty_sold=Sum('quantity'), revenue=Sum(F('quantity') * F('price'))) \
         .order_by('-revenue')[:5]

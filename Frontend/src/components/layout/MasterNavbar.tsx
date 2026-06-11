@@ -127,6 +127,13 @@ export function MasterNavbar() {
                     <DropdownMenuTrigger asChild>
                       <div className="flex items-center gap-2 cursor-pointer group px-2 py-1 rounded-full hover:bg-white/10 transition-all">
                         <Avatar className="h-9 w-9 border border-white/20 shadow-sm transition-transform group-hover:scale-105">
+                          {user.is_vendor && user.vendor_logo && (
+                            <img 
+                              src={user.vendor_logo} 
+                              alt="Vendor Logo" 
+                              className="w-full h-full object-cover"
+                            />
+                          )}
                           <AvatarFallback className="bg-primary text-primary-foreground font-medium text-sm">
                             {getUserInitials(user.full_name)}
                           </AvatarFallback>
@@ -229,6 +236,13 @@ export function MasterNavbar() {
                       <div className="p-6 bg-slate-50 dark:bg-slate-900/50 border-b border-border/50">
                         <div className="flex items-center gap-4 mb-4">
                           <Avatar className="h-14 w-14 border-2 border-white shadow-md">
+                            {user.is_vendor && user.vendor_logo && (
+                              <img 
+                                src={user.vendor_logo} 
+                                alt="Vendor Logo" 
+                                className="w-full h-full object-cover"
+                              />
+                            )}
                             <AvatarFallback className="bg-primary text-primary-foreground font-medium text-xl">
                               {getUserInitials(user.full_name)}
                             </AvatarFallback>

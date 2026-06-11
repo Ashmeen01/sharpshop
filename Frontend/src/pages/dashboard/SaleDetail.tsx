@@ -49,6 +49,7 @@ interface Payment {
   payment_method: string;
   created_at: string;
   date_formatted: string;
+  staff_name?: string;
 }
 
 interface Sale {
@@ -62,6 +63,8 @@ interface Sale {
   created_at: string;
   store_name: string;
   staff_name: string;
+  discount?: string;
+  account_type_name?: string;
   items: SaleItem[];
   payments: Payment[];
 }
@@ -133,7 +136,7 @@ export default function SaleDetail() {
   const handlePrintInvoice = async () => {
     try {
       const token = sessionStorage.getItem('access_token');
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/customers/sales/${id}/receipt//`, {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/customers/sales/${id}/receipt/`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`

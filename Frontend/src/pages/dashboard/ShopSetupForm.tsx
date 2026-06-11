@@ -15,6 +15,8 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
     const [address, setAddress] = useState('');
     const [description, setDescription] = useState('');
     const [logo, setLogo] = useState<File | null>(null);
+    const [storeTagline, setStoreTagline] = useState('');
+    const [storeWebsite, setStoreWebsite] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
@@ -31,6 +33,15 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
             formData.append('address', address);
             formData.append('description', description);
             if (logo) formData.append('logo', logo);
+
+            // Append new store settings fields
+            formData.append('store_name', shopName);
+            formData.append('store_phone', phone);
+            formData.append('store_email', email);
+            formData.append('store_address', address);
+            formData.append('store_tagline', storeTagline);
+            formData.append('store_website', storeWebsite);
+            if (logo) formData.append('store_logo', logo); // Use logo as default store logo
 
             await apiCall('/vendors/shop/create/', 'POST', formData);
             onUpdate(); // Reload to enter unlocked dashboard mode!
@@ -105,6 +116,27 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
                                 onChange={(e) => setLogo(e.target.files?.[0] || null)} 
                                 className="bg-background cursor-pointer"
                             />
+                        </div>
+
+                        <div className="grid md:grid-cols-2 gap-6">
+                            <div className="space-y-2">
+                                <Label className="text-xs uppercase font-medium text-muted-foreground ml-1">Store Tagline <span className="font-normal text-[10px] lowercase text-muted-foreground">(Optional)</span></Label>
+                                <Input 
+                                    placeholder="e.g. Your one-stop shop for phones" 
+                                    value={storeTagline} 
+                                    onChange={(e) => setStoreTagline(e.target.value)} 
+                                    className="bg-background"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-xs uppercase font-medium text-muted-foreground ml-1">Store Website <span className="font-normal text-[10px] lowercase text-muted-foreground">(Optional)</span></Label>
+                                <Input 
+                                    placeholder="e.g. https://sharpshop.ng/styles" 
+                                    value={storeWebsite} 
+                                    onChange={(e) => setStoreWebsite(e.target.value)} 
+                                    className="bg-background"
+                                />
+                            </div>
                         </div>
 
                         <div className="space-y-2">

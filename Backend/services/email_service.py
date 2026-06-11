@@ -204,14 +204,15 @@ class EmailService:
     def send_order_status_email(cls, user_name, email, order_number, status, details=None):
         """
         Sends an order status update email when an order transitions to a new status.
-        status: One of 'Confirmed', 'Shipped', 'Delivered', 'Cancelled', or any custom status.
+        status: One of 'Confirmed', 'Collected', 'Delivered', 'Cancelled', 'Rejected', or any custom status.
         details: optional message to include (e.g. tracking number)
         """
         subject_map = {
             'Confirmed': f'Order Confirmed – {order_number}',
-            'Shipped': f'Your Order Has Shipped – {order_number}',
+            'Collected': f'Order Collected – {order_number}',
             'Delivered': f'Order Delivered – {order_number}',
             'Cancelled': f'Order Cancelled – {order_number}',
+            'Rejected': f'Order Rejected – {order_number}',
         }
         subject = subject_map.get(status, f'Order Status Update – {order_number}')
         context = {

@@ -35,7 +35,8 @@ export default function Checkout() {
         ...prev,
         firstName: names[0] || '',
         lastName: names.slice(1).join(' ') || '',
-        email: user.email || ''
+        email: user.email || '',
+        phone: user.phone_number || ''
       }));
     }
   }, [user, loading, navigate, formData.firstName]);

@@ -539,6 +539,14 @@ def most_sold_items_pdf(request):
 
     from .models import MostSoldItemDaily
     from django.db.models import Sum
+    from reports.pdf_branding import (
+        get_vendor_branding, build_pdf_header, NumberedCanvas, format_price,
+        BRAND_PRIMARY, TEXT_MUTED, BORDER_COLOR, LIGHT_BG
+    )
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib import colors as rl_colors
+    from reportlab.lib.units import mm
+    from reportlab.lib.styles import ParagraphStyle
 
     # Query all records grouped by date
     all_records = MostSoldItemDaily.objects.filter(vendor=vendor).order_by('-sale_date', '-quantity_sold')
@@ -546,7 +554,7 @@ def most_sold_items_pdf(request):
     if not all_records.exists():
         return Response({'error': 'No sales records found to generate report.'}, status=404)
 
-    store_name, store_address, store_phone, logo_path = _get_vendor_branding(vendor)
+    store_name, store_address, store_phone, store_email, logo_path, store_website, store_tagline = get_vendor_branding(vendor)
     
     buffer = io.BytesIO()
     page_w, page_h = A4
@@ -560,21 +568,24 @@ def most_sold_items_pdf(request):
         rightMargin=R_MARGIN,
         topMargin=8 * mm,
         bottomMargin=32 * mm,
+        title="Report_Most_Sold_Items"
     )
+    doc.store_name = store_name
+    doc.store_phone = store_phone
 
     elements = []
-    _build_pdf_header(elements, store_name, store_address, store_phone, logo_path, available_w)
+    build_pdf_header(elements, store_name, store_address, store_phone, store_email, logo_path, available_w)
 
     nigeria_tz = pytz.timezone('Africa/Lagos')
     now_str = timezone.now().astimezone(nigeria_tz).strftime('%d-%b-%Y %I:%M %p')
 
     elements.append(Paragraph(
         "MOST SOLD ITEMS REPORT",
-        ParagraphStyle('Title', fontName='Helvetica-Bold', fontSize=14, alignment=1, spaceAfter=2*mm)
+        ParagraphStyle('Title', fontName='Helvetica-Bold', fontSize=14, alignment=1, spaceAfter=2*mm, textColor=BRAND_PRIMARY)
     ))
     elements.append(Paragraph(
         f"Generated At: {now_str}",
-        ParagraphStyle('Sub', fontName='Helvetica', fontSize=10, alignment=1, spaceAfter=6*mm, textColor=rl_colors.HexColor('#475569'))
+        ParagraphStyle('Sub', fontName='Helvetica', fontSize=10, alignment=1, spaceAfter=6*mm, textColor=TEXT_MUTED)
     ))
 
     # Table styles
@@ -606,11 +617,11 @@ def most_sold_items_pdf(request):
         
         nonlocal g_qty, g_cost, g_sell, g_margin
 
-        # Date Header - BIG, RED, ITALIC
+        # Date Header - Slate styled
         elements.append(Paragraph(
             f"<i><b>SOLD ON — {date_val.strftime('%d %B %Y').upper()}</b></i>",
-            ParagraphStyle('DateHdr', fontName='Helvetica-BoldOblique', fontSize=18, 
-                           textColor=rl_colors.red, alignment=0, spaceBefore=8*mm, spaceAfter=4*mm)
+            ParagraphStyle('DateHdr', fontName='Helvetica-Bold', fontSize=12, 
+                           textColor=BRAND_PRIMARY, alignment=0, spaceBefore=8*mm, spaceAfter=4*mm)
         ))
         
         table_data = [[
@@ -638,10 +649,10 @@ def most_sold_items_pdf(request):
                 Paragraph(str(i), tc),
                 Paragraph(escape(rec.item.name if rec.item else 'No Item'), tl),
                 Paragraph(f"{qty:g}", tc),
-                Paragraph(f"{cost:,.2f}", tr),
-                Paragraph(f"{sell:,.2f}", tr),
-                Paragraph(f"{float(rec.total_discount):,.2f}", tr),
-                Paragraph(f"{margin:,.2f}", tr),
+                Paragraph(format_price(cost), tr),
+                Paragraph(format_price(sell), tr),
+                Paragraph(format_price(rec.total_discount), tr),
+                Paragraph(format_price(margin), tr),
                 Paragraph(last_sale_str, tc),
             ])
         
@@ -655,21 +666,20 @@ def most_sold_items_pdf(request):
         table_data.append([''] * 8)
         
         # Day Totals (Summary Row)
-        
         table_data.append([
             Paragraph('TOTAL FOR DAY', ts_left), '', Paragraph(f"{d_qty:g}", ts_left),
-            Paragraph(f"{d_cost:,.2f}", tr_bold), Paragraph(f"{d_sell:,.2f}", tr_bold),
-            Paragraph('', ts_left), Paragraph(f"{d_margin:,.2f}", tr_bold), Paragraph('', ts_left)
+            Paragraph(format_price(d_cost), tr_bold), Paragraph(format_price(d_sell), tr_bold),
+            Paragraph('', ts_left), Paragraph(format_price(d_margin), tr_bold), Paragraph('', ts_left)
         ])
             
         tbl = Table(table_data, colWidths=col_widths, repeatRows=1)
         tbl.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), _BRAND_COLOR),
+            ('BACKGROUND', (0, 0), (-1, 0), BRAND_PRIMARY),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('GRID', (0, 0), (-1, -1), 0.5, rl_colors.black),
+            ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
             ('GRID', (0, -2), (-1, -2), 0, rl_colors.white),
             ('LINEBELOW', (0, -2), (-1, -2), 0, rl_colors.white),
-            ('BACKGROUND', (0, -1), (-1, -1), rl_colors.HexColor('#F1F5F9')), 
+            ('BACKGROUND', (0, -1), (-1, -1), LIGHT_BG), 
             ('SPAN', (0, -1), (1, -1)),
             ('TOPPADDING', (0, -1), (-1, -1), 5),
             ('BOTTOMPADDING', (0, -1), (-1, -1), 5),
@@ -692,43 +702,27 @@ def most_sold_items_pdf(request):
     # --- FINAL GRAND SUMMARY ---
     elements.append(Spacer(1, 10*mm))
     elements.append(Paragraph("GRAND SUMMARY (ALL DATES)", 
-                              ParagraphStyle('GrandTitle', fontName='Helvetica-Bold', fontSize=12, alignment=1, spaceAfter=4*mm)))
+                              ParagraphStyle('GrandTitle', fontName='Helvetica-Bold', fontSize=12, alignment=1, spaceAfter=4*mm, textColor=BRAND_PRIMARY)))
     
     gs_data = [
         [Paragraph("DESCRIPTION", th), Paragraph("TOTAL VALUE", th)],
         [Paragraph("TOTAL ITEMS SOLD (QTY)", ts_left), Paragraph(f"{g_qty:g}", tr_bold)],
-        [Paragraph("TOTAL COST VALUE", ts_left), Paragraph(f"{g_cost:,.2f}", tr_bold)],
-        [Paragraph("TOTAL SALES REVENUE", ts_left), Paragraph(f"{g_sell:,.2f}", tr_bold)],
-        [Paragraph("TOTAL ESTIMATED MARGIN", ts_left), Paragraph(f"{g_margin:,.2f}", tr_bold)],
+        [Paragraph("TOTAL COST VALUE", ts_left), Paragraph(format_price(g_cost), tr_bold)],
+        [Paragraph("TOTAL SALES REVENUE", ts_left), Paragraph(format_price(g_sell), tr_bold)],
+        [Paragraph("TOTAL ESTIMATED MARGIN", ts_left), Paragraph(format_price(g_margin), tr_bold)],
     ]
     gs_tbl = Table(gs_data, colWidths=[available_w*0.6, available_w*0.4])
     gs_tbl.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), _BRAND_COLOR),
-        ('GRID', (0, 0), (-1, -1), 0.5, rl_colors.black),
+        ('BACKGROUND', (0, 0), (-1, 0), BRAND_PRIMARY),
+        ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('TOPPADDING', (0, 0), (-1, -1), 8),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-        ('BACKGROUND', (0, 1), (-1, -1), rl_colors.HexColor('#F8FAFC')),
+        ('BACKGROUND', (0, 1), (-1, -1), LIGHT_BG),
     ]))
     elements.append(gs_tbl)
 
-    # Footer
-    def _on_page(canvas, doc):
-        canvas.saveState()
-        canvas.setTitle("Most Sold Item")
-        canvas.setFillColor(_BRAND_COLOR)
-        canvas.rect(0, 0, page_w, 30, stroke=0, fill=1)
-        canvas.setFillColor(rl_colors.white)
-        canvas.setFont('Helvetica-Bold', 7)
-        footer_text = f"{store_name.upper()}  |  {store_address}  |  {store_phone}"
-        canvas.drawString(L_MARGIN, 16, footer_text)
-        canvas.setFont('Helvetica', 7)
-        canvas.drawString(L_MARGIN, 7, "Developed by Kymetra Innovations phone 08035932192")
-        canvas.setFont('Helvetica-Bold', 7.5)
-        canvas.drawRightString(page_w - R_MARGIN, 12, f"Page {doc.page}")
-        canvas.restoreState()
-
-    doc.build(elements, onFirstPage=_on_page, onLaterPages=_on_page)
+    doc.build(elements, canvasmaker=NumberedCanvas)
     buffer.seek(0)
     return FileResponse(buffer, as_attachment=False, filename=f"Most_Sold_Items_{vendor.business_name}.pdf")
 
@@ -1172,94 +1166,74 @@ def item_ledger_pdf(request, item_id):
         item = get_object_or_404(Item, id=item_id, vendor=vendor)
         movements = InventoryMovement.objects.filter(item=item).order_by('created_at')
 
+        from reports.pdf_branding import (
+            get_vendor_branding, build_pdf_header, NumberedCanvas, format_price,
+            BRAND_PRIMARY, TEXT_MUTED, BORDER_COLOR, LIGHT_BG, TEXT_DARK
+        )
+
+        store_name, store_address, store_phone, store_email, logo_path, store_website, store_tagline = get_vendor_branding(vendor)
+
         # Prepare PDF buffer
         buffer = io.BytesIO()
-        doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=10*mm, leftMargin=10*mm, topMargin=10*mm, bottomMargin=20*mm)
+        page_w, page_h = A4
+        L_MARGIN = R_MARGIN = 12 * mm
+        available_w = page_w - L_MARGIN - R_MARGIN
+
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            rightMargin=R_MARGIN,
+            leftMargin=L_MARGIN,
+            topMargin=8 * mm,
+            bottomMargin=32 * mm,
+            title="Report_Stock_Count"
+        )
+        doc.store_name = store_name
+        doc.store_phone = store_phone
+        
         elements = []
-        styles = getSampleStyleSheet()
         
-        # Custom Styles
-        title_style = ParagraphStyle(
-            'TitleStyle',
-            parent=styles['Normal'],
-            alignment=1,
-            fontSize=11,
-            fontName='Helvetica',
-            textColor=colors.HexColor('#1e293b'),
-            spaceAfter=4,
-        )
-        subtitle_style = ParagraphStyle(
-            'SubtitleStyle',
-            parent=styles['Normal'],
-            alignment=1,
-            fontSize=8,
-            textColor=colors.HexColor('#94a3b8'),
-            spaceAfter=2,
-        )
-        header_info_style = ParagraphStyle(
-            'HeaderInfo',
-            parent=styles['Normal'],
-            fontSize=8,
-            leading=12,
-            textColor=colors.HexColor('#475569'),
-        )
-        company_name_style = ParagraphStyle(
-            'CompanyName',
-            parent=styles['Normal'],
-            fontSize=13,
-            fontName='Helvetica-Bold',
-            textColor=colors.HexColor('#0f172a'),
-        )
-
-        # Header with Logo
-        shop = getattr(vendor, 'shop', None)
-        
-        logo_path = None
-        if shop and shop.logo:
-            try:
-                logo_path = shop.logo.path
-            except Exception:
-                pass
-
-        logo_img = None
-        if logo_path:
-            try:
-                from reportlab.platypus import Image as RLImage
-                logo_img = RLImage(logo_path, 30*mm, 30*mm)
-            except Exception:
-                logo_img = Paragraph("", styles['Normal'])
-        else:
-            logo_img = Paragraph("", styles['Normal'])
-
-        business_info = [
-            Paragraph((vendor.business_name or "SharpShop").upper(), company_name_style),
-            Paragraph(shop.address if shop else (vendor.address or "N/A"), header_info_style),
-            Paragraph(f"Tel: {shop.phone if shop else (vendor.phone or 'N/A')}", header_info_style),
-        ]
-        
-        for p in business_info:
-            elements.append(p)
-        
-        elements.append(Spacer(1, 5*mm))
-        elements.append(Table([[None]], colWidths=[190*mm], rowHeights=[0.5*mm], style=[('LINEBELOW', (0,0), (-1,-1), 1, colors.black)]))
-        elements.append(Spacer(1, 10*mm))
+        # Header
+        build_pdf_header(elements, store_name, store_address, store_phone, store_email, logo_path, available_w)
 
         # Title
-        elements.append(Paragraph(f"{item.name} Ledger", title_style))
-        elements.append(Paragraph(f"As at {now_nigeria.strftime('%d %b %Y, %I:%M %p')}", subtitle_style))
-        elements.append(Spacer(1, 6*mm))
+        elements.append(Paragraph(
+            f"{item.name.upper()} LEDGER",
+            ParagraphStyle('Title', fontName='Helvetica-Bold', fontSize=14, alignment=1, spaceAfter=2*mm, textColor=BRAND_PRIMARY)
+        ))
+        elements.append(Paragraph(
+            f"As at {now_nigeria.strftime('%d-%b-%Y %I:%M %p')}",
+            ParagraphStyle('Sub', fontName='Helvetica', fontSize=10, alignment=1, spaceAfter=6*mm, textColor=TEXT_MUTED)
+        ))
 
-        # Table Data
-        table_header = ['SN', 'Inflow', 'Outflow', 'Qty Left', 'Ref. No', 'Description', 'Date', 'Staff']
+        # Table Styles
+        th = ParagraphStyle('TH', fontName='Helvetica-Bold', fontSize=8, alignment=1, textColor=rl_colors.white)
+        tc = ParagraphStyle('TC', fontName='Helvetica', fontSize=8.5, alignment=1, textColor=TEXT_DARK)
+        tl = ParagraphStyle('TL', fontName='Helvetica', fontSize=8.5, alignment=0, textColor=TEXT_DARK)
+        tr = ParagraphStyle('TR', fontName='Helvetica', fontSize=8.5, alignment=2, textColor=TEXT_DARK)
+
+        table_header = [
+            Paragraph('SN', th),
+            Paragraph('Inflow', th),
+            Paragraph('Outflow', th),
+            Paragraph('Qty Left', th),
+            Paragraph('Ref. No', th),
+            Paragraph('Description', th),
+            Paragraph('Date', th),
+            Paragraph('Staff', th)
+        ]
         data = [table_header]
         
-        running_balance = 0
+        running_balance = 0.0
         if not movements.exists():
-            data.append(["-", "-", "-", "-", "-", "No transaction history found", "-", "-"])
+            data.append([
+                Paragraph("-", tc), Paragraph("-", tc), Paragraph("-", tc), Paragraph("-", tc),
+                Paragraph("-", tc), Paragraph("No transaction history found", tc), Paragraph("-", tc), Paragraph("-", tc)
+            ])
         
         for idx, m in enumerate(movements):
-            inflow = float(m.quantity_in) if m.quantity_in > 0 else 0
-            outflow = float(m.quantity_out) if m.quantity_out > 0 else 0
+            inflow = float(m.quantity_in) if m.quantity_in > 0 else 0.0
+            outflow = float(m.quantity_out) if m.quantity_out > 0 else 0.0
             running_balance += (inflow - outflow)
             
             desc = m.notes or ""
@@ -1277,7 +1251,7 @@ def item_ledger_pdf(request, item_id):
                 if m.notes and "from" in m.notes.lower():
                     desc = m.notes
                 else:
-                    desc = f"Purchase Inflow {m.notes}"
+                    desc = f"Purchase Inflow {m.notes or ''}"
             elif m.movement_type == 'void' or m.movement_type == 'return':
                 try:
                     sale_id = ref_no.split('-')[-1]
@@ -1287,51 +1261,34 @@ def item_ledger_pdf(request, item_id):
                 except Exception:
                     desc = "Sales Cancellation"
             elif m.movement_type == 'adjustment':
-                desc = f"Stock Adjustment: {m.notes}"
+                desc = f"Stock Adjustment: {m.notes or ''}"
             elif m.movement_type == 'production':
-                desc = f"Production Inflow {m.notes}"
+                desc = f"Production Inflow {m.notes or ''}"
 
             data.append([
-                idx + 1,
-                f"{inflow:,.2f}" if inflow > 0 else "-",
-                f"{outflow:,.2f}" if outflow > 0 else "-",
-                f"{running_balance:,.2f}",
-                ref_no,
-                Paragraph(desc or "-", styles['Normal']),
-                m.created_at.astimezone(nigeria_tz).strftime('%d-%b-%y'),
-                m.created_by.get_full_name() if m.created_by else "System"
+                Paragraph(str(idx + 1), tc),
+                Paragraph(f"{inflow:,.2f}" if inflow > 0 else "-", tr),
+                Paragraph(f"{outflow:,.2f}" if outflow > 0 else "-", tr),
+                Paragraph(f"{running_balance:,.2f}", tr),
+                Paragraph(ref_no or "-", tc),
+                Paragraph(escape(desc) or "-", tl),
+                Paragraph(m.created_at.astimezone(nigeria_tz).strftime('%d-%b-%y'), tc),
+                Paragraph(m.created_by.get_full_name() if m.created_by else "System", tc)
             ])
 
         # Table Styling
-        col_widths = [10*mm, 20*mm, 20*mm, 22*mm, 25*mm, 48*mm, 20*mm, 25*mm]
+        col_widths = [10*mm, 20*mm, 20*mm, 20*mm, 23*mm, 48*mm, 20*mm, 25*mm]
         t = Table(data, colWidths=col_widths, repeatRows=1)
         t.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.white),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
-            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('ALIGN', (1, 0), (3, -1), 'CENTER'),
-            ('ALIGN', (6, 0), (6, -1), 'CENTER'),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, -1), 8),
-            ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
-            ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
+            ('BACKGROUND', (0, 0), (-1, 0), BRAND_PRIMARY),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('ALIGN', (4, 0), (4, -1), 'CENTER'),
-            ('ALIGN', (0, 0), (0, -1), 'CENTER'),
+            ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
         ]))
         elements.append(t)
 
-        # Page Number Footer
-        def on_page(canvas, doc):
-            canvas.saveState()
-            canvas.setTitle(f"{item.name} Ledger Report")
-            canvas.setFont('Helvetica', 8)
-            page_num = canvas.getPageNumber()
-            footer_text = f"Kymetra Innovations  {now_nigeria.strftime('%d-%b-%Y')}  Page {page_num}"
-            canvas.drawRightString(200*mm, 10*mm, footer_text)
-            canvas.restoreState()
-
-        doc.build(elements, onFirstPage=on_page, onLaterPages=on_page)
+        doc.build(elements, canvasmaker=NumberedCanvas)
         
         pdf_bytes = buffer.getvalue()
         buffer.close()
@@ -1363,11 +1320,17 @@ def export_inventory_report(request):
 
         from suppliers.models import PurchaseItem
         from production.models import Production
+        from reports.pdf_branding import (
+            get_vendor_branding, build_pdf_header, NumberedCanvas, format_price,
+            BRAND_PRIMARY, TEXT_MUTED, BORDER_COLOR, LIGHT_BG, TEXT_DARK
+        )
         
         buffer = io.BytesIO()
         page_w, page_h = A4
         L_MARGIN = R_MARGIN = 12 * mm
         available_w = page_w - L_MARGIN - R_MARGIN
+
+        store_name, store_address, store_phone, store_email, logo_path, store_website, store_tagline = get_vendor_branding(vendor)
 
         doc = SimpleDocTemplate(
             buffer,
@@ -1376,30 +1339,32 @@ def export_inventory_report(request):
             rightMargin=R_MARGIN,
             topMargin=8 * mm,
             bottomMargin=32 * mm,
+            title="Report_Inventory_Valuation"
         )
+        doc.store_name = store_name
+        doc.store_phone = store_phone
 
         elements = []
-        store_name, store_address, store_phone, logo_path = _get_vendor_branding(vendor)
-        _build_pdf_header(elements, store_name, store_address, store_phone, logo_path, available_w)
+        build_pdf_header(elements, store_name, store_address, store_phone, store_email, logo_path, available_w)
 
         # Title
         elements.append(Paragraph(
             "GENERAL INVENTORY REPORT",
-            ParagraphStyle('Title', fontName='Helvetica-Bold', fontSize=14, alignment=1, spaceAfter=2*mm)
+            ParagraphStyle('Title', fontName='Helvetica-Bold', fontSize=14, alignment=1, spaceAfter=2*mm, textColor=BRAND_PRIMARY)
         ))
         
         nigeria_tz = pytz.timezone('Africa/Lagos')
         now_str = timezone.now().astimezone(nigeria_tz).strftime('%d-%b-%Y %I:%M %p')
         elements.append(Paragraph(
             f"As of: {now_str}",
-            ParagraphStyle('Sub', fontName='Helvetica', fontSize=10, alignment=1, spaceAfter=6*mm, textColor=rl_colors.HexColor('#475569'))
+            ParagraphStyle('Sub', fontName='Helvetica', fontSize=10, alignment=1, spaceAfter=6*mm, textColor=TEXT_MUTED)
         ))
 
         # Table Styles
         th = ParagraphStyle('TH', fontName='Helvetica-Bold', fontSize=8.5, alignment=1, textColor=rl_colors.white)
-        tc = ParagraphStyle('TC', fontName='Helvetica', fontSize=10, alignment=1)
-        tl = ParagraphStyle('TL', fontName='Helvetica', fontSize=10, alignment=0)
-        tr = ParagraphStyle('TR', fontName='Helvetica', fontSize=10, alignment=0)
+        tc = ParagraphStyle('TC', fontName='Helvetica', fontSize=9, alignment=1, textColor=TEXT_DARK)
+        tl = ParagraphStyle('TL', fontName='Helvetica', fontSize=9, alignment=0, textColor=TEXT_DARK)
+        tr = ParagraphStyle('TR', fontName='Helvetica', fontSize=9, alignment=2, textColor=TEXT_DARK)
 
         data = [[
             Paragraph('SN', th), Paragraph('Item Name', th), Paragraph('Cost Price', th),
@@ -1456,11 +1421,11 @@ def export_inventory_report(request):
             data.append([
                 Paragraph(str(len(valid_items)), tc),
                 Paragraph(escape(item.name), tl),
-                Paragraph(f"{unit_cost:,.2f}", tr),
+                Paragraph(format_price(unit_cost), tr),
                 Paragraph(f"{qty:g}", tl),
-                Paragraph(f"{cost_total:,.2f}", tr),
-                Paragraph(f"{sell_total:,.2f}", tr),
-                Paragraph(f"{margin:,.2f}", tr),
+                Paragraph(format_price(cost_total), tr),
+                Paragraph(format_price(sell_total), tr),
+                Paragraph(format_price(margin), tr),
             ])
         
         items = valid_items
@@ -1468,54 +1433,37 @@ def export_inventory_report(request):
         data.append([''] * 7)
 
         # ====== TOTAL ROW ======
-        ts_left = ParagraphStyle('TSL', fontName='Helvetica-Bold', fontSize=10, alignment=0, textColor=rl_colors.black, leftIndent=0)
-        ts = ParagraphStyle('TS', fontName='Helvetica-Bold', fontSize=10, alignment=1, textColor=rl_colors.black)
-        tr_bold = ParagraphStyle('TRB', fontName='Helvetica-Bold', fontSize=10, alignment=0, textColor=rl_colors.black)
+        ts_left = ParagraphStyle('TSL', fontName='Helvetica-Bold', fontSize=9.5, alignment=0, textColor=TEXT_DARK)
+        tr_bold = ParagraphStyle('TRB', fontName='Helvetica-Bold', fontSize=9.5, alignment=2, textColor=TEXT_DARK)
         
         data.append([
             Paragraph('TOTAL', ts_left), '', 
-            Paragraph(f"{sum(float(p.unit_cost_calc) for p in items if hasattr(p, 'unit_cost_calc')):,.2f}", tr_bold),
+            Paragraph(format_price(sum(float(p.unit_cost_calc) for p in items if hasattr(p, 'unit_cost_calc'))), tr_bold),
             Paragraph(f"{total_qty:g}", ts_left),
-            Paragraph(f"{total_cost:,.2f}", tr_bold),
-            Paragraph(f"{total_sell:,.2f}", tr_bold),
-            Paragraph(f"{total_margin:,.2f}", tr_bold),
+            Paragraph(format_price(total_cost), tr_bold),
+            Paragraph(format_price(total_sell), tr_bold),
+            Paragraph(format_price(total_margin), tr_bold),
         ])
 
         col_widths = [10*mm, 55*mm, 25*mm, 20*mm, 25*mm, 25*mm, 25*mm]
         table = Table(data, colWidths=col_widths, repeatRows=1)
         table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), _BRAND_COLOR),
+            ('BACKGROUND', (0, 0), (-1, 0), BRAND_PRIMARY),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('GRID', (0, 0), (-1, -1), 0.5, rl_colors.black),
+            ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
             ('SPAN', (0, -1), (1, -1)),
             ('GRID', (0, -2), (-1, -2), 0, rl_colors.white),
             ('LINEBELOW', (0, -2), (-1, -2), 0, rl_colors.white),
             ('TOPPADDING', (0, -2), (-1, -2), 4),
             ('BOTTOMPADDING', (0, -2), (-1, -2), 4),
-            ('BACKGROUND', (0, -1), (-1, -1), rl_colors.HexColor('#F1F5F9')), 
-            ('TOPPADDING', (0, -1), (-1, -1), 3),
-            ('BOTTOMPADDING', (0, -1), (-1, -1), 3),
+            ('BACKGROUND', (0, -1), (-1, -1), LIGHT_BG), 
+            ('TOPPADDING', (0, -1), (-1, -1), 6),
+            ('BOTTOMPADDING', (0, -1), (-1, -1), 6),
         ]))
 
         elements.append(table)
-        elements.append(Spacer(1, 10))
-
-        def on_page(canvas, doc):
-            canvas.saveState()
-            canvas.setTitle("Item Report")
-            canvas.setFillColor(_BRAND_COLOR)
-            canvas.rect(0, 0, page_w, 30, stroke=0, fill=1)
-            canvas.setFillColor(rl_colors.white)
-            canvas.setFont('Helvetica-Bold', 7)
-            footer_text = f"{store_name.upper()}  |  {store_address}  |  {store_phone}"
-            canvas.drawString(L_MARGIN, 16, footer_text)
-            canvas.setFont('Helvetica', 7)
-            canvas.drawString(L_MARGIN, 7, "Developed by Kymetra Innovations phone 08035932192")
-            canvas.setFont('Helvetica-Bold', 7.5)
-            canvas.drawRightString(page_w - R_MARGIN, 12, f"Page {doc.page}")
-            canvas.restoreState()
-
-        doc.build(elements, onFirstPage=on_page, onLaterPages=on_page)
+        
+        doc.build(elements, canvasmaker=NumberedCanvas)
         buffer.seek(0)
         return FileResponse(buffer, as_attachment=False, filename=f"Inventory_Report_{vendor.business_name}.pdf")
         

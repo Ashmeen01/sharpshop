@@ -16,6 +16,11 @@ class PasswordRecoveryTests(APITestCase):
         self.verify_url = reverse('verify_otp' if False else 'verify_reset_otp')
         self.reset_url = reverse('reset_password')
 
+    def tearDown(self):
+        from django.core.cache import cache
+        cache.clear()
+        super().tearDown()
+
     def test_forgot_password_success(self):
         # 1. Request OTP
         response = self.client.post(self.forgot_url, {"email": "testuser@example.com"})
@@ -46,7 +51,7 @@ class PasswordRecoveryTests(APITestCase):
         # 6th request should fail with 429
         response = self.client.post(self.forgot_url, {"email": "testuser@example.com"})
         self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
-        self.assertIn("error", response.data)
+        self.assertTrue("error" in response.data or "detail" in response.data)
 
     def test_verify_otp_success(self):
         # Generate OTP

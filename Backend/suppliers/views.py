@@ -453,70 +453,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework import permissions
 from drf_spectacular.utils import extend_schema
-
-_BRAND_COLOR = HexColor('#042D53')  # hsl(209,91%,17%) — matches sidenav bg-primary
-
-
 from django.utils.html import escape
-
-
-def _get_sup_vendor_branding(vendor):
-    store_name = vendor.business_name or 'SharpShop'
-    store_address = vendor.address or ''
-    store_phone = vendor.phone or ''
-    logo_path = None
-    try:
-        if hasattr(vendor, 'shop') and vendor.shop:
-            if vendor.shop.shop_name:
-                store_name = vendor.shop.shop_name
-            if vendor.shop.address:
-                store_address = vendor.shop.address
-            if vendor.shop.phone:
-                store_phone = vendor.shop.phone
-            if vendor.shop.logo:
-                logo_path = vendor.shop.logo.path
-    except Exception:
-        pass
-    return store_name, store_address, store_phone, logo_path
-
-
-def _build_sup_pdf_header(elements, store_name, store_address, store_phone, logo_path, available_width):
-    center_style = ParagraphStyle(
-        'SupHdrCenter', fontName='Helvetica', fontSize=10, leading=15, alignment=1
-    )
-    header_para = Paragraph(
-        f"<b><font size='16'>{store_name.upper()}</font></b><br/>"
-        f"<font size='9'>{store_address}</font><br/>"
-        f"<font size='9'>Tel: {store_phone}</font>",
-        center_style,
-    )
-
-    if logo_path and os.path.exists(logo_path):
-        logo_img = RLImage(logo_path, width=1.1 * inch, height=1.1 * inch)
-        hdr_table = RLTable(
-            [[logo_img, header_para, '']],
-            colWidths=[1.3 * inch, available_width - 2.6 * inch, 1.3 * inch],
-        )
-        hdr_table.setStyle(RLTableStyle([
-            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('ALIGN', (1, 0), (1, 0), 'CENTER'),
-            ('LEFTPADDING', (0, 0), (-1, -1), 0),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-            ('TOPPADDING', (0, 0), (-1, -1), 0),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-        ]))
-        elements.append(hdr_table)
-    else:
-        elements.append(header_para)
-
-    divider = RLTable([['']], colWidths=[available_width])
-    divider.setStyle(RLTableStyle([
-        ('LINEBELOW', (0, 0), (-1, -1), 2, _BRAND_COLOR),
-        ('TOPPADDING', (0, 0), (-1, -1), 2),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
-    ]))
-    elements.append(divider)
-    elements.append(Spacer(1, 6 * mm))
 
 
 @extend_schema(tags=['Suppliers'])
@@ -583,7 +520,12 @@ def generate_supplier_statement_pdf(request, supplier_id):
     from django.utils import timezone as dj_timezone
     now_str = dj_timezone.now().astimezone(nigeria_tz).strftime('%d-%b-%Y %I:%M %p')
 
-    store_name, store_address, store_phone, logo_path = _get_sup_vendor_branding(vendor)
+    from reports.pdf_branding import (
+        get_vendor_branding, build_pdf_header, NumberedCanvas, format_price,
+        BRAND_PRIMARY, TEXT_MUTED, BORDER_COLOR, LIGHT_BG, TEXT_DARK
+    )
+
+    store_name, store_address, store_phone, store_email, logo_path, store_website, store_tagline = get_vendor_branding(vendor)
 
     # ── Layout ──────────────────────────────────────────────────────────────
     buffer = io.BytesIO()
@@ -598,44 +540,41 @@ def generate_supplier_statement_pdf(request, supplier_id):
         rightMargin=R_MARGIN,
         topMargin=8 * mm,
         bottomMargin=32 * mm,
+        title=f"Statement_{supplier.name}"
     )
+    doc.store_name = store_name
+    doc.store_phone = store_phone
 
     elements = []
-    _build_sup_pdf_header(elements, store_name, store_address, store_phone, logo_path, available_w)
+    build_pdf_header(elements, store_name, store_address, store_phone, store_email, logo_path, available_w)
 
     supplier_display_name = supplier.full_name.upper()
     elements.append(Paragraph(
-        f"Statement for {supplier_display_name}",
+        f"STATEMENT FOR {supplier_display_name}",
         ParagraphStyle('SupStmtTitle', fontName='Helvetica-Bold', fontSize=14,
-                       alignment=1, spaceAfter=3 * mm),
+                       alignment=1, spaceAfter=2 * mm, textColor=BRAND_PRIMARY),
     ))
     elements.append(Paragraph(
         f"Phone: {supplier.phone or '-'}  |  As of: {now_str}",
-        ParagraphStyle('SupStmtSub', fontName='Helvetica', fontSize=10.5,
-                       alignment=1, textColor=rl_colors.HexColor('#475569'),
-                       spaceAfter=5 * mm),
+        ParagraphStyle('SupStmtSub', fontName='Helvetica', fontSize=10,
+                       alignment=1, textColor=TEXT_MUTED, spaceAfter=5 * mm),
     ))
-    elements.append(Spacer(1, 4 * mm))
 
     # ── Table columns ────────────────────────────────────────────────────────
-    # For supplier: Inflow = purchases received (we owe them), Outflow = payments made (we paid them)
-    # Total width approx 186mm. Reducing Staff from 55 to 40.
     col_widths = [
         10 * mm,  # #
         25 * mm,  # Date
         30 * mm,  # Ref. No
-        41 * mm,  # Staff (Reduced)
+        41 * mm,  # Staff
         27 * mm,  # Inflow
         27 * mm,  # Outflow
         26 * mm,  # Balance
     ]
 
-    th = ParagraphStyle('SupTH', fontName='Helvetica-Bold', fontSize=10.5, alignment=1,
-                        textColor=rl_colors.white)
-    tc = ParagraphStyle('SupTC', fontName='Helvetica', fontSize=10, alignment=1)
-    tl = ParagraphStyle('SupTL', fontName='Helvetica', fontSize=10, alignment=0)
-    # Changed alignment from 2 (Right) to 0 (Left)
-    tr = ParagraphStyle('SupTR', fontName='Helvetica', fontSize=10, alignment=0)
+    th = ParagraphStyle('SupTH', fontName='Helvetica-Bold', fontSize=9, alignment=1, textColor=rl_colors.white)
+    tc = ParagraphStyle('SupTC', fontName='Helvetica', fontSize=8.5, alignment=1, textColor=TEXT_DARK)
+    tl = ParagraphStyle('SupTL', fontName='Helvetica', fontSize=8.5, alignment=0, textColor=TEXT_DARK)
+    tr = ParagraphStyle('SupTR', fontName='Helvetica', fontSize=8.5, alignment=2, textColor=TEXT_DARK)
 
     table_data = [[
         Paragraph('#', th),
@@ -670,81 +609,42 @@ def generate_supplier_statement_pdf(request, supplier_id):
             total_outflow += outflow_val
 
         running_balance += inflow_val - outflow_val
-        balance_val = running_balance
-        balance_str = f"{balance_val:,.2f}"
 
         table_data.append([
             Paragraph(str(i), tc),
             Paragraph(entry.created_at.astimezone(nigeria_tz).strftime('%d-%b-%y'), tc),
             Paragraph(_ref(entry), tc),
             Paragraph(_staff(entry), tl),
-            Paragraph(f"{inflow_val:,.2f}" if inflow_val else '-', tr),
-            Paragraph(f"{outflow_val:,.2f}" if outflow_val else '-', tr),
-            Paragraph(balance_str, tr),
+            Paragraph(format_price(inflow_val) if inflow_val else '-', tr),
+            Paragraph(format_price(outflow_val) if outflow_val else '-', tr),
+            Paragraph(format_price(running_balance), tr),
         ])
 
-    final_balance = running_balance
-    final_balance_str = f"{final_balance:,.2f}"
-    tht = ParagraphStyle('SupTHT', fontName='Helvetica-Bold', fontSize=10.5, alignment=1)
-    trt = ParagraphStyle('SupTRT', fontName='Helvetica-Bold', fontSize=10.5, alignment=0)
+    tht = ParagraphStyle('SupTHT', fontName='Helvetica-Bold', fontSize=9, alignment=1, textColor=TEXT_DARK)
+    trt = ParagraphStyle('SupTRT', fontName='Helvetica-Bold', fontSize=9, alignment=2, textColor=TEXT_DARK)
     table_data.append([
         Paragraph('', tht),
         Paragraph('', tht),
         Paragraph('', tht),
         Paragraph('TOTAL', tht),
-        Paragraph(f"{total_inflow:,.2f}", trt),
-        Paragraph(f"{total_outflow:,.2f}", trt),
-        Paragraph(final_balance_str, trt),
+        Paragraph(format_price(total_inflow), trt),
+        Paragraph(format_price(total_outflow), trt),
+        Paragraph(format_price(running_balance), trt),
     ])
 
     stmt_table = RLTable(table_data, colWidths=col_widths, repeatRows=1)
-    n_rows = len(table_data)
-    zebra_cmds = [
-        ('BACKGROUND', (0, row), (-1, row), HexColor('#F1F5F9'))
-        for row in range(2, n_rows - 1, 2)
-    ]
     stmt_table.setStyle(RLTableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), _BRAND_COLOR),
-        ('LINEBELOW', (0, 0), (-1, 0), 1.5, _BRAND_COLOR),
-        ('GRID', (0, 0), (-1, -1), 0.5, HexColor('#CBD5E1')),
-        ('BACKGROUND', (0, -1), (-1, -1), HexColor('#EFF6FF')),
-        ('LINEABOVE', (0, -1), (-1, -1), 1, _BRAND_COLOR),
+        ('BACKGROUND', (0, 0), (-1, 0), BRAND_PRIMARY),
+        ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0, -1), (-1, -1), LIGHT_BG),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('TOPPADDING', (0, 0), (-1, -1), 8),    # Increased row height/padding
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 8), # Increased row height/padding
-        ('LEFTPADDING', (0, 0), (-1, -1), 6),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-        *zebra_cmds,
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
     ]))
 
     elements.append(stmt_table)
 
-    # ── Footer ──────────────────────────────────────────────────────────────
-    footer_h = 30
-    footer_y = 0
-
-    def _on_page(canvas, doc):
-        canvas.saveState()
-        canvas.setFillColor(_BRAND_COLOR)
-        canvas.rect(0, footer_y, page_w, footer_h, stroke=0, fill=1)
-
-        canvas.setFillColor(rl_colors.white)
-        canvas.setFont('Helvetica-Bold', 7)
-        # Left-aligned store info matching header
-        footer_text = f"{store_name.upper()}  |  {store_address}  |  {store_phone}"
-        canvas.drawString(L_MARGIN, footer_y + 16, footer_text)
-        
-        canvas.setFont('Helvetica', 7)
-        canvas.drawString(L_MARGIN, footer_y + 7,
-                          "Developed by Kymetra Innovations phone 08035932192")
-
-        canvas.setFont('Helvetica-Bold', 7.5)
-        canvas.drawRightString(page_w - R_MARGIN, footer_y + 12,
-                               f"Page {doc.page}")
-        canvas.setTitle(f"Statement for {supplier.full_name}")
-        canvas.restoreState()
-
-    doc.build(elements, onFirstPage=_on_page, onLaterPages=_on_page)
+    doc.build(elements, canvasmaker=NumberedCanvas)
 
     buffer.seek(0)
     fname = f"Statement_for_{supplier.full_name.replace(' ', '_')}.pdf"
@@ -758,6 +658,7 @@ def generate_purchase_details_pdf(request, purchase_id):
     """Generate an A4 professional PDF for a supplier purchase order."""
     vendor = get_vendor(request.user)
     if not vendor:
+        from rest_framework.response import Response
         return Response({'error': 'Vendor profile required'}, status=403)
 
     purchase = get_object_or_404(Purchase, id=purchase_id, vendor=vendor)
@@ -769,7 +670,12 @@ def generate_purchase_details_pdf(request, purchase_id):
     from django.utils import timezone as dj_timezone
     order_date = purchase.created_at.astimezone(nigeria_tz).strftime('%d-%b-%Y %I:%M %p')
 
-    store_name, store_address, store_phone, logo_path = _get_sup_vendor_branding(vendor)
+    from reports.pdf_branding import (
+        get_vendor_branding, build_pdf_header, NumberedCanvas, format_price,
+        BRAND_PRIMARY, TEXT_MUTED, BORDER_COLOR, LIGHT_BG, TEXT_DARK
+    )
+
+    store_name, store_address, store_phone, store_email, logo_path, store_website, store_tagline = get_vendor_branding(vendor)
 
     buffer = io.BytesIO()
     page_w, page_h = A4
@@ -783,29 +689,30 @@ def generate_purchase_details_pdf(request, purchase_id):
         rightMargin=R_MARGIN,
         topMargin=8 * mm,
         bottomMargin=32 * mm,
+        title=f"Purchase_{purchase.purchase_no}_{supplier.name}"
     )
+    doc.store_name = store_name
+    doc.store_phone = store_phone
 
     elements = []
-    _build_sup_pdf_header(elements, store_name, store_address, store_phone, logo_path, available_w)
+    build_pdf_header(elements, store_name, store_address, store_phone, store_email, logo_path, available_w)
 
     # Title
     elements.append(Paragraph(
         "PURCHASE ORDER DETAILS",
-        ParagraphStyle('PurTitle', fontName='Helvetica-Bold', fontSize=16,
-                       alignment=1, spaceAfter=2 * mm),
+        ParagraphStyle('PurTitle', fontName='Helvetica-Bold', fontSize=14,
+                       alignment=1, spaceAfter=2 * mm, textColor=BRAND_PRIMARY),
     ))
     elements.append(Paragraph(
         f"Purchase No: {purchase.purchase_no}",
         ParagraphStyle('PurSub', fontName='Helvetica', fontSize=10,
-                       alignment=1, textColor=rl_colors.HexColor('#475569'),
-                       spaceAfter=6 * mm),
+                       alignment=1, textColor=TEXT_MUTED, spaceAfter=6 * mm),
     ))
 
     # Info Grid
-    info_style = ParagraphStyle('PurInfoStyle', fontName='Helvetica', fontSize=9, leading=13)
-    info_label = ParagraphStyle('PurInfoLabel', fontName='Helvetica-Bold', fontSize=9, leading=13)
+    info_style = ParagraphStyle('PurInfoStyle', fontName='Helvetica', fontSize=9, leading=13, textColor=TEXT_DARK)
+    info_label = ParagraphStyle('PurInfoLabel', fontName='Helvetica-Bold', fontSize=9, leading=13, textColor=BRAND_PRIMARY)
 
-    # Cleaner layout: Two separate tables with distinct styling
     sup_box = RLTable([
         [Paragraph("<b>SUPPLIER INFORMATION</b>", info_label)],
         [Paragraph(f"<b>Name:</b> {escape(supplier.full_name)}", info_style)],
@@ -814,8 +721,8 @@ def generate_purchase_details_pdf(request, purchase_id):
         [Paragraph(f"<b>Email:</b> {escape(supplier.email or '-')}", info_style)],
     ], colWidths=[available_w/2 - 5*mm])
     sup_box.setStyle(RLTableStyle([
-        ('BOTTOMPADDING', (0,0), (-1,-1), 1),
-        ('TOPPADDING', (0,0), (-1,-1), 1),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 2),
+        ('TOPPADDING', (0,0), (-1,-1), 2),
         ('LEFTPADDING', (0,0), (-1,-1), 0),
     ]))
 
@@ -827,24 +734,26 @@ def generate_purchase_details_pdf(request, purchase_id):
         [Paragraph(f"<b>Supplier Inv:</b> {escape(purchase.supplier_invoice_no or '-')}", info_style)],
     ], colWidths=[available_w/2 - 5*mm])
     pur_box.setStyle(RLTableStyle([
-        ('BOTTOMPADDING', (0,0), (-1,-1), 1),
-        ('TOPPADDING', (0,0), (-1,-1), 1),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 2),
+        ('TOPPADDING', (0,0), (-1,-1), 2),
         ('LEFTPADDING', (0,0), (-1,-1), 0),
     ]))
 
     info_grid = RLTable([[sup_box, pur_box]], colWidths=[available_w/2, available_w/2])
     info_grid.setStyle(RLTableStyle([
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 0),
+        ('TOPPADDING', (0,0), (-1,-1), 0),
     ]))
     elements.append(info_grid)
-    elements.append(Spacer(1, 10 * mm))
+    elements.append(Spacer(1, 8 * mm))
 
-    # Items Table - Increased Qty width (17mm) and balanced others
-    col_widths = [10*mm, 33*mm, 33*mm, 27*mm, 17*mm, 33*mm, 33*mm]
-    th = ParagraphStyle('PurTH', fontName='Helvetica-Bold', fontSize=9.5, alignment=0, textColor=rl_colors.white)
-    tc = ParagraphStyle('PurTC', fontName='Helvetica', fontSize=9, alignment=0)
-    tl = ParagraphStyle('PurTL', fontName='Helvetica', fontSize=9, alignment=0)
-    tr = ParagraphStyle('PurTR', fontName='Helvetica', fontSize=9, alignment=0) # Now Left-aligned
+    # Items Table
+    col_widths = [10*mm, 43*mm, 33*mm, 27*mm, 17*mm, 28*mm, 28*mm]
+    th = ParagraphStyle('PurTH', fontName='Helvetica-Bold', fontSize=9, alignment=1, textColor=rl_colors.white)
+    tc = ParagraphStyle('PurTC', fontName='Helvetica', fontSize=8.5, alignment=1, textColor=TEXT_DARK)
+    tl = ParagraphStyle('PurTL', fontName='Helvetica', fontSize=8.5, alignment=0, textColor=TEXT_DARK)
+    tr = ParagraphStyle('PurTR', fontName='Helvetica', fontSize=8.5, alignment=2, textColor=TEXT_DARK)
 
     table_data = [[
         Paragraph('SN', th),
@@ -877,41 +786,37 @@ def generate_purchase_details_pdf(request, purchase_id):
             Paragraph(escape(batch_no), tc),
             Paragraph(escape(expiry_str), tc),
             Paragraph(f"{item.quantity:g}", tc),
-            Paragraph(f"{float(item.unit_cost):,.2f}", tr),
-            Paragraph(f"{float(item.subtotal):,.2f}", tr),
+            Paragraph(format_price(item.unit_cost), tr),
+            Paragraph(format_price(item.subtotal), tr),
         ])
 
     items_table = RLTable(table_data, colWidths=col_widths, repeatRows=1)
     items_table.setStyle(RLTableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), _BRAND_COLOR),
-        ('TEXTCOLOR', (0, 0), (-1, 0), rl_colors.white),
-        ('GRID', (0, 0), (-1, -1), 0.5, rl_colors.black), # Visible Black Borders
+        ('BACKGROUND', (0, 0), (-1, 0), BRAND_PRIMARY),
+        ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('TOPPADDING', (0, 0), (-1, -1), 7),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
     ]))
     elements.append(items_table)
-
-    # --- Totals Section (Separated with more space) ---
-    elements.append(Spacer(1, 12 * mm))
+    elements.append(Spacer(1, 8 * mm))
 
     grand_total = float(purchase.total_amount)
     
-    t_label = ParagraphStyle('TotalLabel', fontName='Helvetica-Bold', fontSize=10, alignment=0)
-    t_value = ParagraphStyle('TotalValue', fontName='Helvetica-Bold', fontSize=10, alignment=0)
+    t_label = ParagraphStyle('TotalLabel', fontName='Helvetica-Bold', fontSize=10, alignment=2, textColor=TEXT_DARK)
+    t_value = ParagraphStyle('TotalValue', fontName='Helvetica-Bold', fontSize=10, alignment=2, textColor=BRAND_PRIMARY)
     
     totals_data = [
-        [Paragraph("Grand Total", t_label), Paragraph(f"{grand_total:,.2f}", t_value)]
+        [Paragraph("Grand Total", t_label), Paragraph(format_price(grand_total), t_value)]
     ]
 
     totals_table = RLTable(totals_data, colWidths=[50*mm, 50*mm])
     totals_table.setStyle(RLTableStyle([
-        ('GRID', (0, 0), (-1, -1), 0.5, rl_colors.black), # Visible Black Borders
-        ('BACKGROUND', (0, 0), (-1, -1), HexColor('#F8FAFC')),
+        ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0, 0), (-1, -1), LIGHT_BG),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('TOPPADDING', (0, 0), (-1, -1), 8),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
     ]))
 
     # Wrap totals table in another table to push it to the right
@@ -919,34 +824,13 @@ def generate_purchase_details_pdf(request, purchase_id):
     wrapper_table.setStyle(RLTableStyle([
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
         ('ALIGN', (1,0), (1,0), 'RIGHT'),
+        ('LEFTPADDING', (0,0), (-1,-1), 0),
+        ('RIGHTPADDING', (0,0), (-1,-1), 0),
     ]))
     elements.append(wrapper_table)
 
-    # Footer
-    def _on_page(canvas, doc):
-        canvas.saveState()
-        footer_h = 30
-        footer_y = 0
-        canvas.setFillColor(_BRAND_COLOR)
-        canvas.rect(0, footer_y, page_w, footer_h, stroke=0, fill=1)
-
-        canvas.setFillColor(rl_colors.white)
-        canvas.setFont('Helvetica-Bold', 7)
-        footer_text = f"{store_name.upper()}  |  {store_address}  |  {store_phone}"
-        canvas.drawString(L_MARGIN, footer_y + 16, footer_text)
-        
-        canvas.setFont('Helvetica', 7)
-        canvas.drawString(L_MARGIN, footer_y + 7, "Developed by SharpShop AI (09018184010)")
-
-        canvas.setFont('Helvetica-Bold', 7.5)
-        canvas.drawRightString(page_w - R_MARGIN, footer_y + 12, f"Page {doc.page}")
-        canvas.setTitle(f"Purchase Detail - {purchase.purchase_no}")
-        canvas.restoreState()
-
-    doc.build(elements, onFirstPage=_on_page, onLaterPages=_on_page)
+    doc.build(elements, canvasmaker=NumberedCanvas)
 
     buffer.seek(0)
     fname = f"Purchase_{purchase.purchase_no}.pdf"
     return FileResponse(buffer, as_attachment=False, filename=fname)
-
-

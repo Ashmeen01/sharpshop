@@ -1,0 +1,1336 @@
+================================================================================
+          S H A R P S H O P   P L A T F O R M   —   T E C H N I C A L
+                       D O C U M E N T A T I O N   R E P O R T
+================================================================================
+Version    : 1.0
+Prepared by: Antigravity AI (on behalf of project lead)
+Date       : June 2026
+Audience   : Developers, Technical Leads, Deployment Engineers
+
+================================================================================
+  TABLE OF CONTENTS
+================================================================================
+
+  1.  Project Overview & Vision
+  2.  Technology Stack
+  3.  System Architecture
+  4.  SaaS Methodology & Tenancy Model
+  5.  Database Strategy (Schema Isolation vs. Shared DB)
+  6.  Domain & Subdomain Architecture
+  7.  Core Django Applications (Backend Modules)
+       7.1  accounts   — Authentication & Users
+       7.2  vendors    — Vendor & Shop Management
+       7.3  products   — Product Catalogue
+       7.4  marketplace — Master Public Storefront
+       7.5  orders     — E-Commerce Order Pipeline
+       7.6  payments   — Payment Gateway Abstraction
+       7.7  inventory  — Physical Inventory Management
+       7.8  customers  — Customer & Sales (CRM + POS)
+       7.9  suppliers  — Purchase & Supplier Ledger
+       7.10 production — Manufacturing / Production Runs
+       7.11 loans      — Borrower & Loan Management
+       7.12 expenses   — Business Expense Tracking
+       7.13 reports    — PDF Reports & Branding System
+       7.14 subscriptions — Subscription Plans
+       7.15 store, logistics — Branch & Delivery Management
+  8.  Frontend Architecture (React / Vite)
+  9.  Environment Variables (.env) — Full Reference
+ 10.  Payment Gateway Integration Guide
+       10.1  Architecture Overview
+       10.2  Monnify Integration (Step-by-Step)
+       10.3  OPay Integration (Step-by-Step)
+       10.4  Manual Bank Transfer Flow
+       10.5  Webhook Processing
+       10.6  Refund Workflow
+ 11.  PDF & Document Design System
+ 12.  SMS & Notification Services
+ 13.  Security Architecture
+ 14.  Deployment Guide
+ 15.  API Endpoint Reference Summary
+ 16.  Known Gotchas & Developer Notes
+ 17.  Glossary
+
+================================================================================
+  1. PROJECT OVERVIEW & VISION
+================================================================================
+
+SharpShop is a multi-tenant SaaS business management platform designed primarily
+for Nigerian SMBs (small and medium businesses). It enables merchants to operate
+a complete digital business — from an online storefront to in-store POS sales,
+inventory control, production costing, supplier management, and financial
+reporting — all from a single unified dashboard.
+
+Core Value Propositions:
+  - A single platform for both online sales and physical shop management.
+  - Each merchant (Vendor) gets their own isolated digital shop.
+  - Subscription tiers control feature access and marketplace visibility.
+  - Deep financial tools: debtor tracking, loans, production costing, supplier
+    ledgers, and more.
+  - Fully branded PDF documents per store (invoices, receipts, reports).
+  - Nigerian-first: Naira currency, Monnify & OPay gateways, Nigerian time zone.
+
+================================================================================
+  2. TECHNOLOGY STACK
+================================================================================
+
+BACKEND
+  Framework   : Django 4.2.11
+  API Layer   : Django REST Framework (DRF) 3.15.1
+  Auth        : SimpleJWT (JWT Bearer tokens, 1-day access / 7-day refresh)
+  Database    : SQLite (development) — PostgreSQL-ready (psycopg2-binary installed)
+  Media/Files : Cloudinary (cloud image storage)
+  PDF Engine  : ReportLab 4.2.5
+  Task Queue  : Celery 5.3.6 + Redis 5.0.4 (configured but optional in dev)
+  SMS         : Twilio / Termii / Africa's Talking (swappable via .env)
+  Security    : CORS headers, CSRF, HSTS, Rate Throttling (DRF), Audit Logs
+
+FRONTEND
+  Framework   : React 18 (TypeScript)
+  Build Tool  : Vite
+  Router      : React Router v6
+  State/Data  : TanStack React Query
+  UI          : shadcn/ui components + Tailwind CSS
+  HTTP Client : Axios / fetch (via QueryClient)
+  Contexts    : AuthContext, CartContext, ThemeContext
+
+INFRASTRUCTURE (Planned / Production)
+  Web Server  : Gunicorn (WSGI server, installed)
+  Static Files: WhiteNoise (installed)
+  Container   : Docker (recommended, not yet configured)
+  Domain      : Custom domain via reverse proxy (Nginx recommended)
+
+================================================================================
+  3. SYSTEM ARCHITECTURE
+================================================================================
+
+                            ┌───────────────────────────────┐
+                            │         REACT FRONTEND         │
+                            │   (Vite / TypeScript / SPA)   │
+                            │                               │
+                            │  Public Pages  │ Dashboard    │
+                            │  (Marketplace, │ (Vendor POS, │
+                            │   SubShop)     │  Admin)      │
+                            └────────────────┬──────────────┘
+                                             │  HTTP / REST API (JWT)
+                            ┌────────────────▼──────────────┐
+                            │         DJANGO BACKEND         │
+                            │   (DRF REST API — /api/*)     │
+                            │                               │
+                            │  accounts   vendors   orders  │
+                            │  products   payments  inventory│
+                            │  customers  suppliers loans   │
+                            │  production marketplace reports│
+                            └────────────────┬──────────────┘
+                                             │
+                    ┌────────────────────────┼─────────────────────┐
+                    │                        │                      │
+         ┌──────────▼──────┐    ┌───────────▼────┐    ┌──────────▼──────────┐
+         │  SQLite / Postgres│   │   Cloudinary   │    │  Monnify / OPay     │
+         │  (Data Store)    │   │ (Image Storage) │    │  Payment Gateways   │
+         └──────────────────┘   └────────────────┘    └─────────────────────┘
+
+URL Pattern:
+  Backend API: http://localhost:8000/api/<module>/
+  Frontend    : http://localhost:5173/
+  Admin Panel : http://localhost:8000/ashmeen-control/
+
+Django URL Routing (config/urls.py):
+  /api/auth/          → accounts app (login, register, OTP, password reset)
+  /api/vendors/       → vendor & shop management
+  /api/products/      → product CRUD
+  /api/marketplace/   → public product listing, reviews
+  /api/orders/        → customer order placement & management
+  /api/payments/      → payment init, verify, webhooks, receipts
+  /api/inventory/     → POS sales, items, batches, shelves
+  /api/customers/     → CRM customers, sales ledger, invoices
+  /api/suppliers/     → suppliers, purchases, supplier payments
+  /api/production/    → production runs, costing
+  /api/loans/         → borrower registry, loan transactions
+  /api/expenses/      → expense categories & records
+  /api/reports/       → PDF report generation
+  /api/subscription/  → subscription plans
+  /api/notifications/ → in-app notification system
+  /ashmeen-control/   → Django admin panel (restricted access)
+
+================================================================================
+  4. SaaS METHODOLOGY & TENANCY MODEL
+================================================================================
+
+SharpShop uses a "Shared Database, Shared Schema" (SDSS) multi-tenancy model.
+
+What this means:
+  - There is ONE single database shared by ALL vendors/tenants.
+  - Tenant isolation is implemented at the APPLICATION layer, not the database
+    layer. Every query is filtered by the vendor's foreign key.
+  - This is the most common approach for early-stage SaaS and is what Django
+    is optimized for.
+
+How it works technically:
+  - The `Vendor` model is the tenant identifier.
+  - Every business model (Item, Sale, Order, Customer, Supplier, etc.) has a
+    `vendor` ForeignKey field that scopes data to the correct tenant.
+  - All API views check `request.user.vendor_profile` and filter querysets by
+    that vendor ID before returning data.
+  - Admin users (is_staff=True) bypass the vendor filter and can see all data.
+
+Example pattern in views:
+    vendor = request.user.vendor_profile
+    items  = Item.objects.filter(vendor=vendor)
+    # This returns ONLY items belonging to this vendor — not other vendors.
+
+Authentication & Identity:
+  - Custom User model (accounts.User) uses EMAIL as the primary login field
+    (no username).
+  - A `is_vendor` boolean flag distinguishes merchant accounts from buyers.
+  - Upon registration as a vendor, a linked `Vendor` profile is created.
+  - A `VendorShop` record (with a unique slug) is created when the vendor
+    sets up their online storefront.
+
+Tenant Identification Flow:
+  Buyer logs in → JWT issued → request includes Authorization: Bearer <token>
+  API view reads request.user → checks vendor_profile → filters data by vendor
+
+================================================================================
+  5. DATABASE STRATEGY
+================================================================================
+
+Current State (Development):
+  - Engine: SQLite
+  - Location: Backend/db.sqlite3
+  - Why: Zero-config, fast for local dev. Not suitable for production.
+
+Production Recommendation:
+  - Switch to PostgreSQL (psycopg2-binary is already installed).
+  - Update the DATABASES setting in config/settings.py:
+
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME':   os.getenv('DB_NAME'),
+            'USER':   os.getenv('DB_USER'),
+            'PASSWORD': os.getenv('DB_PASSWORD'),
+            'HOST':   os.getenv('DB_HOST', 'localhost'),
+            'PORT':   os.getenv('DB_PORT', '5432'),
+        }
+    }
+
+  - Add corresponding .env variables (see Section 9).
+  - Run: python manage.py migrate
+
+Database Architecture Notes:
+  - Shared Schema: All tenant data in shared tables, differentiated by vendor FK.
+  - NO Row-Level Security (RLS) or schema-per-tenant isolation — isolation is
+    enforced at the application (view) layer.
+  - All critical tables include indexed fields (vendor, created_at, status) for
+    query performance.
+  - Soft-delete pattern is used where appropriate (status='Cancelled' or
+    status='Voided' rather than physical DELETE).
+
+Running Migrations:
+    cd Backend
+    python manage.py makemigrations
+    python manage.py migrate
+
+Creating the first superuser:
+    python manage.py createsuperuser
+
+================================================================================
+  6. DOMAIN & SUBDOMAIN ARCHITECTURE
+================================================================================
+
+Current Design:
+  The platform uses a SLUG-BASED routing approach for vendor shops, not
+  subdomains. Each vendor shop is accessible at:
+
+    https://sharpshop.com/shop/<vendor-slug>/
+
+  The VendorShop.slug field (unique) is set when the merchant configures
+  their shop. Example: /shop/ashmeen-stores/
+
+Frontend Routes for SubShop:
+    /shop/:shopId               → VendorShop storefront (product listing)
+    /shop/:shopId/product/:id   → Individual product detail
+    /shop/:shopId/cart          → Vendor-specific cart
+    /shop/:shopId/checkout      → Vendor checkout flow
+
+Future Subdomain Support:
+  If subdomain routing is needed (e.g., ashmeen.sharpshop.com), the following
+  would be required:
+  1. A wildcard DNS record: *.sharpshop.com → server IP
+  2. Nginx wildcard server_name: *.sharpshop.com
+  3. A Django middleware to extract the subdomain and resolve the vendor:
+     subdomain = request.get_host().split('.')[0]
+     vendor_shop = VendorShop.objects.filter(slug=subdomain).first()
+  4. Frontend must be aware of the current vendor context from the URL.
+
+Custom Domains (Advanced):
+  Vendors can theoretically point their own domain to the SharpShop server.
+  Nginx would need to handle the SSL termination and proxy the request with
+  a custom header (X-Vendor-Domain) that the Django middleware reads to
+  resolve the correct vendor shop.
+
+================================================================================
+  7. CORE DJANGO APPLICATIONS (BACKEND MODULES)
+================================================================================
+
+7.1  ACCOUNTS APP
+─────────────────
+  Location: Backend/accounts/
+  Purpose : Core authentication, user management, notifications, audit logging.
+
+  Key Models:
+    - User: Custom AbstractUser using EMAIL as USERNAME_FIELD. Has is_vendor bool.
+    - ResetOTP: Stores OTP codes for password reset (5-digit, expires in 10 min).
+    - NewsletterSubscription: Stores email subscribers.
+    - Notification: Multi-channel notification records (EMAIL/SMS/WHATSAPP/IN_APP).
+    - NotificationPreference: Per-user channel preferences.
+    - SMSLog: Persists every SMS dispatch attempt (for audit/debugging).
+    - AuditLog: Tracks security events (LOGIN, PAYMENT_ACTION, ADMIN_ACTION, etc.)
+
+  Key Features:
+    - Email-based login (no username)
+    - OTP-based password reset (5-char code, 10-minute expiry)
+    - JWT authentication (SimpleJWT)
+    - Automatic NotificationPreference creation on user creation (via signal)
+    - Superuser permanent activation safeguard (email hardcoded for admin)
+
+  Rate Throttling (from settings.py):
+    - Login:    5 requests/minute (brute force protection)
+    - Register: 5 requests/minute (spam prevention)
+    - OTP:      5 requests/hour   (OTP flooding prevention)
+
+─────────────────────────────────────────────────────────────────────────────────
+7.2  VENDORS APP
+─────────────────
+  Location: Backend/vendors/
+  Purpose : Vendor profiles, shop configuration, visitor analytics.
+
+  Key Models:
+    - Vendor: Tenant profile. Linked 1:1 to User. Contains business details,
+      subscription status flags (has_subscription, subscription_type,
+      can_setup_shop), business mode (online_only / inventory_only / combined),
+      and free trial tracking.
+    - VendorShop: The vendor's online storefront. Has a unique slug for URL
+      routing. Contains branding fields (store_name, store_logo, store_address,
+      store_phone, store_email, store_website, store_tagline).
+      The save() method synchronizes legacy fields (logo/phone/email/address)
+      with the newer store_* fields automatically.
+    - ShopVisitor: Anonymous visit tracking (IP + session key) for shop analytics.
+
+  Business Modes:
+    - 'inventory_only': Vendor uses only the POS/inventory system (no online shop).
+    - 'online_only':    Vendor uses only the e-commerce storefront.
+    - 'combined':       Both systems active simultaneously.
+
+─────────────────────────────────────────────────────────────────────────────────
+7.3  PRODUCTS APP
+─────────────────
+  Location: Backend/products/
+  Purpose : Online product catalogue for the e-commerce storefront.
+
+  Key Models:
+    - Category: Global product categories with slug-based routing.
+    - Product: The core e-commerce product entity. Belongs to a Vendor and
+      a VendorShop. Supports:
+        * Deals (time-limited discounts with start/end dates)
+        * Featured, Recommended, Deal product flags
+        * Master Marketplace visibility (is_master_visible)
+        * Product types: 'ecommerce' (online shop) or 'inventory' (POS-linked)
+        * Source tracking: 'dashboard', 'whatsapp', or 'admin'
+    - ProductImage, ProductVideo: Media attachments.
+    - ProductVariant: Size/colour/quantity variants.
+    - ProductReview: Purchase-verified customer reviews (rating + comment + media).
+    - PromotionAnalytics: Tracks view/click events for featured/deal products.
+
+  Master Marketplace Visibility Rule:
+    A product is visible in the master marketplace (across all shops) ONLY if:
+    1. The vendor has a 'Premium' or 'Trial' subscription, AND
+    2. The product type is 'ecommerce', AND
+    3. OR the product was uploaded by an admin (source='admin').
+    This is enforced in the Product.save() override.
+
+─────────────────────────────────────────────────────────────────────────────────
+7.4  MARKETPLACE APP
+─────────────────────
+  Location: Backend/marketplace/
+  Purpose : Public-facing API for the master storefront.
+
+  Key Views:
+    - public_product_list(): Lists all active marketplace products with filtering
+      by category, featured/deal/recommended flags, vendor, price range, search.
+      Supports sorting by newest, price-low, price-high, and rating (default).
+    - public_product_detail(): Full product detail including reviews & variants.
+    - submit_review(): Purchase-verified review submission (only buyers who
+      received a delivered order may review).
+    - category_list(): All active categories.
+    - log_promotion_event(): Records analytics for view/click events.
+
+─────────────────────────────────────────────────────────────────────────────────
+7.5  ORDERS APP (E-COMMERCE)
+─────────────────────────────
+  Location: Backend/orders/
+  Purpose : Online customer order lifecycle.
+
+  Key Models:
+    - Order: Placed by a customer for a specific vendor. Statuses:
+        Pending → Confirmed → Collected/Delivered
+        Pending → Cancelled/Rejected
+    - OrderItem: Line items within an order (product, qty, price snapshot,
+      optional size/color).
+
+  Business Logic (Order.save() override):
+    When an order is set to 'Confirmed' for the first time:
+    1. Deducts quantity directly from the online Product (product.quantity).
+    2. If the product is linked to an inventory Item via InventoryProductLink
+       with sync_stock=True, it also calls reduce_stock_fifo() to deduct from
+       physical batches.
+
+─────────────────────────────────────────────────────────────────────────────────
+7.6  PAYMENTS APP
+─────────────────
+  Location: Backend/payments/
+  Purpose : Unified payment gateway abstraction, receipts, refunds.
+
+  Architecture:
+    The payments system uses a 3-layer architecture:
+      1. Views (views.py)     — HTTP endpoints, validates requests, calls Core.
+      2. Core (core.py)       — Business logic: initialize, verify, activate.
+      3. Service Layer        — Gateway-specific API calls (services/payments/).
+
+  PaymentCore class (core.py):
+    - initialize(): Creates Payment record, calls gateway API, returns checkout URL.
+    - verify():     Queries gateway to confirm status, triggers activate() on success.
+    - activate():   Fulfillment dispatcher. Routes to _activate_order() or
+                    _activate_subscription() based on payment_type.
+    - process_webhook(): Validates webhook signature, extracts reference, processes.
+    - retry():      Cancels old failed payment, creates fresh attempt.
+
+  Payment Reference Format:
+    PAY-<timestamp_hex>-<random_4chars>
+    e.g., ORD-68498A1B-F3C2 (for orders), SUB-68498A1B-F3C2 (for subscriptions)
+
+  Supported Gateways:
+    - MONNIFY: Full card + bank transfer support.
+    - OPAY:    Cashier checkout (card).
+    - MANUAL:  Vendor bank transfer (admin confirms manually).
+
+  See Section 10 for full integration guide.
+
+─────────────────────────────────────────────────────────────────────────────────
+7.7  INVENTORY APP
+──────────────────
+  Location: Backend/inventory/
+  Purpose : Physical stock management, POS sales, batch/expiry tracking.
+
+  Key Models:
+    - InventoryCategory: Vendor-specific categories for inventory items.
+    - Item: A physical inventory product (SKU). Has a cached total quantity.
+    - Batch: Source of truth for stock. Each item can have multiple batches
+      (purchase or production type). Tracks quantity_produced, quantity_remaining,
+      production_date, expiry_date. Supports FIFO deduction.
+    - InventoryMovement: Audit trail for all stock changes (sale, purchase,
+      production, return, void, adjustment, transfer).
+    - InventoryProductLink: Bridges Item (physical) to Product (online). When
+      sync_stock=True, a confirmed online order deducts from physical batches.
+    - ShopCustomer: Physical walk-in customers (distinct from e-commerce Customer).
+    - ShopSale: A POS transaction (cash/transfer/card/credit).
+    - ShopSaleItem: Line items in a POS sale (with product name snapshot).
+    - ShopPayment: Standalone payment from a customer against their balance.
+    - Shelf / ShelfItem / ShelfAdjustmentHistory: Physical shelf management.
+    - MostSoldItemDaily: Aggregated daily analytics for top-selling items.
+    - CancellationLog: Audit trail for voided/cancelled transactions.
+
+  FIFO Stock Deduction (services.py — reduce_stock_fifo):
+    1. Locks the item row with SELECT FOR UPDATE (prevents race conditions).
+    2. Finds all non-expired batches ordered by expiry_date (FIFO).
+    3. Falls back to expired batches if no valid ones (stock physically exists).
+    4. Deducts sequentially across batches, logging an InventoryMovement per batch.
+    5. Recalculates and updates the cached Item.quantity field.
+
+  Batch Numbering:
+    Purchases:   PURB-001, PURB-002, PURB-003 ...
+    Production:  PROB-001, PROB-002, PROB-003 ...
+
+  Expiry Warning Levels:
+    - "Expired"           if days_to_expire < 0
+    - "30 Days Warning"   if 0 ≤ days_to_expire ≤ 30
+    - "60 Days Warning"   if 31 ≤ days_to_expire ≤ 60
+    - "Safe"              if days_to_expire > 60
+
+─────────────────────────────────────────────────────────────────────────────────
+7.8  CUSTOMERS APP (CRM + POS)
+───────────────────────────────
+  Location: Backend/customers/
+  Purpose : Full-featured CRM for physical shop customers, sales invoicing,
+            and financial ledger.
+
+  Key Models:
+    - Customer: Vendor-scoped CRM customer. Auto-generates customer_code (CUS-XXXXX).
+    - CustomerLedger: Double-entry style ledger per customer. Tracks Invoice,
+      Payment, Adjustment, Void entries. Running balance after each transaction.
+    - CartSession: Pending sale cart (session_code: CRT-XXXXX).
+    - CartItem: Items in a cart session.
+    - Sale: A confirmed sale/invoice. Auto-generates invoice_no (INV-XXXXX) and
+      optional waybill_no (WAY-XXXXX). Supports multiple payment methods and
+      delivery types (self-collection / on-delivery). Statuses: Draft, Confirmed,
+      Cancelled, Refunded, Voided.
+    - SaleItem: Line items in a sale.
+    - AccountType: Vendor-defined payment/cash accounts (e.g., "Cash Box",
+      "GTBank Account"). Used to track which account received money.
+    - PaymentMethod: Legacy payment method labels (Cash, Transfer, Card).
+    - Payment: Individual payment records against sales. Updates CustomerLedger.
+    - TruckLoad: For bulk delivery tracking (truck number, driver, status).
+
+  Business Logic (Sale.save() override):
+    When a sale is Confirmed for the first time:
+    1. Creates a CustomerLedger Invoice entry (outflow = net sale amount).
+    2. If amount_paid > 0, creates a Payment record automatically.
+    3. Calls update_most_sold_daily() to update analytics.
+    4. Calls reduce_stock_fifo() for each SaleItem to deduct physical stock.
+
+  Business Logic (Payment.save() override):
+    When a new Payment is created:
+    1. Creates a CustomerLedger Payment entry (inflow = payment amount).
+    2. Updates the linked Sale's amount_paid (atomic, via F() expression).
+    3. Updates Sale status to "Paid" or "Part-Payment" based on remaining balance.
+
+─────────────────────────────────────────────────────────────────────────────────
+7.9  SUPPLIERS APP
+──────────────────
+  Location: Backend/suppliers/
+  Purpose : Supplier management, purchase orders, and supplier-side ledger.
+
+  Key Models:
+    - RawMaterial: Raw material types with unit of measure.
+    - Supplier: Vendor-scoped supplier record. Auto-generates supplier_code (SUP-XXXXX).
+    - SupplierLedger: Double-entry ledger for each supplier. Tracks Purchase
+      (outflow = amount owed) and Payment (reduces debt) entries.
+    - Purchase: A purchase order from a supplier. Auto-generates purchase_no (PUR-XXX).
+    - PurchaseItem: Line items in a purchase (can be RawMaterial or Item).
+    - PurchaseCartSession: Staging cart for building a purchase before confirming.
+    - PurchaseCartItem: Items in a purchase cart.
+    - SupplierPayment: Payment made to a supplier. Automatically creates a
+      SupplierLedger entry to reduce the outstanding balance.
+
+─────────────────────────────────────────────────────────────────────────────────
+7.10 PRODUCTION APP
+────────────────────
+  Location: Backend/production/
+  Purpose : Manufacturing/production run tracking with costing and profit analysis.
+
+  Key Models:
+    - Production: A single production run. Tracks:
+        * item: The inventory item being produced.
+        * quantity_produced: Units made.
+        * production_cost: Direct material cost.
+        * other_expenses: Indirect costs (labor, transport, packaging).
+        * expected_selling_price: Estimated price per unit.
+        * production_date: Date of production.
+    - ProductionExpense: Itemized expense breakdown for a production run.
+      Each expense has a name (e.g., "Labor", "Packaging") and an amount.
+
+  Computed Properties:
+    - total_cost            = production_cost + other_expenses
+    - total_expected_revenue = quantity_produced × expected_selling_price
+    - profit_estimate        = total_expected_revenue − total_cost
+
+  Link to Inventory:
+    When a production run is completed, a `Batch` record is created in the
+    inventory app with batch_type='production', linking the production run to
+    the physical stock via production_run OneToOneField.
+
+─────────────────────────────────────────────────────────────────────────────────
+7.11 LOANS APP
+──────────────
+  Location: Backend/loans/
+  Purpose : Internal loan/borrowing management for the vendor's contacts.
+
+  Key Models:
+    - Borrower: A person who borrows money from the vendor. Has guarantor info.
+    - LoanTransaction: Tracks a loan given. Links to an AccountType (the account
+      the money was debited from). Auto-generates transaction_reference. Tracks:
+        * amount_given, amount_returned, remaining_balance
+        * status: pending / partial / completed / overdue
+        * due_date: When repayment is expected.
+    - LoanRepayment: A repayment against a loan. Links back to AccountType
+      (the account that received the money).
+
+  Note: This is NOT a peer-to-peer lending system. It tracks loans given BY the
+  vendor/business to their personal contacts or business associates.
+
+─────────────────────────────────────────────────────────────────────────────────
+7.12 EXPENSES APP
+─────────────────
+  Location: Backend/expenses/
+  Purpose : Business expense tracking and categorization.
+
+  (Models: ExpenseCategory, Expense — standard expense record with amount,
+   category, description, date, and vendor scoping.)
+
+─────────────────────────────────────────────────────────────────────────────────
+7.13 REPORTS APP & PDF BRANDING SYSTEM
+────────────────────────────────────────
+  Location: Backend/reports/
+  Purpose : PDF generation engine with a unified design system.
+
+  Key Files:
+    - pdf_branding.py: Central design system for all PDFs. Defines:
+        * Color palette: BRAND_PRIMARY (#042D53 deep navy), BRAND_ACCENT (#1E3A8A),
+          TEXT_DARK, TEXT_MUTED, BORDER_COLOR, LIGHT_BG, SUCCESS_GREEN, FAILED_RED
+        * format_price(): Formats values as "1,234.56" (no ₦ symbol to avoid
+          unicode rendering issues in ReportLab).
+        * get_vendor_branding(): Resolves vendor shop branding (store name,
+          address, phone, email, logo path, website, tagline) from VendorShop.
+        * build_pdf_header(): Builds the standard logo + store name header block.
+        * NumberedCanvas: Custom canvas class that adds footer (page numbers,
+          store name, "Powered by Sharp Shop" branding) to every PDF page.
+
+  All PDFs (invoices, receipts, inventory reports, loan documents) use the
+  shared functions from pdf_branding.py to ensure consistent visual identity.
+
+  Design System Rules:
+    - Every PDF header shows: store logo (if available), store name, address, phone.
+    - Every PDF footer shows: page number, store name, "Powered by Sharp Shop".
+    - Naira symbol (₦) is NOT rendered directly in PDFs (ReportLab encoding issue).
+      Instead, amounts are shown as plain decimals or with "NGN" prefix.
+
+─────────────────────────────────────────────────────────────────────────────────
+7.14 SUBSCRIPTIONS APP
+───────────────────────
+  Location: Backend/subscriptions/
+  Purpose : Subscription plan management and vendor plan activation.
+
+  Key Models:
+    - SubscriptionPlan: Plan types (Normal / Premium) with pricing.
+    - VendorSubscription: A vendor's active subscription. Handles:
+        * 30-day duration calculation (expiry_date = start_date + 30 days)
+        * Sync of is_active and payment_status for backward compatibility
+        * Updates Vendor.has_subscription, subscription_type, can_setup_shop
+        * Free trial fallback check (30-day trial if free_trial_claimed=True)
+
+─────────────────────────────────────────────────────────────────────────────────
+7.15 STORE & LOGISTICS APPS
+─────────────────────────────
+  Location: Backend/store/, Backend/logistics/
+  Purpose : Physical store branch management and order delivery tracking.
+  - Store: Represents a physical branch/location of a vendor's business.
+  - LogisticsOrder: Auto-created for every Sale with delivery_type='on-delivery'.
+    Tracks delivery status (pending, dispatched, delivered).
+
+================================================================================
+  8. FRONTEND ARCHITECTURE (React / Vite)
+================================================================================
+
+Structure: Frontend/src/
+  - App.tsx          : Root component with all route definitions.
+  - contexts/        : React contexts (AuthContext, CartContext, ThemeContext).
+  - pages/           : Page components organized by type:
+      * Public pages (Index, SignIn, SignUp, Category, Product, Cart, Checkout)
+      * SubShop pages (SubShop, SubShopProduct, SubShopCart, SubShopCheckout)
+      * Dashboard pages (dashboard/) — vendor management
+      * Admin pages (admin/) — system administration
+  - components/      : Reusable UI components (layout, payment, etc.)
+  - hooks/           : Custom React hooks
+  - lib/             : Utility functions
+
+Authentication Flow:
+  1. User logs in → POST /api/auth/login/ → receives {access, refresh} tokens.
+  2. Tokens stored in localStorage via AuthContext.
+  3. Every API request includes Authorization: Bearer <access_token>.
+  4. AuthContext auto-refreshes expired access tokens using the refresh token.
+
+Key Dashboard Routes:
+  /dashboard                        → Overview (stats, recent activity)
+  /dashboard/products               → Product management
+  /dashboard/items                  → Inventory item management
+  /dashboard/orders                 → E-commerce orders
+  /dashboard/billing                → Customer invoices
+  /dashboard/shop-customers         → CRM customers
+  /dashboard/suppliers              → Supplier management
+  /dashboard/purchases              → Purchase orders
+  /dashboard/production             → Production runs
+  /dashboard/loans                  → Loan management
+  /dashboard/profit                 → Profit/margin analytics
+  /dashboard/reports                → PDF report generation
+  /dashboard/settings               → Store settings & branding
+  /dashboard/vendor-analytics       → Shop visitor analytics
+
+================================================================================
+  9. ENVIRONMENT VARIABLES (.env) — FULL REFERENCE
+================================================================================
+
+Location: Backend/.env (must NEVER be committed to git)
+
+Copy the template below and fill in your values before deployment:
+
+──────────────────────────────────────────────────────────────────────────────
+# ─── DJANGO CORE ─────────────────────────────────────────────────────────
+SECRET_KEY=your-very-long-random-secret-key-here
+DEBUG=True                         # Set to False in production
+ALLOWED_HOSTS=localhost,127.0.0.1  # Add your domain in production
+
+# ─── DATABASE (switch from SQLite to PostgreSQL for production) ───────────
+# (Optional — SQLite used by default if not set)
+# DB_ENGINE=django.db.backends.postgresql
+# DB_NAME=sharpshop_prod
+# DB_USER=postgres
+# DB_PASSWORD=your_db_password
+# DB_HOST=localhost
+# DB_PORT=5432
+
+# ─── CLOUDINARY (Image/Media Storage) ────────────────────────────────────
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+# ─── CORS ─────────────────────────────────────────────────────────────────
+CORS_ALLOWED_ORIGINS=http://localhost:5173,https://yourdomain.com
+
+# ─── PAYMENT GATEWAYS ─────────────────────────────────────────────────────
+
+# Monnify (sandbox → https://sandbox.monnify.com | live → https://api.monnify.com)
+MONNIFY_API_KEY=MK_TEST_XXXXXXXXXXXX
+MONNIFY_SECRET_KEY=your_monnify_secret_key
+MONNIFY_CONTRACT_CODE=your_contract_code
+MONNIFY_BASE_URL=https://sandbox.monnify.com
+
+# OPay (sandbox → https://sandboxapi.opaycheckout.com | live → https://api.opaycheckout.com)
+OPAY_MERCHANT_ID=your_merchant_id
+OPAY_PUBLIC_KEY=your_public_key
+OPAY_SECRET_KEY=your_secret_key
+OPAY_BASE_URL=https://sandboxapi.opaycheckout.com
+
+# Manual Bank Transfer (displayed to customers on manual payment selection)
+MANUAL_PAYMENT_ACCOUNT=8035932192 Aminu Rabiu Opay
+
+# ─── FRONTEND URL ─────────────────────────────────────────────────────────
+FRONTEND_BASE_URL=http://localhost:5173
+# In production: FRONTEND_BASE_URL=https://yourdomain.com
+
+# ─── EMAIL (SMTP) ─────────────────────────────────────────────────────────
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=your_email@gmail.com
+EMAIL_HOST_PASSWORD=your_app_password   # Use Gmail App Password, not account pwd
+DEFAULT_FROM_EMAIL=Sharp Shop <your_email@gmail.com>
+SHARPSHOP_LOGO_URL=https://yourdomain.com/logo.png
+
+# ─── SMS PROVIDER ─────────────────────────────────────────────────────────
+# Choose one: MockSMSProvider, TwilioSMSProvider, TermiiSMSProvider,
+#             AfricasTalkingSMSProvider
+SMS_PROVIDER_CLASS=services.sms_service.MockSMSProvider
+
+# Twilio (if using TwilioSMSProvider)
+TWILIO_ACCOUNT_SID=your_account_sid
+TWILIO_AUTH_TOKEN=your_auth_token
+TWILIO_PHONE_NUMBER=+1234567890
+
+# Termii (if using TermiiSMSProvider)
+TERMII_API_KEY=your_termii_api_key
+TERMII_SENDER_ID=SharpShop
+
+# Africa's Talking (if using AfricasTalkingSMSProvider)
+AT_USERNAME=your_username
+AT_API_KEY=your_api_key
+AT_SENDER_ID=SharpShop
+
+# ─── SOFTWARE BRANDING ────────────────────────────────────────────────────
+SOFTWARE_NAME=Sharp Shop
+SOFTWARE_WEBSITE=https://sharpshop.com
+SOFTWARE_SUPPORT_EMAIL=support@sharpshop.com
+──────────────────────────────────────────────────────────────────────────────
+
+IMPORTANT SECURITY NOTES:
+  - Add .env to .gitignore immediately.
+  - Never share SECRET_KEY, API keys, or database passwords in chat/email.
+  - Generate a new SECRET_KEY for production using:
+      python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+  - For Gmail, use an App Password (not your account password). Enable 2FA on
+    your Gmail account and generate an App Password at myaccount.google.com.
+
+================================================================================
+ 10. PAYMENT GATEWAY INTEGRATION GUIDE
+================================================================================
+
+10.1 ARCHITECTURE OVERVIEW
+───────────────────────────
+  The payment system uses a Strategy pattern via a pluggable service layer.
+  New gateways are added WITHOUT modifying view or core code.
+
+  services/payments/
+    ├── payment_service.py  → PaymentService facade (dispatches to gateway classes)
+    ├── monnify.py          → Monnify gateway implementation
+    └── opay.py             → OPay gateway implementation
+
+  Every gateway class must implement:
+    - initialize_payment(reference, amount, email, callback_url, metadata)
+    - verify_payment(reference)
+    - validate_webhook(payload, signature)
+    - refund_payment(reference, amount, reason)
+
+  Payment Lifecycle:
+    Customer selects gateway → POST /api/payments/initialize/
+    → PaymentCore.initialize() → creates Payment(PENDING) → gets checkout_url
+    → Customer redirected to payment page
+    → Payment completes → Gateway POSTs webhook to /api/payments/webhooks/<gateway>/
+    → PaymentCore.process_webhook() validates signature & processes
+    → OR: Customer returns to /payment/verify/<reference> → POST /api/payments/verify/
+    → PaymentCore.verify() → queries gateway → marks SUCCESS → activates
+    → Fulfillment: order confirmed + stock deducted + email sent + notification created
+
+10.2 MONNIFY INTEGRATION (STEP-BY-STEP)
+─────────────────────────────────────────
+  Prerequisites:
+    1. Register at https://app.monnify.com (or sandbox at https://sandbox.monnify.com)
+    2. Create a business and get your Contract Code.
+    3. Obtain API Key and Secret Key from the dashboard.
+    4. Set up a Reserved Account for bank transfer payments.
+
+  Step 1 — Set Environment Variables:
+    MONNIFY_API_KEY=MK_TEST_xxxxxxxxxxxxxxxxxx
+    MONNIFY_SECRET_KEY=your_secret_key_here
+    MONNIFY_CONTRACT_CODE=your_contract_code
+    MONNIFY_BASE_URL=https://sandbox.monnify.com   ← sandbox
+    # Production: MONNIFY_BASE_URL=https://api.monnify.com
+
+  Step 2 — Authentication (handled automatically by the system):
+    The Monnify gateway class first calls POST /api/v1/auth/login with
+    base64-encoded "API_KEY:SECRET_KEY" to obtain a Bearer access token.
+    This token is used for all subsequent API calls.
+
+  Step 3 — Test Payment Initialization:
+    From frontend, call:
+      POST /api/payments/initialize/
+      {
+        "payment_type": "ORDER_PAYMENT",
+        "entity_id": <order_id>,
+        "gateway": "MONNIFY"
+      }
+    Response includes "payment_url" → redirect the customer there.
+
+  Step 4 — Configure Webhook in Monnify Dashboard:
+    URL: https://yourdomain.com/api/payments/webhooks/monnify/
+    Monnify will POST to this URL when payments are completed.
+    The system validates the monnify-signature header automatically.
+
+  Step 5 — Verify on Return:
+    When customer returns to your site after payment:
+      POST /api/payments/verify/
+      {"reference": "ORD-68498A1B-F3C2"}
+    The system queries Monnify's API to confirm and processes the order.
+
+  Monnify Webhook Payload Keys (parsed by PaymentCore):
+    Reference       : payload["eventData"]["paymentReference"]
+    Gateway Ref     : payload["eventData"]["transactionReference"]
+    Success Event   : payload["eventType"] == "SUCCESSFUL_TRANSACTION"
+    Payment Method  : payload["eventData"]["paymentMethod"]
+      → "CARD"             maps to CARD
+      → "ACCOUNT_TRANSFER" maps to BANK_TRANSFER
+      → "USSD"             maps to USSD
+
+10.3 OPAY INTEGRATION (STEP-BY-STEP)
+──────────────────────────────────────
+  Prerequisites:
+    1. Register at https://merchant.opay.ng
+    2. Get Merchant ID, Public Key, and Secret Key from the dashboard.
+    3. Request Cashier API access (for web checkout).
+
+  Step 1 — Set Environment Variables:
+    OPAY_MERCHANT_ID=your_merchant_id
+    OPAY_PUBLIC_KEY=your_public_key
+    OPAY_SECRET_KEY=your_secret_key
+    OPAY_BASE_URL=https://sandboxapi.opaycheckout.com  ← sandbox
+    # Production: OPAY_BASE_URL=https://api.opaycheckout.com
+
+  Step 2 — Test Payment Initialization:
+    POST /api/payments/initialize/
+    {
+      "payment_type": "ORDER_PAYMENT",
+      "entity_id": <order_id>,
+      "gateway": "OPAY"
+    }
+    Response includes "payment_url" → redirect customer there.
+
+  Step 3 — Configure Webhook in OPay Dashboard:
+    URL: https://yourdomain.com/api/payments/webhooks/opay/
+    The system validates the OPay HMAC-SHA512 signature header.
+
+  Step 4 — OPay Webhook Response (required by OPay):
+    The system responds with:
+      {"code": "00000", "message": "SUCCESS"}
+    on success, as OPay requires this specific format to stop retrying.
+
+  OPay Webhook Payload Keys (parsed by PaymentCore):
+    Reference       : payload["payload"]["reference"]
+    Gateway Ref     : payload["payload"]["orderNo"]
+    Success Status  : payload["payload"]["status"] in ("SUCCESSFUL", "SUCCESS")
+
+10.4 MANUAL BANK TRANSFER FLOW
+────────────────────────────────
+  Step 1: Customer chooses "Manual Transfer" at checkout.
+  Step 2: POST /api/payments/initialize/ with gateway="MANUAL"
+  Step 3: System returns account_details (from MANUAL_PAYMENT_ACCOUNT in .env)
+  Step 4: Customer transfers money to the bank account.
+  Step 5: Admin logs into Django admin or uses the admin endpoint to verify:
+          POST /api/payments/admin/verify-manual/<reference>/
+  Step 6: System marks payment SUCCESS and activates the order/subscription.
+
+10.5 WEBHOOK PROCESSING
+────────────────────────
+  How to test webhooks in development:
+    1. Install ngrok: https://ngrok.com/download
+    2. Run: ngrok http 8000
+    3. Copy the ngrok HTTPS URL (e.g., https://abc123.ngrok.io)
+    4. Set webhook URLs in Monnify/OPay dashboard to:
+       https://abc123.ngrok.io/api/payments/webhooks/monnify/
+       https://abc123.ngrok.io/api/payments/webhooks/opay/
+    5. ngrok will forward webhook POST requests to your local Django server.
+
+  Idempotency Protection:
+    The system checks if payment.status == 'SUCCESS' before processing a webhook.
+    Duplicate webhooks are safely ignored (returns {"accepted": True, "message": "Already processed"}).
+
+10.6 REFUND WORKFLOW
+─────────────────────
+  1. Customer requests refund: POST /api/refunds/request/
+     → Creates Refund(PENDING)
+  2. Admin reviews and approves: POST /api/refunds/<id>/approve/
+     → System calls gateway refund API
+     → On success: Refund(REFUNDED), Payment(REFUNDED)
+     → Customer notified by email
+  3. If gateway refund fails: Refund(FAILED) — manual processing required.
+  4. Admin can reject: POST /api/refunds/<id>/reject/
+
+================================================================================
+ 11. PDF & DOCUMENT DESIGN SYSTEM
+================================================================================
+
+All PDF documents in SharpShop share a unified design system defined in
+Backend/reports/pdf_branding.py.
+
+Color Palette:
+  BRAND_PRIMARY  = #042D53  (Deep Navy Blue)
+  BRAND_ACCENT   = #1E3A8A  (Vibrant Blue)
+  TEXT_DARK      = #0F172A  (Near Black)
+  TEXT_MUTED     = #475569  (Medium Gray)
+  BORDER_COLOR   = #E2E8F0  (Light Border)
+  LIGHT_BG       = #F8FAFC  (Off-White Background)
+  SUCCESS_GREEN  = #10B981  (Emerald Green for success states)
+  FAILED_RED     = #EF4444  (Rose Red for failure states)
+
+Document Types Produced:
+  - A4 Payment Receipt (payments/receipt.py)
+  - A4 Inventory Reports (inventory/views.py)
+  - A4 Purchase/Sale Invoices (customers/views.py)
+  - 80mm Thermal POS Receipt (inventory/views.py — ShopSale)
+  - A4 Loan Agreement Documents (loans/views.py)
+
+Store Branding Resolution (get_vendor_branding function):
+  Priority order for each branding field:
+    1. VendorShop.store_name / store_address / store_phone etc. (new fields)
+    2. VendorShop.shop_name / address / phone etc. (legacy fields)
+    3. Vendor.business_name / address / phone (business profile)
+    4. 'Sharp Shop' (final fallback)
+
+To add store logo to PDF:
+  - Vendor uploads logo via Settings → Store Branding in the dashboard.
+  - Logo is stored in Cloudinary (cloud) and locally cached.
+  - get_vendor_branding() returns the local file path (logo.path from ImageField).
+  - The PDF builder checks if the file exists before rendering it.
+
+================================================================================
+ 12. SMS & NOTIFICATION SERVICES
+================================================================================
+
+SMS Service (services/sms_service.py):
+  Architecture: Abstract SMSProvider with concrete implementations.
+  Active provider is selected via SMS_PROVIDER_CLASS in .env.
+
+  Available Providers:
+    MockSMSProvider        → Logs to terminal (default, no API key needed)
+    TwilioSMSProvider      → Twilio REST API
+    TermiiSMSProvider      → Termii API (Nigerian-focused)
+    AfricasTalkingSMSProvider → Africa's Talking API
+
+  To switch provider: Change SMS_PROVIDER_CLASS in .env and restart the server.
+  All SMS dispatches are persisted to the SMSLog database table.
+
+  Pre-built SMS Templates:
+    - OTP verification
+    - Order created / status updated
+    - Payment received
+    - Subscription activated / expired
+    - Vendor order approved
+
+Notification Service (services/notification_service.py):
+  Multi-channel notification dispatch (EMAIL + IN_APP + SMS).
+  Creates Notification records in the database (visible in dashboard bell icon).
+
+Email Service (services/email_service.py):
+  Uses Django's email backend (SMTP configured in .env).
+  Sends: receipt emails, subscription activation, password reset OTP.
+  In DEBUG mode with no EMAIL_HOST_USER: falls back to console backend
+  (emails are printed to terminal, not sent).
+
+================================================================================
+ 13. SECURITY ARCHITECTURE
+================================================================================
+
+Authentication:
+  - JWT Bearer tokens (SimpleJWT). Access token: 1 day. Refresh: 7 days.
+  - Passwords validated against Django's built-in validators.
+  - OTP codes are 5-digit random integers, valid for 10 minutes, single-use.
+  - Max 3 OTP verification attempts before code is invalidated.
+
+Rate Throttling (DRF ScopedRateThrottle):
+  - login:    5/minute  (brute-force protection)
+  - register: 5/minute  (spam prevention)
+  - otp:      5/hour    (OTP flooding prevention)
+  - payment:  10/minute (payment endpoint protection)
+  - anon:     100/minute (public API)
+  - user:     1000/minute (authenticated general traffic)
+
+CORS:
+  - In DEBUG mode: CORS_ALLOW_ALL_ORIGINS = True (for local development).
+  - In Production: Only domains in CORS_ALLOWED_ORIGINS are allowed.
+
+Production Security Headers (auto-applied when DEBUG=False):
+  - SECURE_SSL_REDIRECT = True       (force HTTPS)
+  - SESSION_COOKIE_SECURE = True
+  - CSRF_COOKIE_SECURE = True
+  - SECURE_HSTS_SECONDS = 31536000   (1-year HSTS)
+  - SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+  - SECURE_HSTS_PRELOAD = True
+  - SECURE_BROWSER_XSS_FILTER = True
+  - X_FRAME_OPTIONS = 'DENY'
+
+Audit Logging (AuditLog model):
+  Tracks: LOGIN, LOGOUT, PASSWORD_CHANGE, PRODUCT_CREATED, PAYMENT_ACTION,
+  ADMIN_ACTION, etc. Stores: user, action, resource, IP address, user agent.
+
+Data Isolation:
+  - All database queries are filtered by vendor FK (application-layer isolation).
+  - Django admin is accessible only at /ashmeen-control/ (obfuscated URL).
+  - Payment amount validation: refund amount ≤ original payment amount.
+  - Webhook signature validation before processing any gateway event.
+
+================================================================================
+ 14. DEPLOYMENT GUIDE
+================================================================================
+
+14.1 LOCAL DEVELOPMENT (CURRENT STATE)
+──────────────────────────────────────
+  Terminal 1 (Backend):
+    cd c:\SharpShop\Backend
+    python manage.py runserver
+
+  Terminal 2 (Frontend):
+    cd c:\SharpShop\Frontend
+    npm run dev
+
+  Access:
+    Backend API:  http://localhost:8000/
+    Frontend:     http://localhost:5173/
+    Admin:        http://localhost:8000/ashmeen-control/
+
+14.2 PRODUCTION DEPLOYMENT (RECOMMENDED)
+─────────────────────────────────────────
+  Server: Ubuntu 22.04 LTS (recommended)
+  Stack : Nginx + Gunicorn + PostgreSQL + Cloudinary
+
+  Step 1 — Server Setup:
+    sudo apt update && sudo apt upgrade -y
+    sudo apt install python3-pip python3-venv nginx postgresql -y
+
+  Step 2 — Database Setup (PostgreSQL):
+    sudo -u postgres psql
+    CREATE DATABASE sharpshop_prod;
+    CREATE USER sharpshop_user WITH PASSWORD 'strongpassword';
+    GRANT ALL PRIVILEGES ON DATABASE sharpshop_prod TO sharpshop_user;
+    \q
+
+  Step 3 — Clone & Install:
+    git clone <your_repo_url> /var/www/sharpshop
+    cd /var/www/sharpshop/Backend
+    python3 -m venv venv
+    source venv/bin/activate
+    pip install -r requirements.txt
+
+  Step 4 — Configure .env:
+    Create /var/www/sharpshop/Backend/.env with all production values.
+    Set DEBUG=False, ALLOWED_HOSTS=yourdomain.com, database credentials, etc.
+
+  Step 5 — Django Setup:
+    python manage.py migrate
+    python manage.py collectstatic --noinput
+    python manage.py createsuperuser
+
+  Step 6 — Gunicorn (WSGI Server):
+    gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3
+
+    Or create a systemd service file:
+    /etc/systemd/system/sharpshop.service:
+    ─────────────────────────────────────
+    [Unit]
+    Description=SharpShop Django Backend
+    After=network.target
+
+    [Service]
+    User=www-data
+    WorkingDirectory=/var/www/sharpshop/Backend
+    Environment="PATH=/var/www/sharpshop/Backend/venv/bin"
+    ExecStart=/var/www/sharpshop/Backend/venv/bin/gunicorn config.wsgi:application --bind unix:/run/sharpshop.sock --workers 3
+    Restart=always
+
+    [Install]
+    WantedBy=multi-user.target
+    ─────────────────────────────────────
+    sudo systemctl enable sharpshop
+    sudo systemctl start sharpshop
+
+  Step 7 — Nginx Configuration:
+    /etc/nginx/sites-available/sharpshop:
+    ─────────────────────────────────────
+    server {
+        listen 80;
+        server_name yourdomain.com www.yourdomain.com;
+        return 301 https://$server_name$request_uri;
+    }
+
+    server {
+        listen 443 ssl;
+        server_name yourdomain.com www.yourdomain.com;
+
+        ssl_certificate /etc/letsencrypt/live/yourdomain.com/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/yourdomain.com/privkey.pem;
+
+        # Serve React frontend
+        root /var/www/sharpshop/Frontend/dist;
+        index index.html;
+
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+
+        # Proxy API to Django
+        location /api/ {
+            proxy_pass http://unix:/run/sharpshop.sock;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+        }
+
+        # Django admin
+        location /ashmeen-control/ {
+            proxy_pass http://unix:/run/sharpshop.sock;
+            proxy_set_header Host $host;
+        }
+
+        # Static files
+        location /static/ {
+            alias /var/www/sharpshop/Backend/staticfiles/;
+        }
+    }
+    ─────────────────────────────────────
+    sudo ln -s /etc/nginx/sites-available/sharpshop /etc/nginx/sites-enabled/
+    sudo nginx -t
+    sudo systemctl restart nginx
+
+  Step 8 — SSL Certificate (Let's Encrypt):
+    sudo apt install certbot python3-certbot-nginx -y
+    sudo certbot --nginx -d yourdomain.com -d www.yourdomain.com
+
+  Step 9 — Build Frontend:
+    cd /var/www/sharpshop/Frontend
+    npm install
+    npm run build
+    # Builds to Frontend/dist/ which Nginx serves.
+
+================================================================================
+ 15. API ENDPOINT REFERENCE SUMMARY
+================================================================================
+
+AUTH ENDPOINTS (/api/auth/)
+  POST /api/auth/register/              Register new user/vendor
+  POST /api/auth/login/                 Login → JWT tokens
+  POST /api/auth/token/refresh/         Refresh access token
+  POST /api/auth/password-reset/        Request OTP for password reset
+  POST /api/auth/password-reset/verify/ Verify OTP
+  POST /api/auth/password-reset/confirm/ Set new password
+
+VENDOR ENDPOINTS (/api/vendors/)
+  GET/POST   /api/vendors/              List / create vendor
+  GET/PUT    /api/vendors/<id>/         Get / update vendor profile
+  GET/POST   /api/vendors/shop/         Get / update VendorShop settings
+  GET        /api/vendors/analytics/    Shop visitor analytics
+
+PRODUCT ENDPOINTS (/api/products/ and /api/marketplace/)
+  GET        /api/marketplace/products/                  Public product listing
+  GET        /api/marketplace/products/<id>/             Product detail
+  POST       /api/marketplace/products/<id>/review/      Submit review
+  GET        /api/marketplace/categories/                Category list
+  GET/POST   /api/products/                              Vendor product management
+
+ORDER ENDPOINTS (/api/orders/)
+  POST       /api/orders/place/                  Place a new order
+  GET        /api/orders/my-orders/              Customer's order history
+  GET/PATCH  /api/orders/<id>/                   Order detail / status update
+
+PAYMENT ENDPOINTS (/api/payments/)
+  POST       /api/payments/initialize/           Initialize payment
+  POST       /api/payments/verify/               Verify payment
+  POST       /api/payments/retry/                Retry failed payment
+  GET        /api/payments/history/              Payment history
+  GET        /api/payments/<id>/receipt/         Download PDF receipt
+  POST       /api/payments/webhooks/monnify/     Monnify webhook
+  POST       /api/payments/webhooks/opay/        OPay webhook
+  POST       /api/refunds/request/               Request refund
+  POST       /api/refunds/<id>/approve/          Admin approve refund
+  POST       /api/refunds/<id>/reject/           Admin reject refund
+  GET        /api/payments/admin/dashboard/      Admin payment analytics
+  POST       /api/payments/admin/verify-manual/<ref>/ Confirm manual payment
+
+INVENTORY ENDPOINTS (/api/inventory/)
+  GET/POST   /api/inventory/items/               Item management
+  GET/POST   /api/inventory/batches/             Batch management
+  GET        /api/inventory/movements/           Stock movement log
+  GET/POST   /api/inventory/sales/               POS sales
+  GET        /api/inventory/sales/<id>/receipt/  POS receipt PDF
+  GET/POST   /api/inventory/customers/           Shop customers
+  GET/POST   /api/inventory/shelves/             Shelf management
+
+CUSTOMER/CRM ENDPOINTS (/api/customers/)
+  GET/POST   /api/customers/                     CRM customer list
+  GET/POST   /api/customers/<id>/sales/          Customer sales / invoices
+  GET        /api/customers/<id>/ledger/         Customer ledger
+  POST       /api/customers/<id>/payments/       Record payment
+  GET        /api/customers/sale/<id>/invoice/   A4 invoice PDF
+
+SUPPLIER ENDPOINTS (/api/suppliers/)
+  GET/POST   /api/suppliers/suppliers/           Supplier management
+  GET        /api/suppliers/<id>/ledger/         Supplier ledger
+  GET/POST   /api/suppliers/purchases/           Purchase orders
+  GET/POST   /api/suppliers/payments/            Supplier payments
+
+PRODUCTION ENDPOINTS (/api/production/)
+  GET/POST   /api/production/                    Production runs
+
+LOAN ENDPOINTS (/api/loans/)
+  GET/POST   /api/loans/borrowers/               Borrower management
+  GET/POST   /api/loans/transactions/            Loan transactions
+  POST       /api/loans/repayments/              Record repayment
+  GET        /api/loans/<id>/document/           Loan agreement PDF
+
+REPORTS ENDPOINTS (/api/reports/)
+  GET        /api/reports/inventory/             Inventory report PDF
+  GET        /api/reports/profit/                Profit report PDF
+  GET        /api/reports/sales/                 Sales report PDF
+
+================================================================================
+ 16. KNOWN GOTCHAS & DEVELOPER NOTES
+================================================================================
+
+1. NAIRA SYMBOL IN PDFs:
+   ReportLab's default fonts (Helvetica/Times) do not support the ₦ character.
+   Using it directly causes a rendering box/placeholder to appear. The solution
+   is to use format_price() from pdf_branding.py which outputs plain decimals
+   (e.g., "1,250.00" instead of "₦1,250.00"). Reports display "NGN" as prefix
+   or rely on column headers for context.
+
+2. CLOUDINARY IN DEVELOPMENT:
+   All media files (product images, shop logos) are uploaded to Cloudinary, even
+   in development. If Cloudinary credentials are missing, image uploads will fail
+   silently or raise an error. In development, you can temporarily switch the
+   default storage backend to local filesystem if needed.
+
+3. TIME ZONE:
+   The server is configured for Africa/Lagos (WAT, UTC+1). All database
+   timestamps are stored in UTC and displayed in WAT. Ensure your frontend
+   correctly converts UTC to local time for display.
+
+4. EMAIL IN DEVELOPMENT:
+   If EMAIL_HOST_USER is empty in .env, Django automatically falls back to the
+   console backend — emails are printed to the terminal instead of being sent.
+   This is intentional for development. Add your SMTP credentials to test
+   actual email delivery.
+
+5. CELERY/REDIS:
+   Celery and Redis are listed in requirements.txt and configured in the project,
+   but are NOT actively used for background tasks in the current version. The
+   system processes payments and notifications synchronously (in-request).
+   For production scale, move notification and PDF generation to Celery tasks.
+
+6. SQLITE → POSTGRESQL MIGRATION:
+   When switching to PostgreSQL, run ALL migrations on the new database. SQLite
+   data cannot be directly migrated without using a data export tool (e.g.,
+   python manage.py dumpdata → loaddata). Plan for a clean production start or
+   use pg_restore from a dump.
+
+7. VENDOR ISOLATION ENFORCEMENT:
+   All vendor-scoped views use a get_vendor(request.user) utility from
+   vendors/utils.py. Never bypass this function when writing new views.
+   Always filter querysets by vendor to prevent data leakage between tenants.
+
+8. PRODUCT TYPES:
+   Products have a product_type field: 'ecommerce' or 'inventory'.
+   - 'ecommerce': Shown in the online shop (SubShop and marketplace).
+   - 'inventory': Linked to physical inventory items (POS only).
+   Do NOT confuse these two types when building features.
+
+9. INVENTORY vs E-SHOP STOCK SYNC:
+   By design choice, inventory stock and online shop stock are DECOUPLED.
+   The InventoryProductLink.sync_stock field exists but stock syncing is
+   intentionally disabled for the e-shop → inventory direction. Each system
+   manages its own stock independently. Only order confirmation deducts
+   from inventory IF the product-item link exists.
+
+10. DJANGO ADMIN URL:
+    The admin is at /ashmeen-control/ (not /admin/) for security through obscurity.
+    Do not change this without updating all references and informing your team.
+
+================================================================================
+ 17. GLOSSARY
+================================================================================
+
+Term              Definition
+─────────────────────────────────────────────────────────────────────────────
+Vendor            A merchant/business owner who uses SharpShop to run their
+                  business. Maps to the Vendor and VendorShop models.
+VendorShop        A vendor's online storefront with a unique URL slug.
+Tenant            In SaaS context, a single Vendor. All their data is scoped
+                  to their vendor ID in the shared database.
+FIFO              First-In, First-Out. The stock deduction strategy: oldest
+                  (nearest expiry) batches are depleted first.
+Batch             A distinct unit of stock with a specific production/purchase
+                  date and expiry date. One Item can have multiple batches.
+ShopSale          A POS (point-of-sale) transaction at the physical store.
+Sale              A CRM sale transaction (formal invoice with ledger entry).
+Order             An e-commerce order placed by a buyer on the online shop.
+SubShop           The vendor's public-facing e-commerce store page.
+Master Shop       The main SharpShop marketplace showing products from all
+                  Premium/Trial vendors.
+PaymentCore       Central payment business logic class. All payment operations
+                  go through this class, not directly to gateway APIs.
+MANUAL payment    Bank transfer payment where the customer pays directly to a
+                  bank account and an admin confirms it manually.
+JWT               JSON Web Token. Used for stateless authentication.
+WAT               West Africa Time (UTC+1). The system's timezone.
+DRF               Django REST Framework. Used for building the REST API.
+CORS              Cross-Origin Resource Sharing. Configured for the frontend
+                  domain to be able to make API calls.
+AccountType       A vendor-defined financial account (e.g., "Cash Box", "GTBank
+                  Account") used to categorize where money is received/paid from.
+CustomerLedger    A running record of all invoices and payments for a CRM
+                  customer, showing their outstanding balance.
+SupplierLedger    Same concept but for suppliers — tracks purchases and payments
+                  to show how much is owed to each supplier.
+AuditLog          Database record of security-relevant user actions.
+NumberedCanvas    Custom ReportLab canvas that adds page numbers and branding
+                  footer to every page of a generated PDF.
+
+================================================================================
+  END OF DOCUMENT
+================================================================================
+  Sharp Shop Platform Technical Documentation — Version 1.0
+  For support, questions, or updates: support@sharpshop.com
+================================================================================

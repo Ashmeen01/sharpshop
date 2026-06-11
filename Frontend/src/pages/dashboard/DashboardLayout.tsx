@@ -495,6 +495,13 @@ export default function DashboardLayout() {
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="p-0 hover:bg-transparent h-auto">
                       <Avatar className="h-10 w-10 border-2 border-primary/10 shadow-sm transition-transform hover:scale-105">
+                        {user?.is_vendor && user?.vendor_logo && (
+                          <img 
+                            src={user.vendor_logo} 
+                            alt="Vendor Logo" 
+                            className="w-full h-full object-cover"
+                          />
+                        )}
                         <AvatarFallback className="bg-primary/5 text-primary font-medium">
                           {user?.full_name?.split(' ')?.map(n => n[0]).join('') || 'U'}
                         </AvatarFallback>

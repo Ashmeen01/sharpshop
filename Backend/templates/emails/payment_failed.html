@@ -1,0 +1,54 @@
+{% extends "emails/base.html" %}
+
+{% block title %}Payment Failed – Sharp Shop{% endblock %}
+
+{% block content %}
+<h2 class="title" style="color: #DC2626;">Payment Failed ❌</h2>
+
+<p class="message">Hi <strong>{{ user_name }}</strong>,</p>
+
+<p class="message">
+  We were unable to process your payment. Below are the details of the failed transaction:
+</p>
+
+<!-- Transaction Card -->
+<div style="background-color: #FEF2F2; border-radius: 10px; padding: 24px; border: 1px solid #FCA5A5; margin: 20px 0;">
+  <table style="width: 100%; border-collapse: collapse;">
+    <tr>
+      <td style="font-size: 13px; color: #7F1D1D; padding: 8px 0; border-bottom: 1px solid #FEE2E2;">Transaction Reference</td>
+      <td style="font-size: 13px; font-weight: 600; color: #111827; padding: 8px 0; border-bottom: 1px solid #FEE2E2; text-align: right; font-family: monospace;">{{ reference }}</td>
+    </tr>
+    <tr>
+      <td style="font-size: 13px; color: #7F1D1D; padding: 8px 0; border-bottom: 1px solid #FEE2E2;">Gateway Used</td>
+      <td style="font-size: 13px; font-weight: 600; color: #111827; padding: 8px 0; border-bottom: 1px solid #FEE2E2; text-align: right;">{{ gateway }}</td>
+    </tr>
+    <tr>
+      <td style="font-size: 16px; font-weight: 700; color: #7F1D1D; padding: 14px 0 0;">Amount</td>
+      <td style="font-size: 22px; font-weight: 800; color: #DC2626; padding: 14px 0 0; text-align: right;">₦{{ amount }}</td>
+    </tr>
+  </table>
+</div>
+
+<!-- Status Badge -->
+<div style="text-align: center; margin: 16px 0;">
+  <span style="display: inline-block; background-color: #FEE2E2; color: #991B1B; font-size: 13px; font-weight: 700; padding: 6px 16px; border-radius: 50px; text-transform: uppercase; letter-spacing: 0.5px;">
+    Payment Unsuccessful
+  </span>
+</div>
+
+<p class="message" style="font-size: 14px; text-align: center; margin-bottom: 24px;">
+  Please click the button below to retry your payment using the same gateway or select a different payment method.
+</p>
+
+<div class="cta-container" style="text-align: center; margin-bottom: 20px;">
+  <a href="{{ retry_url }}" class="cta-button" style="background-color: #DC2626;">Retry Payment</a>
+</div>
+
+<p style="font-size: 13px; color: #9CA3AF; text-align: center; margin-top: 20px;">
+  If your bank account was debited, the money will usually be auto-reversed within 24 hours. For further assistance, contact our support team.
+</p>
+{% endblock %}
+
+{% block footer_note %}
+<p>This is an automated notification from Sharp Shop.</p>
+{% endblock %}

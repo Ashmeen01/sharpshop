@@ -290,3 +290,88 @@ class NotificationService:
             if phone_number:
                 send_func = lambda: WhatsAppService.send_subscription_activated_whatsapp(user_name, phone_number, plan_name, expiry_date)
                 cls.dispatch_notification(user, title, message, 'SUBSCRIPTION_ACTIVATED', 'WHATSAPP', send_func, metadata)
+
+    @classmethod
+    def send_payment_failed(cls, user, payment, email=True, in_app=True):
+        """
+        Triggers PAYMENT_FAILED notification when a payment fails or is cancelled.
+        """
+        title = "Payment Failed"
+        user_name = user.full_name or user.email.split('@')[0]
+        reference = getattr(payment, 'reference', str(payment))
+        amount = str(getattr(payment, 'amount', '0.00'))
+        gateway = getattr(payment, 'gateway', 'Unknown')
+
+        message = (
+            f"Hello {user_name}, your payment ({reference}) of ₦{amount} via {gateway} "
+            f"could not be processed. Please retry or use a different payment method."
+        )
+
+        metadata = {
+            'payment_reference': reference,
+            'amount': amount,
+            'gateway': gateway,
+        }
+
+        # 1. In-App
+        if in_app:
+            cls.dispatch_notification(user, title, message, 'PAYMENT_FAILED', 'IN_APP', lambda: True, metadata)
+
+        # 2. Email
+        if email and user.email and not user.email.endswith('@sharpshop.local'):
+            retry_url = f"http://localhost:5173/payment/retry/{reference}"
+            send_func = lambda: EmailService.send_email(
+                subject="Payment Failed – Sharp Shop",
+                template_name='emails/payment_failed.html',
+                context={
+                    'user_name': user_name,
+                    'reference': reference,
+                    'amount': amount,
+                    'gateway': gateway,
+                    'retry_url': retry_url,
+                },
+                recipient_list=[user.email],
+            )
+            cls.dispatch_notification(user, title, message, 'PAYMENT_FAILED', 'EMAIL', send_func, metadata)
+
+    @classmethod
+    def send_refund_completed(cls, user, refund, email=True, in_app=True):
+        """
+        Triggers REFUND_COMPLETED notification when a refund is fully processed.
+        """
+        title = "Refund Processed Successfully"
+        user_name = user.full_name or user.email.split('@')[0]
+        refund_id = getattr(refund, 'id', str(refund))
+        amount = str(getattr(refund, 'amount', '0.00'))
+        reference = refund.payment.reference if hasattr(refund, 'payment') else 'N/A'
+
+        message = (
+            f"Hello {user_name}, your refund of ₦{amount} for payment {reference} "
+            f"has been successfully processed. Please allow 3–5 business days for the amount to reflect."
+        )
+
+        metadata = {
+            'refund_id': refund_id,
+            'amount': amount,
+            'payment_reference': reference,
+        }
+
+        # 1. In-App
+        if in_app:
+            cls.dispatch_notification(user, title, message, 'REFUND_COMPLETED', 'IN_APP', lambda: True, metadata)
+
+        # 2. Email
+        if email and user.email and not user.email.endswith('@sharpshop.local'):
+            send_func = lambda: EmailService.send_email(
+                subject="Refund Processed – Sharp Shop",
+                template_name='emails/refund_completed.html',
+                context={
+                    'user_name': user_name,
+                    'refund_id': refund_id,
+                    'amount': amount,
+                    'payment_reference': reference,
+                    'support_url': 'http://localhost:5173/contact',
+                },
+                recipient_list=[user.email],
+            )
+            cls.dispatch_notification(user, title, message, 'REFUND_COMPLETED', 'EMAIL', send_func, metadata)

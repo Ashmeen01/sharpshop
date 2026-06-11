@@ -53,8 +53,50 @@ class VendorShop(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Added fields for Store Settings Upgrade (Phase 1)
+    store_name = models.CharField(max_length=255, blank=True, null=True)
+    store_logo = models.ImageField(upload_to='vendor_shops/logos/', blank=True, null=True)
+    store_address = models.TextField(blank=True, null=True)
+    store_phone = models.CharField(max_length=15, blank=True, null=True)
+    store_email = models.EmailField(blank=True, null=True)
+    store_website = models.URLField(blank=True, null=True)
+    store_tagline = models.CharField(max_length=255, blank=True, null=True)
+
+    def save(self, *args, **kwargs):
+        # Synchronize shop_name and store_name
+        if self.store_name:
+            self.shop_name = self.store_name
+        elif self.shop_name:
+            self.store_name = self.shop_name
+
+        # Synchronize logo and store_logo
+        if self.store_logo:
+            self.logo = self.store_logo
+        elif self.logo:
+            self.store_logo = self.logo
+
+        # Synchronize phone and store_phone
+        if self.store_phone:
+            self.phone = self.store_phone
+        elif self.phone:
+            self.store_phone = self.phone
+
+        # Synchronize email and store_email
+        if self.store_email:
+            self.email = self.store_email
+        elif self.email:
+            self.store_email = self.email
+
+        # Synchronize address and store_address
+        if self.store_address:
+            self.address = self.store_address
+        elif self.address:
+            self.store_address = self.address
+
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return self.shop_name
+        return self.shop_name or "Unnamed Shop"
 
 
 class ShopVisitor(models.Model):

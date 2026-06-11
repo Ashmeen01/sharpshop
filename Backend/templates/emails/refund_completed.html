@@ -1,0 +1,54 @@
+{% extends "emails/base.html" %}
+
+{% block title %}Refund Processed – Sharp Shop{% endblock %}
+
+{% block content %}
+<h2 class="title" style="color: #2563EB;">Refund Processed 🔄</h2>
+
+<p class="message">Hi <strong>{{ user_name }}</strong>,</p>
+
+<p class="message">
+  We have processed your refund request. Below is a summary of the refunded transaction details:
+</p>
+
+<!-- Refund Card -->
+<div style="background-color: #EFF6FF; border-radius: 10px; padding: 24px; border: 1px solid #BFDBFE; margin: 20px 0;">
+  <table style="width: 100%; border-collapse: collapse;">
+    <tr>
+      <td style="font-size: 13px; color: #1E3A8A; padding: 8px 0; border-bottom: 1px solid #DBEAFE;">Refund ID</td>
+      <td style="font-size: 13px; font-weight: 600; color: #111827; padding: 8px 0; border-bottom: 1px solid #DBEAFE; text-align: right;">REF-{{ refund_id }}</td>
+    </tr>
+    <tr>
+      <td style="font-size: 13px; color: #1E3A8A; padding: 8px 0; border-bottom: 1px solid #DBEAFE;">Original Reference</td>
+      <td style="font-size: 13px; font-weight: 600; color: #111827; padding: 8px 0; border-bottom: 1px solid #DBEAFE; text-align: right; font-family: monospace;">{{ payment_reference }}</td>
+    </tr>
+    <tr>
+      <td style="font-size: 16px; font-weight: 700; color: #1E3A8A; padding: 14px 0 0;">Amount Refunded</td>
+      <td style="font-size: 22px; font-weight: 800; color: #2563EB; padding: 14px 0 0; text-align: right;">₦{{ amount }}</td>
+    </tr>
+  </table>
+</div>
+
+<!-- Status Badge -->
+<div style="text-align: center; margin: 16px 0;">
+  <span style="display: inline-block; background-color: #DBEAFE; color: #1E40AF; font-size: 13px; font-weight: 700; padding: 6px 16px; border-radius: 50px; text-transform: uppercase; letter-spacing: 0.5px;">
+    Refund Completed
+  </span>
+</div>
+
+<p class="message" style="font-size: 14px; text-align: center; margin-bottom: 24px;">
+  Please allow 3 to 5 business days for the funds to appear in your account, depending on your bank's processing times.
+</p>
+
+<div class="cta-container" style="text-align: center; margin-bottom: 20px;">
+  <a href="{{ support_url }}" class="cta-button" style="background-color: #2563EB;">Contact Support</a>
+</div>
+
+<p style="font-size: 13px; color: #9CA3AF; text-align: center; margin-top: 20px;">
+  If you have any questions or do not receive your refund within 7 business days, please reply directly to this email or visit our help center.
+</p>
+{% endblock %}
+
+{% block footer_note %}
+<p>This is an automated notification from Sharp Shop.</p>
+{% endblock %}

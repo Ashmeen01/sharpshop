@@ -24,13 +24,23 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             'full_name': getattr(user, 'full_name', ''),
             'is_vendor': getattr(user, 'is_vendor', False),
             'is_staff': getattr(user, 'is_staff', False),
-            'email': getattr(user, 'email', '')
+            'email': getattr(user, 'email', ''),
+            'phone_number': getattr(user, 'phone_number', '')
         }
         
         if getattr(user, 'is_vendor', False):
             try:
                 if hasattr(user, 'vendor_profile') and hasattr(user.vendor_profile, 'shop'):
                     user_data['shop_slug'] = user.vendor_profile.shop.slug
+                    
+                    logo_field = getattr(user.vendor_profile.shop, 'store_logo', None) or getattr(user.vendor_profile.shop, 'logo', None)
+                    if logo_field and hasattr(logo_field, 'url'):
+                        # Need absolute URL for frontend
+                        request = self.context.get('request')
+                        if request:
+                            user_data['vendor_logo'] = request.build_absolute_uri(logo_field.url)
+                        else:
+                            user_data['vendor_logo'] = logo_field.url
             except:
                 pass
                 
@@ -39,8 +49,8 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
-    email = serializers.EmailField(required=False, allow_blank=True, default='')
-    full_name = serializers.CharField(required=False, allow_blank=True, default='')
+    email = serializers.EmailField(required=True, allow_blank=False)
+    full_name = serializers.CharField(required=True, allow_blank=False)
 
     class Meta:  # type: ignore
         model = User
