@@ -123,6 +123,8 @@ export default function Overview() {
   }
 
   const isStaff = vendorDashboardData?.is_staff;
+  const isEshopEnabled = user?.ecommerce_enabled !== false;
+  const isInventoryEnabled = user?.inventory_enabled !== false;
 
   const statCards = [
     {
@@ -133,7 +135,7 @@ export default function Overview() {
       bg: 'bg-primary/10',
     },
     {
-      title: isStaff ? 'TOTAL ORDERS' : 'ORDERS (DAILY)',
+      title: isStaff ? 'TOTAL ORDERS' : (isEshopEnabled ? 'ORDERS (DAILY)' : 'SALES (DAILY)'),
       value: stats?.total_orders || '0',
       icon: ShoppingCart,
       color: 'text-blue-500',
@@ -147,11 +149,11 @@ export default function Overview() {
       bg: 'bg-emerald-50',
     },
     {
-      title: isStaff ? 'TOTAL VENDORS' : (vendorDashboardData?.subscription_type === 'Free Trial' ? 'TRIAL DAYS LEFT' : 'SUBSCRIPTION DAYS'),
-      value: isStaff ? (stats?.vendors?.length || '0') : `${vendorDashboardData?.days_remaining || 0} Days`,
-      icon: isStaff ? Users : Zap,
-      color: !isStaff && vendorDashboardData?.days_remaining <= 7 ? 'text-red-500' : 'text-orange-500',
-      bg: !isStaff && vendorDashboardData?.days_remaining <= 7 ? 'bg-red-50' : 'bg-orange-50',
+      title: isStaff ? 'TOTAL VENDORS' : (!isEshopEnabled ? 'PRODUCTS IN STOCK' : (vendorDashboardData?.subscription_type === 'Free Trial' ? 'TRIAL DAYS LEFT' : 'SUBSCRIPTION DAYS')),
+      value: isStaff ? (stats?.vendors?.length || '0') : (!isEshopEnabled ? `${stats?.total_products || '0'}` : `${vendorDashboardData?.days_remaining || 0} Days`),
+      icon: isStaff ? Users : (!isEshopEnabled ? Package : Zap),
+      color: (!isStaff && isEshopEnabled && vendorDashboardData?.days_remaining <= 7) ? 'text-red-500' : 'text-orange-500',
+      bg: (!isStaff && isEshopEnabled && vendorDashboardData?.days_remaining <= 7) ? 'bg-red-50' : 'bg-orange-50',
     },
   ];
 
@@ -247,31 +249,50 @@ export default function Overview() {
              </Card>
           </div>
         ) : (
-          <Card className="border border-border/50 shadow-sm bg-white overflow-hidden flex flex-col">
-            <CardHeader className="bg-slate-50/50 border-b border-border/50">
-              <CardTitle className="text-lg font-medium text-primary">Subscription Status</CardTitle>
-              <CardDescription>Current plan details.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 flex-1 flex flex-col justify-center items-center text-center space-y-4">
-              <div className={`w-20 h-20 rounded-full flex items-center justify-center ${vendorDashboardData?.has_subscription ? 'bg-green-100' : 'bg-amber-100'}`}>
-                <Zap className={`h-10 w-10 ${vendorDashboardData?.has_subscription ? 'text-green-600' : 'text-amber-600'}`} />
-              </div>
-              <div>
-                <p className="text-xl font-medium text-primary uppercase">{vendorDashboardData?.subscription_type || 'FREE TRIAL'}</p>
-                <p className="text-sm font-medium text-muted-foreground">{vendorDashboardData?.has_subscription ? 'Active Premium Plan' : 'Standard Access'}</p>
-              </div>
-              <div className="w-full bg-slate-50 rounded-2xl p-4 space-y-2">
-                <div className="flex justify-between text-xs font-medium uppercase tracking-wider">
-                  <span className="text-muted-foreground">Days Remaining</span>
-                  <span className={vendorDashboardData?.days_remaining <= 7 ? 'text-red-600' : 'text-primary'}>{vendorDashboardData?.days_remaining} / 30</span>
+          isEshopEnabled ? (
+            <Card className="border border-border/50 shadow-sm bg-white overflow-hidden flex flex-col">
+              <CardHeader className="bg-slate-50/50 border-b border-border/50">
+                <CardTitle className="text-lg font-medium text-primary">Subscription Status</CardTitle>
+                <CardDescription>Current plan details.</CardDescription>
+              </CardHeader>
+              <CardContent className="p-6 flex-1 flex flex-col justify-center items-center text-center space-y-4">
+                <div className={`w-20 h-20 rounded-full flex items-center justify-center ${vendorDashboardData?.has_subscription ? 'bg-green-100' : 'bg-amber-100'}`}>
+                  <Zap className={`h-10 w-10 ${vendorDashboardData?.has_subscription ? 'text-green-600' : 'text-amber-600'}`} />
                 </div>
-                <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                  <div className={`h-full ${vendorDashboardData?.days_remaining <= 7 ? 'bg-red-500' : 'bg-primary'}`} style={{ width: `${(vendorDashboardData?.days_remaining / 30) * 100}%` }} />
+                <div>
+                  <p className="text-xl font-medium text-primary uppercase">{vendorDashboardData?.subscription_type || 'FREE TRIAL'}</p>
+                  <p className="text-sm font-medium text-muted-foreground">{vendorDashboardData?.has_subscription ? 'Active Standard Plan' : 'Standard Access'}</p>
                 </div>
-              </div>
-              <Button className="w-full bg-primary font-medium h-12 shadow-lg" onClick={() => navigate('/dashboard/subscriptions')}>Manage Plan</Button>
-            </CardContent>
-          </Card>
+                <div className="w-full bg-slate-50 rounded-2xl p-4 space-y-2">
+                  <div className="flex justify-between text-xs font-medium uppercase tracking-wider">
+                    <span className="text-muted-foreground">Days Remaining</span>
+                    <span className={vendorDashboardData?.days_remaining <= 7 ? 'text-red-600' : 'text-primary'}>{vendorDashboardData?.days_remaining} / 30</span>
+                  </div>
+                  <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                    <div className={`h-full ${vendorDashboardData?.days_remaining <= 7 ? 'bg-red-500' : 'bg-primary'}`} style={{ width: `${(vendorDashboardData?.days_remaining / 30) * 100}%` }} />
+                  </div>
+                </div>
+                <Button className="w-full bg-primary font-medium h-12 shadow-lg" onClick={() => navigate('/dashboard/subscriptions')}>Manage Plan</Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="border border-border/50 shadow-sm bg-white overflow-hidden flex flex-col">
+              <CardHeader className="bg-slate-50/50 border-b border-border/50">
+                <CardTitle className="text-lg font-medium text-primary">Inventory Status</CardTitle>
+                <CardDescription>Your stock levels.</CardDescription>
+              </CardHeader>
+              <CardContent className="p-6 flex-1 flex flex-col justify-center items-center text-center space-y-4">
+                <div className="w-20 h-20 rounded-full flex items-center justify-center bg-blue-100">
+                  <Package className="h-10 w-10 text-blue-600" />
+                </div>
+                <div>
+                  <p className="text-xl font-medium text-primary uppercase">ACTIVE</p>
+                  <p className="text-sm font-medium text-muted-foreground">{stats?.total_products || 0} items tracked</p>
+                </div>
+                <Button className="w-full bg-primary font-medium h-12 shadow-lg" onClick={() => navigate('/dashboard/items')}>Manage Inventory</Button>
+              </CardContent>
+            </Card>
+          )
         )}
       </div>
 

@@ -1,3 +1,4 @@
+from vendors.permissions import IsEcommerceEnabled
 from rest_framework import status, permissions
 from rest_framework.decorators import api_view, permission_classes, parser_classes
 from rest_framework.response import Response
@@ -8,7 +9,7 @@ from .serializers import ProductSerializer, CategorySerializer
 from vendors.models import Vendor, VendorShop
 
 @api_view(['POST'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 @parser_classes([MultiPartParser, FormParser])
 def create_product(request):
     user = request.user
@@ -77,7 +78,7 @@ def create_product(request):
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 @api_view(['PUT'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 @parser_classes([MultiPartParser, FormParser])
 def update_product(request, product_id):
     user = request.user
@@ -129,7 +130,7 @@ def update_product(request, product_id):
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 def vendor_product_list(request):
     user = request.user
     
@@ -269,7 +270,7 @@ def create_category(request):
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 @api_view(['POST'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 def create_review(request):
     from .models import ProductReview
     from .serializers import ProductReviewSerializer
@@ -287,7 +288,7 @@ def create_review(request):
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 def list_my_reviewed_products(request):
     from .models import ProductReview
     # Returns a list of product IDs that the user has reviewed
@@ -295,7 +296,7 @@ def list_my_reviewed_products(request):
     return Response(list(reviewed_ids))
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 def in_stock_products(request):
     """Return only products with stock > 0 and price > 0 for the current vendor."""
     from inventory.views import get_vendor

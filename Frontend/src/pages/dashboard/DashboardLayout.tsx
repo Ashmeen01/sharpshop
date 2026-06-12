@@ -292,23 +292,7 @@ export default function DashboardLayout() {
   }
 
   if (vendorStatus.trial_info?.is_blocked) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-6">
-        <div className="max-w-md w-full bg-white p-10 rounded-3xl shadow-2xl border border-border text-center space-y-6 animate-in zoom-in-95 duration-300">
-          <div className="w-20 h-20 bg-destructive/10 rounded-full flex items-center justify-center mx-auto">
-            <X className="w-10 h-10 text-destructive" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-2xl font-medium tracking-tight text-primary">Trial Expired</h2>
-            <p className="text-muted-foreground text-sm font-medium">
-              Your 30-day free trial has reached its limit. Please select a subscription plan to continue managing your shop.
-            </p>
-          </div>
-          <SubscriptionSelect onUpdate={fetchStatus} />
-          <Button variant="ghost" className="w-full font-medium" onClick={signOut}>Sign Out</Button>
-        </div>
-      </div>
-    );
+    return <SubscriptionSelect onUpdate={fetchStatus} />;
   }
 
   return (
@@ -343,9 +327,37 @@ export default function DashboardLayout() {
             <nav className="flex-1 overflow-y-auto py-4 px-4 space-y-5 scrollbar-hide">
               {menuGroups.map((group) => {
                 const isAdmin = user?.is_staff || user?.role === 'admin';
-                const filteredItems = group.items.filter(item => 
-                  item.roles.includes(isAdmin ? 'admin' : 'vendor')
-                );
+                const isEshopEnabled = user?.ecommerce_enabled !== false;
+                const isInventoryEnabled = user?.inventory_enabled !== false;
+
+                const filteredItems = group.items.filter(item => {
+                  if (!item.roles.includes(isAdmin ? 'admin' : 'vendor')) return false;
+                  
+                  if (!isAdmin) {
+                    const eshopPaths = ['/dashboard/orders', '/dashboard/products'];
+                    if (!isEshopEnabled && eshopPaths.some(p => item.path.startsWith(p))) return false;
+                    
+                    const inventoryPaths = ['/dashboard/items', '/dashboard/suppliers', '/dashboard/expenses', '/dashboard/billing'];
+                    if (!isInventoryEnabled && inventoryPaths.some(p => item.path.startsWith(p))) return false;
+                  }
+                  
+                  return true;
+                }).map(item => {
+                  if (!item.children) return item;
+                  
+                  const filteredChildren = item.children.filter(child => {
+                    if (!child.roles.includes(isAdmin ? 'admin' : 'vendor')) return false;
+                    if (!isAdmin) {
+                      const eshopPaths = ['/dashboard/orders', '/dashboard/products', '/dashboard/categories'];
+                      if (!isEshopEnabled && eshopPaths.some(p => child.path.startsWith(p))) return false;
+                      
+                      const inventoryPaths = ['/dashboard/items', '/dashboard/purchases', '/dashboard/suppliers', '/dashboard/expenses', '/dashboard/billing', '/dashboard/shelves', '/dashboard/production', '/dashboard/profit', '/dashboard/most-sold-items', '/dashboard/inventory-categories', '/dashboard/supplier-payments', '/dashboard/supplier-creditors'];
+                      if (!isInventoryEnabled && inventoryPaths.some(p => child.path.startsWith(p))) return false;
+                    }
+                    return true;
+                  });
+                  return { ...item, children: filteredChildren };
+                });
 
                 if (filteredItems.length === 0) return null;
 

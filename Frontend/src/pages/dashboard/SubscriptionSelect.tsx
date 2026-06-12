@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react';
 import { apiCall } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, ShieldCheck, Zap, X } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, Zap, LogOut } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { useAuth } from '@/hooks/useAuth';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { PaymentMethodSelector } from '@/components/payment/PaymentMethodSelector';
 
@@ -16,33 +17,34 @@ interface Plan {
 }
 
 export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void }) {
-    const [plans, setPlans] = useState<Plan[]>([]);
+    const [plan, setPlan] = useState<Plan | null>(null);
     const [loading, setLoading] = useState(true);
-    const [claiming, setClaiming] = useState(false);
-    const [submitting, setSubmitting] = useState<number | null>(null);
-    const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
+    const [submitting, setSubmitting] = useState(false);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState('monnify');
     const { toast } = useToast();
+    const { signOut } = useAuth();
 
     useEffect(() => {
         apiCall('/subscription/plans/', 'GET')
-            .then(data => setPlans(data))
+            .then(data => {
+                const standardPlan = data.find((p: Plan) => p.name.toLowerCase() === 'standard') || data[0];
+                setPlan(standardPlan);
+            })
             .catch(console.error)
             .finally(() => setLoading(false));
     }, []);
 
-    const handlePlanClick = (plan: Plan) => {
-        setSelectedPlan(plan);
+    const handleSubscribeClick = () => {
         setIsPaymentModalOpen(true);
     };
 
     const handleSubscribe = async () => {
-        if (!selectedPlan) return;
-        setSubmitting(selectedPlan.id);
+        if (!plan) return;
+        setSubmitting(true);
         try {
             const data = await apiCall('/payments/subscription/initiate/', 'POST', { 
-                plan_id: selectedPlan.id,
+                plan_id: plan.id,
                 provider: paymentMethod
             });
 
@@ -58,30 +60,12 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
                     description: "Please complete the bank transfer and contact support with your reference."
                 });
                 setIsPaymentModalOpen(false);
-                // Redirect to a specific instructions page or the verify page
                 window.location.href = `/payment/verify/${data.reference}`;
             }
         } catch (err: any) {
-            toast({ variant: "destructive", title: "Error", description: err.message });
+            toast({ variant: "destructive", title: "Error", description: err.message || "Payment initiation failed." });
         } finally {
-            setSubmitting(null);
-        }
-    };
-
-    const handleClaimTrial = async () => {
-        setClaiming(true);
-        try {
-            await apiCall('/vendors/claim-trial/', 'POST');
-            toast({
-                title: "Welcome to the Tribe!",
-                description: "Your 30-day free trial has been activated. Redirecting to dashboard..."
-            });
-            setTimeout(() => onUpdate(), 1500);
-        } catch (err: unknown) {
-            const error = err as Error;
-            toast({ variant: "destructive", title: "Trial Error", description: error.message });
-        } finally {
-            setClaiming(false);
+            setSubmitting(false);
         }
     };
 
@@ -92,128 +76,111 @@ export default function SubscriptionSelect({ onUpdate }: { onUpdate: () => void 
     );
 
     return (
-        <div className="min-h-screen bg-secondary/30 py-16 px-4 flex flex-col items-center">
-            <div className="max-w-4xl w-full space-y-12 animate-in fade-in slide-in-from-bottom-8 duration-700">
-                <div className="text-center space-y-4">
-                     <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent italic">
-                        Accelerate Your Sales
-                     </h1>
-                     <p className="text-muted-foreground text-lg max-w-2xl mx-auto font-medium">
-                        Choose the partner that fits your ambition. From local setup to global dominance, we've got you covered.
-                     </p>
-                </div>
+        <div className="min-h-screen bg-[#F8FAFC] py-16 px-4 flex flex-col items-center justify-center">
+            <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-center animate-in fade-in slide-in-from-bottom-8 duration-700">
+                {/* LEFT SIDE: Status & Description */}
+                <div className="space-y-8">
+                    <div className="space-y-4">
+                        <div className="inline-flex items-center gap-2 bg-red-50 text-red-600 px-4 py-2 rounded-full font-medium text-sm shadow-sm">
+                            <ShieldCheck className="w-5 h-5" />
+                            Trial Expired
+                        </div>
+                        <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl lg:text-6xl">
+                            Subscription Required
+                        </h1>
+                        <p className="text-slate-600 text-lg leading-relaxed max-w-lg">
+                            Your free trial has ended. Subscribe to continue managing your shop, uploading products, receiving orders, and selling through the SharpShop marketplace.
+                        </p>
+                    </div>
 
-                <div className="grid md:grid-cols-2 gap-8">
-                    {plans.map((plan) => (
-                        <Card key={plan.id} className={`relative overflow-hidden group hover:shadow-2xl transition-all duration-300 border-2 ${
-                            plan.is_premium ? 'border-primary shadow-primary/10' : 'border-transparent'
-                        }`}>
-                            {plan.is_premium && (
-                                <div className="absolute top-0 right-0 bg-primary text-primary-foreground px-4 py-1.5 rounded-bl-xl text-[10px] font-medium uppercase tracking-widest flex items-center gap-1 shadow-lg">
-                                    <Zap className="w-3 h-3 fill-current" /> Most Popular
-                                </div>
-                            )}
-                            <CardHeader className="pb-8">
-                                <CardTitle className="text-3xl font-medium">{plan.name}</CardTitle>
-                                <CardDescription className="text-base font-medium">{plan.description}</CardDescription>
-                                <div className="mt-6 flex items-baseline gap-1">
-                                    <span className="text-5xl font-medium tracking-tighter italic">₦{parseInt(plan.price).toLocaleString()}</span>
-                                    <span className="text-muted-foreground font-medium">/mo</span>
-                                </div>
-                            </CardHeader>
-                            <CardContent className="space-y-8">
-                                <ul className="space-y-4">
-                                    <li className="flex items-center gap-3 text-sm font-medium">
-                                        <div className="bg-primary/10 p-1 rounded-full"><CheckCircle2 className="text-primary w-4 h-4"/></div>
-                                        Verified Business Status
-                                    </li>
-                                    <li className="flex items-center gap-3 text-sm font-medium">
-                                        <div className="bg-primary/10 p-1 rounded-full"><CheckCircle2 className="text-primary w-4 h-4"/></div>
-                                        Unlimited Inventory Access
-                                    </li>
-                                    {plan.is_premium && (
-                                        <li className="flex items-center gap-3 text-sm font-medium text-primary">
-                                            <div className="bg-primary/20 p-1 rounded-full"><ShieldCheck className="text-primary w-4 h-4"/></div>
-                                            Priority Global Spotlight
-                                        </li>
-                                    )}
-                                </ul>
-                                <Button 
-                                    className="w-full h-12 text-base font-medium rounded-xl shadow-lg transition-transform active:scale-95" 
-                                    variant={plan.is_premium ? 'default' : 'outline'}
-                                    disabled={submitting !== null || claiming}
-                                    onClick={() => handlePlanClick(plan)}
-                                >
-                                    {submitting === plan.id ? (
-                                        <div className="flex items-center gap-2">
-                                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                            Processing...
-                                        </div>
-                                    ) : 'Get Started Now'}
-                                </Button>
-                            </CardContent>
-                        </Card>
-                    ))}
-                </div>
-
-                <div className="pt-8 border-t border-border flex flex-col items-center gap-6">
-                    <div className="flex flex-col items-center gap-2">
-                        <p className="text-muted-foreground font-medium text-sm tracking-wide">NOT READY TO COMMIT?</p>
-                        <Button 
-                            variant="link" 
-                            className="text-primary font-medium text-lg h-auto p-0 hover:no-underline group"
-                            onClick={handleClaimTrial}
-                            disabled={claiming || submitting !== null}
-                        >
-                            <span className="relative">
-                                Claim 30 days free trial
-                                <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full" />
-                            </span>
+                    <div className="space-y-4">
+                        <Button variant="ghost" className="text-slate-500 hover:text-slate-800" onClick={signOut}>
+                            <LogOut className="w-4 h-4 mr-2" /> Sign Out
                         </Button>
                     </div>
-                    <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-[0.2em]">
-                        One-time offer for new partners only. Terms apply.
-                    </p>
                 </div>
+
+                {/* RIGHT SIDE: Standard Plan Card */}
+                <Card className="relative overflow-hidden border-2 border-primary shadow-2xl shadow-primary/10 bg-white rounded-[2rem]">
+                    <div className="absolute top-0 right-0 bg-primary text-white px-5 py-2 rounded-bl-2xl text-[10px] font-bold uppercase tracking-widest flex items-center gap-1 shadow-md">
+                        <Zap className="w-3 h-3 fill-current" /> All Access
+                    </div>
+                    <CardHeader className="pb-6 pt-12 px-8">
+                        <CardTitle className="text-2xl font-bold text-slate-900">Standard Vendor Subscription</CardTitle>
+                        <CardDescription className="text-base font-medium mt-2">Full platform access</CardDescription>
+                        <div className="mt-8 flex flex-col gap-1">
+                            <div className="flex items-baseline gap-1">
+                                <span className="text-5xl font-bold tracking-tighter text-slate-900">₦9,000</span>
+                                <span className="text-slate-500 font-medium text-lg">/month</span>
+                            </div>
+                            <span className="text-sm text-slate-500 font-medium">Just ₦300 per day (₦300 × 30 days)</span>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="space-y-8 px-8 pb-10">
+                        <ul className="space-y-4">
+                            {[
+                                "Verified Vendor Status",
+                                "Personal Online Shop",
+                                "Unlimited Product Uploads",
+                                "Marketplace Visibility",
+                                "Order Management",
+                                "Customer Management",
+                                "Inventory Access (when enabled)",
+                                "Future WhatsApp Commerce Integration"
+                            ].map((feature, idx) => (
+                                <li key={idx} className="flex items-center gap-3 text-sm font-medium text-slate-700">
+                                    <div className="bg-primary/10 p-1.5 rounded-full shrink-0">
+                                        <CheckCircle2 className="text-primary w-4 h-4"/>
+                                    </div>
+                                    {feature}
+                                </li>
+                            ))}
+                        </ul>
+                        <Button 
+                            className="w-full h-14 text-lg font-bold rounded-xl shadow-lg hover:shadow-primary/25 transition-all" 
+                            disabled={submitting}
+                            onClick={handleSubscribeClick}
+                        >
+                            {submitting ? 'Processing...' : 'Subscribe Now'}
+                        </Button>
+                    </CardContent>
+                </Card>
             </div>
 
-            {/* Payment Method Selection Modal */}
+            {/* Payment Modal */}
             <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>
-                <DialogContent className="sm:max-w-[450px] p-0 overflow-hidden rounded-3xl border-none shadow-2xl">
-                    <DialogHeader className="p-8 bg-primary/5 pb-6">
-                        <div className="flex justify-between items-center mb-2">
-                             <DialogTitle className="text-2xl font-medium italic tracking-tighter uppercase">Finalize Your Plan</DialogTitle>
-                        </div>
-                        <DialogDescription className="text-sm font-medium text-muted-foreground/80 leading-relaxed">
-                            You've chosen the <span className="text-primary">{selectedPlan?.name}</span> plan. 
-                            How would you like to handle the investment?
+                <DialogContent className="sm:max-w-[450px] p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
+                    <DialogHeader className="p-8 bg-slate-50 pb-6 border-b border-border">
+                        <DialogTitle className="text-2xl font-bold text-slate-900">Finalize Payment</DialogTitle>
+                        <DialogDescription className="text-sm font-medium text-slate-500 mt-2">
+                            Standard Vendor Subscription
                         </DialogDescription>
                     </DialogHeader>
                     
-                    <div className="p-8 pt-0 space-y-6">
+                    <div className="p-8 pt-6 space-y-6 bg-white">
                         <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
                         
-                        <div className="bg-slate-50 p-4 rounded-2xl border border-dashed border-border flex justify-between items-center">
+                        <div className="bg-slate-50 p-5 rounded-2xl border border-border flex justify-between items-center">
                              <div>
-                                <p className="text-[10px] font-medium uppercase text-muted-foreground tracking-widest">Total to Invest</p>
-                                <p className="text-xl font-medium italic">₦{parseInt(selectedPlan?.price || '0').toLocaleString()}</p>
+                                <p className="text-[10px] font-bold uppercase text-slate-500 tracking-widest mb-1">Total to Invest</p>
+                                <p className="text-2xl font-bold text-slate-900">₦9,000</p>
                              </div>
-                             <ShieldCheck className="h-8 w-8 text-primary/40" />
+                             <ShieldCheck className="h-10 w-10 text-primary/40" />
                         </div>
                     </div>
 
-                    <DialogFooter className="p-8 pt-0 flex-col sm:flex-row gap-3">
+                    <DialogFooter className="p-8 pt-0 flex-col sm:flex-row gap-3 bg-white">
                         <Button 
                             variant="ghost" 
                             onClick={() => setIsPaymentModalOpen(false)}
-                            className="font-medium rounded-xl"
+                            className="font-medium rounded-xl h-12 bg-slate-100 hover:bg-slate-200"
                         >
                             Cancel
                         </Button>
                         <Button 
                             onClick={handleSubscribe} 
-                            disabled={submitting !== null}
-                            className="flex-1 h-12 text-base font-medium uppercase tracking-widest rounded-xl shadow-lg shadow-primary/20"
+                            disabled={submitting}
+                            className="flex-1 h-12 text-base font-bold rounded-xl shadow-md"
                         >
                             {submitting ? 'Processing...' : 'Confirm & Pay'}
                         </Button>

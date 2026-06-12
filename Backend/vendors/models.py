@@ -113,3 +113,23 @@ class ShopVisitor(models.Model):
 
     def __str__(self):
         return f"Visitor to {self.vendor.business_name} at {self.created_at}"
+
+class BusinessAccessControl(models.Model):
+    vendor = models.OneToOneField(Vendor, on_delete=models.CASCADE, related_name='access_control')
+    ecommerce_enabled = models.BooleanField(default=True)
+    inventory_enabled = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if not self.ecommerce_enabled and not self.inventory_enabled:
+            raise ValidationError("At least one business solution must be enabled.")
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.vendor.business_name} Access Control"
+

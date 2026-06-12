@@ -53,9 +53,9 @@ class PaymentCoreTests(TestCase):
 
         # Subscription Setup
         self.plan = SubscriptionPlan.objects.create(
-            name='Premium',
+            name='Standard',
             price=Decimal('10000.00'),
-            description='Premium seller benefits',
+            description='Standard seller benefits',
             is_premium=True
         )
 

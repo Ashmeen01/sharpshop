@@ -38,6 +38,8 @@ interface Vendor {
   local_government: string;
   address: string;
   has_subscription: boolean;
+  ecommerce_enabled: boolean;
+  inventory_enabled: boolean;
 }
 
 export default function AdminVendors() {
@@ -85,8 +87,9 @@ export default function AdminVendors() {
       if (selectedVendor && selectedVendor.id === vendorId) {
         setSelectedVendor({...selectedVendor, [field]: !currentValue} as Vendor);
       }
-    } catch (error) {
-      toast.error('Failed to update permission');
+    } catch (err: unknown) {
+      const error = err as Error;
+      toast.error(error.message || 'Failed to update permission');
     }
   };
 
@@ -311,7 +314,7 @@ export default function AdminVendors() {
                           <div className="flex flex-col text-xs gap-1">
                             <span className="text-[10px] text-slate-600 font-medium truncate">{vendor.email}</span>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <Badge variant={vendor.subscription_type === 'Premium' ? "default" : (vendor.subscription_type === 'Free Trial' ? "secondary" : "outline")} className="text-[9px] px-1.5 h-4 font-bold uppercase tracking-tighter">
+                              <Badge variant={vendor.subscription_type === 'Standard' ? "default" : (vendor.subscription_type === 'Free Trial' ? "secondary" : "outline")} className="text-[9px] px-1.5 h-4 font-bold uppercase tracking-tighter">
                                 {vendor.subscription_type || 'No Sub'}
                               </Badge>
                               <span className="text-[9px] flex items-center gap-1 text-slate-400 font-bold uppercase tracking-tighter whitespace-nowrap">
@@ -440,6 +443,28 @@ export default function AdminVendors() {
                     </Button>
                   </div>
                 </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] uppercase text-muted-foreground font-medium tracking-widest">Solution Management</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button 
+                      variant="outline" 
+                      className={`h-16 flex flex-col gap-1 ${selectedVendor.ecommerce_enabled ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'text-slate-400 border-slate-200'}`}
+                      onClick={() => handleTogglePermission(selectedVendor.id, 'ecommerce_enabled', selectedVendor.ecommerce_enabled)}
+                    >
+                      <CheckCircle className={`h-5 w-5 ${selectedVendor.ecommerce_enabled ? 'text-indigo-500' : 'text-slate-300'}`} />
+                      <span className="text-[10px] font-medium">E-SHOP SOLUTION</span>
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      className={`h-16 flex flex-col gap-1 ${selectedVendor.inventory_enabled ? 'border-teal-500 bg-teal-50 text-teal-700' : 'text-slate-400 border-slate-200'}`}
+                      onClick={() => handleTogglePermission(selectedVendor.id, 'inventory_enabled', selectedVendor.inventory_enabled)}
+                    >
+                      <CheckCircle className={`h-5 w-5 ${selectedVendor.inventory_enabled ? 'text-teal-500' : 'text-slate-300'}`} />
+                      <span className="text-[10px] font-medium">INVENTORY/ERP</span>
+                    </Button>
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-4">
@@ -447,7 +472,7 @@ export default function AdminVendors() {
                   <Label className="text-[10px] uppercase text-muted-foreground font-medium tracking-widest">Subscription Control</Label>
                   <div className="bg-primary/5 p-4 rounded-xl border border-primary/10 space-y-4">
                     <div className="flex justify-between items-center">
-                      <Badge variant={selectedVendor.subscription_type === 'Premium' ? "default" : (selectedVendor.subscription_type === 'Free Trial' ? "secondary" : "outline")}>
+                      <Badge variant={selectedVendor.subscription_type === 'Standard' ? "default" : (selectedVendor.subscription_type === 'Free Trial' ? "secondary" : "outline")}>
                         {selectedVendor.subscription_type || 'NO ACTIVE PLAN'}
                       </Badge>
                       <div className="text-right">
@@ -481,9 +506,8 @@ export default function AdminVendors() {
 
                     <div className="space-y-2 pt-2 border-t border-primary/10">
                       <Label className="text-[9px] font-medium text-muted-foreground">SWITCH PLAN MANUALLY</Label>
-                      <div className="grid grid-cols-3 gap-1">
-                        <Button size="sm" variant={selectedVendor.subscription_type === 'Normal' ? 'default' : 'outline'} className="text-[9px] h-7" onClick={() => handleUpdatePlan(selectedVendor.id, 'Normal')}>Normal</Button>
-                        <Button size="sm" variant={selectedVendor.subscription_type === 'Premium' ? 'default' : 'outline'} className="text-[9px] h-7" onClick={() => handleUpdatePlan(selectedVendor.id, 'Premium')}>Premium</Button>
+                      <div className="grid grid-cols-2 gap-1">
+                        <Button size="sm" variant={selectedVendor.subscription_type === 'Standard' ? 'default' : 'outline'} className="text-[9px] h-7" onClick={() => handleUpdatePlan(selectedVendor.id, 'Standard')}>Standard</Button>
                         <Button size="sm" variant={selectedVendor.subscription_type === 'Free Trial' ? 'default' : 'outline'} className="text-[9px] h-7" onClick={() => handleUpdatePlan(selectedVendor.id, 'Free Trial')}>Trial</Button>
                       </div>
                     </div>

@@ -222,7 +222,7 @@ export default function AdminShops() {
                           </Badge>
                         </td>
                         <td className="px-3 py-2.5 border-r border-border/20 text-center">
-                          <Badge variant={shop.is_premium ? "default" : "outline"} className="text-[9px]">{shop.is_premium ? 'Premium' : 'Standard'}</Badge>
+                          <Badge variant="default" className="text-[9px]">Standard</Badge>
                         </td>
                         <td className="px-3 py-2.5 text-center">
                           <DropdownMenu>
@@ -292,8 +292,8 @@ export default function AdminShops() {
                     <Badge variant={selectedShop.is_active ? 'outline' : 'destructive'} className={selectedShop.is_active ? 'border-green-500 text-green-500' : ''}>
                       {selectedShop.is_active ? 'LIVE' : 'DEACTIVATED'}
                     </Badge>
-                    <Badge variant={selectedShop.is_premium ? 'default' : 'secondary'}>
-                      {selectedShop.is_premium ? 'PREMIUM' : 'NORMAL'}
+                    <Badge variant="default">
+                      STANDARD
                     </Badge>
                     {selectedShop.is_verified && (
                       <Badge variant="outline" className="border-blue-500 text-blue-500 bg-blue-50">

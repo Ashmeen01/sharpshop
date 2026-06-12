@@ -1,3 +1,4 @@
+from vendors.permissions import IsInventoryEnabled
 from rest_framework import status, permissions, viewsets, serializers
 from decimal import Decimal
 from rest_framework.decorators import api_view, permission_classes, action
@@ -97,7 +98,7 @@ def _build_pdf_header(elements, store_name, store_address, store_phone, logo_pat
 # ─────────────────────────────────────────────
 
 @api_view(['GET', 'POST'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def customer_list_create(request):
     vendor = get_vendor(request.user)
     if not vendor and not request.user.is_staff:
@@ -121,7 +122,7 @@ def customer_list_create(request):
 
 
 @api_view(['GET', 'PUT', 'DELETE'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def customer_detail(request, customer_id):
     vendor = get_vendor(request.user)
     customer = get_object_or_404(ShopCustomer, id=customer_id)
@@ -149,7 +150,7 @@ def customer_detail(request, customer_id):
 # ─────────────────────────────────────────────
 
 @api_view(['GET', 'POST'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def sale_list_create(request):
     vendor = get_vendor(request.user)
 
@@ -288,7 +289,7 @@ def sale_list_create(request):
 # ─────────────────────────────────────────────
 
 @api_view(['GET', 'POST'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def payment_list_create(request):
     vendor = get_vendor(request.user)
 
@@ -366,7 +367,7 @@ def payment_list_create(request):
 # ─────────────────────────────────────────────
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def debtor_list(request):
     vendor = get_vendor(request.user)
     from django.db.models import Sum, F
@@ -423,7 +424,7 @@ def debtor_list(request):
 # ─────────────────────────────────────────────
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def inventory_summary(request):
     vendor = get_vendor(request.user)
     if not vendor:
@@ -444,7 +445,7 @@ def inventory_summary(request):
     })
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def most_sold_analytics(request):
     """
     Returns daily product sales analytics, aggregated and sorted by quantity sold.
@@ -521,7 +522,7 @@ def most_sold_analytics(request):
 
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def most_sold_items_pdf(request):
     """
     Generates a professional PDF report for Most Sold Items.
@@ -727,7 +728,7 @@ def most_sold_items_pdf(request):
     return FileResponse(buffer, as_attachment=False, filename=f"Most_Sold_Items_{vendor.business_name}.pdf")
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def inventory_analytics(request):
     vendor = get_vendor(request.user)
     if not vendor:
@@ -770,7 +771,7 @@ def inventory_analytics(request):
 
 class InventoryCategoryViewSet(viewsets.ModelViewSet):
     serializer_class = InventoryCategorySerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         user = self.request.user
@@ -794,7 +795,7 @@ class InventoryCategoryViewSet(viewsets.ModelViewSet):
 
 class ShelfViewSet(viewsets.ModelViewSet):
     serializer_class = ShelfSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         user = self.request.user
@@ -818,7 +819,7 @@ class ShelfViewSet(viewsets.ModelViewSet):
 
 class ShelfItemViewSet(viewsets.ModelViewSet):
     serializer_class = ShelfItemSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         user = self.request.user
@@ -908,7 +909,7 @@ class ShelfItemViewSet(viewsets.ModelViewSet):
 # ─────────────────────────────────────────────
 
 @api_view(['POST'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def supplier_purchase(request):
     """
     Create a supplier purchase for one or more items.
@@ -1052,7 +1053,7 @@ def supplier_purchase(request):
 
 
 @api_view(['POST'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def void_purchase(request, purchase_id):
     """
     Voids a purchase:
@@ -1152,7 +1153,7 @@ def void_purchase(request, purchase_id):
 # ─────────────────────────────────────────────
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def item_ledger_pdf(request, item_id):
     try:
         nigeria_tz = pytz.timezone('Africa/Lagos')
@@ -1302,7 +1303,7 @@ def item_ledger_pdf(request, item_id):
         return Response({'error': f'PDF Generation Failed: {str(e)}'}, status=500)
         
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def export_inventory_report(request):
     """Generate a clean black-and-white Items Report PDF with store name and bold totals."""
     try:
@@ -1477,7 +1478,7 @@ def export_inventory_report(request):
 
 class ItemViewSet(viewsets.ModelViewSet):
     serializer_class = ItemSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         user = self.request.user
@@ -1496,7 +1497,7 @@ class ItemViewSet(viewsets.ModelViewSet):
 
 class InventoryProductLinkViewSet(viewsets.ModelViewSet):
     serializer_class = InventoryProductLinkSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         user = self.request.user

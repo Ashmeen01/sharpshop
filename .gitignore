@@ -1,9 +1,8 @@
-# Root ignore for SharpShop Monorepo
-
 # Environment Variables
 .env
 **/.env
 **/.env.local
+**/.env.*.local
 
 # Python
 **/__pycache__/
@@ -12,6 +11,22 @@
 **/venv/
 **/.venv/
 **/.python-version
+**/env/
+**/build/
+**/develop-eggs/
+**/dist/
+**/downloads/
+**/eggs/
+**/.eggs/
+**/lib/
+**/lib64/
+**/parts/
+**/sdist/
+**/var/
+**/wheels/
+*.egg-info/
+.installed.cfg
+*.egg
 
 # Node / Frontend
 **/node_modules/
@@ -23,6 +38,10 @@
 **/.bun/
 **/bun.lock
 **/bun.lockb
+**/npm-debug.log*
+**/yarn-debug.log*
+**/yarn-error.log*
+**/.pnpm-debug.log*
 
 # Django specific
 **/db.sqlite3
@@ -35,27 +54,21 @@
 **/trigger_sale.py
 **/view_ledger.py
 
-# IDEs
+# IDEs / OS
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# OS
 .DS_Store
 Thumbs.db
+.directory
 
-# Logs
+# Logs & Scratch
 *.log
 pip-log.txt
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Scratch & Dev Utilities
 **/scratch/
+**/tmp/
+**/temp/
 **/check_libs.py
 **/test_*.py
 **/debug_*.py
-**/tmp/
-**/temp/

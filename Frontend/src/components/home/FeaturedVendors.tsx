@@ -79,9 +79,7 @@ export function FeaturedVendors() {
                      <span className="text-primary/20 font-medium text-4xl italic">{vendor.name[0]}</span>
                   </div>
                 )}
-                {vendor.is_premium && (
-                  <Badge className="absolute top-2 right-2 bg-primary">Premium</Badge>
-                )}
+                <Badge className="absolute top-2 right-2 bg-primary">Verified</Badge>
               </div>
               <div className="p-4">
                 <div className="flex items-start justify-between mb-2">

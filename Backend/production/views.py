@@ -1,3 +1,4 @@
+from vendors.permissions import IsInventoryEnabled
 from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
 from decimal import Decimal, InvalidOperation
@@ -8,7 +9,7 @@ from inventory.views import get_vendor
 
 class ProductionViewSet(viewsets.ModelViewSet):
     serializer_class = ProductionSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         vendor = get_vendor(self.request.user)

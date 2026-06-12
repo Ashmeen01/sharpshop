@@ -23,9 +23,9 @@ const stats = [
 ];
 
 const recentShops = [
-  { id: '1', name: 'TechZone Store', owner: 'John Doe', plan: 'Premium', products: 45, status: 'Active' },
+  { id: '1', name: 'TechZone Store', owner: 'John Doe', plan: 'Standard', products: 45, status: 'Active' },
   { id: '2', name: 'Fashion Hub', owner: 'Sarah Smith', plan: 'Free', products: 23, status: 'Active' },
-  { id: '3', name: 'Home Essentials', owner: 'Mike Brown', plan: 'Premium', products: 67, status: 'Active' },
+  { id: '3', name: 'Home Essentials', owner: 'Mike Brown', plan: 'Standard', products: 67, status: 'Active' },
   { id: '4', name: 'GadgetWorld', owner: 'Ada Nwosu', plan: 'Free', products: 12, status: 'Pending' },
 ];
 
@@ -102,7 +102,7 @@ export default function AdminOverview() {
                         </div>
                       </td>
                       <td className="px-3 py-2 border-r border-border/20 text-center">
-                        <Badge variant={shop.plan === 'Premium' ? 'default' : 'secondary'} className="text-[9px]">
+                        <Badge variant={shop.plan === 'Standard' ? 'default' : 'secondary'} className="text-[9px]">
                           {shop.plan}
                         </Badge>
                       </td>

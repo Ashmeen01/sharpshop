@@ -541,13 +541,12 @@ def get_shop_details(request, slug):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def featured_vendors(request):
-    """Return top 6 featured vendors (Premium and manually featured)"""
+    """Return top 6 featured vendors (verified and subscribed)"""
     vendors = Vendor.objects.filter(
         is_verified=True, 
         shop__is_active=True,
         is_featured=True,
         has_subscription=True,
-        subscription_type='Premium'
     )[:6]
     data = []
     for v in vendors:
@@ -626,6 +625,8 @@ def admin_vendor_list(request):
                 'shop_is_active': shop_is_active,
                 'products_count': v.product_items.count(),
                 'created_at': v.created_at,
+                'ecommerce_enabled': v.access_control.ecommerce_enabled if hasattr(v, 'access_control') else True,
+                'inventory_enabled': v.access_control.inventory_enabled if hasattr(v, 'access_control') else True,
             })
         return Response(data)
 
@@ -637,7 +638,7 @@ def admin_vendor_list(request):
             vendor.is_verified = True
             vendor.can_setup_shop = True
             vendor.has_subscription = True
-            vendor.subscription_type = "Premium"
+            vendor.subscription_type = "Standard"
             vendor.save()
             return Response({'id': vendor.id, 'message': 'Vendor created successfully.'}, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -696,7 +697,9 @@ def admin_vendor_detail(request, vendor_id):
             'can_setup_shop': vendor.can_setup_shop,
             'has_shop': hasattr(vendor, 'shop'),
             'shop_name': shop_name,
-            'products_count': vendor.product_items.count()
+            'products_count': vendor.product_items.count(),
+            'ecommerce_enabled': vendor.access_control.ecommerce_enabled if hasattr(vendor, 'access_control') else True,
+            'inventory_enabled': vendor.access_control.inventory_enabled if hasattr(vendor, 'access_control') else True,
         })
 
     elif request.method in ['PUT', 'PATCH']:
@@ -704,6 +707,22 @@ def admin_vendor_detail(request, vendor_id):
         for field in ['full_name', 'business_name', 'phone', 'state', 'local_government', 'address', 'is_verified', 'has_subscription', 'subscription_type', 'can_setup_shop']:
             if field in data:
                 setattr(vendor, field, data[field])
+                
+        if 'ecommerce_enabled' in data or 'inventory_enabled' in data:
+            from vendors.models import BusinessAccessControl
+            ac, _ = BusinessAccessControl.objects.get_or_create(vendor=vendor)
+            if 'ecommerce_enabled' in data:
+                ac.ecommerce_enabled = str(data['ecommerce_enabled']).lower() == 'true'
+            if 'inventory_enabled' in data:
+                ac.inventory_enabled = str(data['inventory_enabled']).lower() == 'true'
+            try:
+                ac.clean()
+                ac.save()
+            except Exception as e:
+                from django.core.exceptions import ValidationError
+                if isinstance(e, ValidationError):
+                    return Response({'error': e.messages[0]}, status=400)
+                return Response({'error': str(e)}, status=400)
         
         # Handle manual days adjustment
         if 'subscription_days_left' in data:
@@ -751,7 +770,7 @@ def admin_shop_list(request):
             'owner_name': s.vendor.full_name,
             'vendor_email': s.vendor.user.email,
             'is_verified': s.vendor.is_verified,
-            'is_premium': s.vendor.subscription_type == "Premium",
+            'is_premium': s.vendor.has_subscription,
             'subscription_type': s.vendor.subscription_type,
             'products_count': s.products.count(),
             'created_at': s.created_at,
@@ -784,7 +803,7 @@ def admin_shop_detail(request, shop_id):
             'vendor_name': shop.vendor.business_name,
             'vendor_email': shop.vendor.user.email,
             'is_verified': shop.vendor.is_verified,
-            'is_premium': shop.vendor.subscription_type == "Premium",
+            'is_premium': shop.vendor.has_subscription,
             'products_count': shop.products.count(),
         })
 

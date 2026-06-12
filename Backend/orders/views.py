@@ -1,3 +1,4 @@
+from vendors.permissions import IsEcommerceEnabled
 from rest_framework import status, permissions
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -10,7 +11,7 @@ from .serializers import OrderSerializer
 import io
 
 @api_view(['POST'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 def create_order(request):
     data = request.data
     items_data = data.pop('items', [])
@@ -88,7 +89,7 @@ def create_order(request):
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 def vendor_orders(request):
     user = request.user
     if user.is_staff:
@@ -102,14 +103,14 @@ def vendor_orders(request):
     return Response(serializer.data)
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 def customer_orders(request):
     orders = Order.objects.filter(customer=request.user).order_by('-created_at')
     serializer = OrderSerializer(orders, many=True, context={'request': request})
     return Response(serializer.data)
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 def get_order_detail(request, order_id):
     order = get_object_or_404(Order, id=order_id)
     user = request.user
@@ -123,7 +124,7 @@ def get_order_detail(request, order_id):
     return Response(serializer.data)
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 def order_receipt_pdf(request, order_id):
     """Generate a downloadable 80mm thermal receipt PDF for an order."""
     order = get_object_or_404(Order, id=order_id)
@@ -286,7 +287,7 @@ def order_receipt_pdf(request, order_id):
     return response
 
 @api_view(['PATCH'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])
 def update_order_status(request, order_id):
     order = get_object_or_404(Order, id=order_id)
     

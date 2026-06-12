@@ -24,8 +24,8 @@ const plans = [
     popular: false,
   },
   {
-    name: 'Premium',
-    price: '₦5,000',
+    name: 'Standard',
+    price: '₦9,000',
     period: 'per month',
     description: 'Sell everywhere and grow faster',
     features: [
@@ -37,7 +37,7 @@ const plans = [
       { text: 'Online payment integration', included: true },
       { text: 'Priority support', included: true },
     ],
-    cta: 'Go Premium',
+    cta: 'Go Standard',
     popular: true,
   },
 ];

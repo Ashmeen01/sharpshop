@@ -6,13 +6,12 @@ from datetime import timedelta
 
 class SubscriptionPlan(models.Model):
     PLAN_CHOICES = (
-        ('Normal', 'Normal'),
-        ('Premium', 'Premium'),
+        ('Standard', 'Standard'),
     )
     name = models.CharField(max_length=50, choices=PLAN_CHOICES)
     price = models.DecimalField(max_digits=10, decimal_places=2)
     description = models.TextField(blank=True, null=True)
-    is_premium = models.BooleanField(default=False)
+    is_premium = models.BooleanField(default=False)  # Legacy field, kept for compatibility
     
     def __str__(self):
         return f"{self.name} - ₦{self.price}"

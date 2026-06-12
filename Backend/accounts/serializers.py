@@ -30,17 +30,26 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         
         if getattr(user, 'is_vendor', False):
             try:
-                if hasattr(user, 'vendor_profile') and hasattr(user.vendor_profile, 'shop'):
-                    user_data['shop_slug'] = user.vendor_profile.shop.slug
-                    
-                    logo_field = getattr(user.vendor_profile.shop, 'store_logo', None) or getattr(user.vendor_profile.shop, 'logo', None)
-                    if logo_field and hasattr(logo_field, 'url'):
-                        # Need absolute URL for frontend
-                        request = self.context.get('request')
-                        if request:
-                            user_data['vendor_logo'] = request.build_absolute_uri(logo_field.url)
-                        else:
-                            user_data['vendor_logo'] = logo_field.url
+                if hasattr(user, 'vendor_profile'):
+                    # Access Control Flags
+                    if hasattr(user.vendor_profile, 'access_control'):
+                        user_data['ecommerce_enabled'] = user.vendor_profile.access_control.ecommerce_enabled
+                        user_data['inventory_enabled'] = user.vendor_profile.access_control.inventory_enabled
+                    else:
+                        user_data['ecommerce_enabled'] = True
+                        user_data['inventory_enabled'] = True
+
+                    if hasattr(user.vendor_profile, 'shop'):
+                        user_data['shop_slug'] = user.vendor_profile.shop.slug
+                        
+                        logo_field = getattr(user.vendor_profile.shop, 'store_logo', None) or getattr(user.vendor_profile.shop, 'logo', None)
+                        if logo_field and hasattr(logo_field, 'url'):
+                            # Need absolute URL for frontend
+                            request = self.context.get('request')
+                            if request:
+                                user_data['vendor_logo'] = request.build_absolute_uri(logo_field.url)
+                            else:
+                                user_data['vendor_logo'] = logo_field.url
             except:
                 pass
                 

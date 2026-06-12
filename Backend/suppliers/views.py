@@ -1,3 +1,4 @@
+from vendors.permissions import IsInventoryEnabled
 from rest_framework import generics, permissions, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
@@ -23,7 +24,7 @@ def get_vendor(user):
 class RawMaterialListCreateView(generics.ListCreateAPIView):
     queryset = RawMaterial.objects.all()
     serializer_class = RawMaterialSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name']
     ordering = ['name']
@@ -33,7 +34,7 @@ class RawMaterialListCreateView(generics.ListCreateAPIView):
 class RawMaterialDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = RawMaterial.objects.all()
     serializer_class = RawMaterialSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
 
 # ========================= SUPPLIER VIEWS =========================
@@ -41,7 +42,7 @@ class RawMaterialDetailView(generics.RetrieveUpdateDestroyAPIView):
 class SupplierListCreateView(generics.ListCreateAPIView):
     queryset = Supplier.objects.all()
     serializer_class = SupplierSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['status']
     search_fields = ['first_name', 'last_name', 'business_name', 'supplier_code', 'phone', 'email']
@@ -72,7 +73,7 @@ from .serializers import (
 
 @extend_schema(tags=['Suppliers'])
 class SupplierDetailView(generics.RetrieveUpdateDestroyAPIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_serializer_class(self):
         if self.request.method == 'GET':
@@ -99,7 +100,7 @@ class SupplierDetailView(generics.RetrieveUpdateDestroyAPIView):
 @extend_schema(tags=['Suppliers'])
 class SupplierLedgerView(generics.ListAPIView):
     serializer_class = SupplierLedgerSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         supplier_id = self.kwargs['supplier_id']
@@ -110,7 +111,7 @@ class SupplierLedgerView(generics.ListAPIView):
 @extend_schema(tags=['Purchases'])
 class PurchaseListCreateView(generics.ListCreateAPIView):
     serializer_class = PurchaseSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['status', 'supplier']
     search_fields = ['purchase_no', 'supplier__first_name', 'supplier__last_name']
@@ -131,7 +132,7 @@ class PurchaseListCreateView(generics.ListCreateAPIView):
 @extend_schema(tags=['Purchases'])
 class PurchaseDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PurchaseSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         from .views import get_vendor
@@ -228,7 +229,7 @@ class PurchaseDetailView(generics.RetrieveUpdateDestroyAPIView):
 @extend_schema(tags=['Supplier Payments'])
 class SupplierPaymentListCreateView(generics.ListCreateAPIView):
     serializer_class = SupplierPaymentSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['supplier', 'account']
     search_fields = ['reference_no', 'supplier__supplier_code']
@@ -250,14 +251,14 @@ class SupplierPaymentListCreateView(generics.ListCreateAPIView):
 class SupplierPaymentDetailView(generics.RetrieveAPIView):
     queryset = SupplierPayment.objects.all()
     serializer_class = SupplierPaymentSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
 
 # ========================= PURCHASE CART VIEWS =========================
 @extend_schema(tags=['Purchase Cart'])
 class PurchaseCartSessionListCreateView(generics.ListCreateAPIView):
     serializer_class = PurchaseCartSessionSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ['status', 'supplier']
     ordering = ['-created_at']
@@ -276,7 +277,7 @@ class PurchaseCartSessionListCreateView(generics.ListCreateAPIView):
 @extend_schema(tags=['Purchase Cart'])
 class PurchaseCartSessionDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PurchaseCartSessionSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         vendor = get_vendor(self.request.user)
@@ -410,7 +411,7 @@ class PurchaseCartSessionDetailView(generics.RetrieveUpdateDestroyAPIView):
 @extend_schema(tags=['Purchase Cart'])
 class PurchaseCartItemListCreateView(generics.ListCreateAPIView):
     serializer_class = PurchaseCartItemSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         session_id = self.kwargs.get('session_id')
@@ -425,7 +426,7 @@ class PurchaseCartItemListCreateView(generics.ListCreateAPIView):
 @extend_schema(tags=['Purchase Cart'])
 class PurchaseCartItemDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PurchaseCartItemSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         vendor = get_vendor(self.request.user)
@@ -458,7 +459,7 @@ from django.utils.html import escape
 
 @extend_schema(tags=['Suppliers'])
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def generate_supplier_statement_pdf(request, supplier_id):
     """Generate an A4 professional statement PDF for a supplier."""
     vendor = get_vendor(request.user)
@@ -653,7 +654,7 @@ def generate_supplier_statement_pdf(request, supplier_id):
 
 @extend_schema(tags=['Purchases'])
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def generate_purchase_details_pdf(request, purchase_id):
     """Generate an A4 professional PDF for a supplier purchase order."""
     vendor = get_vendor(request.user)

@@ -21,19 +21,19 @@ const faqs = [
     answer: 'Sign up for a free account and your shop will be created automatically. You can start adding products right away from your dashboard.',
   },
   {
-    question: 'What is the difference between Free and Premium plans?',
-    answer: 'Free plan lets you sell on your own sub-domain shop with WhatsApp checkout. Premium plan adds the ability to sell on the main SharpShop shop and accept online payments.',
+    question: 'What is the difference between Free and Standard plans?',
+    answer: 'Free plan lets you sell on your own sub-domain shop with WhatsApp checkout. Standard plan adds the ability to sell on the main SharpShop shop and accept online payments.',
   },
   {
     question: 'How do payments work?',
-    answer: 'Free sellers use manual payment (bank transfer or OPay). Premium sellers can also accept online payments directly through the platform.',
+    answer: 'Free sellers use manual payment (bank transfer or OPay). Standard sellers can also accept online payments directly through the platform.',
   },
   {
     question: 'How do I contact a seller?',
     answer: 'Click the WhatsApp button on any product or shop page to message the seller directly.',
   },
   {
-    question: 'Can I upgrade from Free to Premium?',
+    question: 'Can I upgrade from Free to Standard?',
     answer: 'Yes! You can upgrade anytime from your dashboard settings. Your shop and products will remain the same.',
   },
   {

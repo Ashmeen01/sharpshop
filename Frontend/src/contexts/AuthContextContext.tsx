@@ -8,6 +8,8 @@ export interface User {
   is_vendor: boolean;
   role?: string;
   vendor_logo?: string;
+  ecommerce_enabled?: boolean;
+  inventory_enabled?: boolean;
 }
 
 export interface AuthContextType {

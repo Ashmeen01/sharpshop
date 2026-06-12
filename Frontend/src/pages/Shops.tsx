@@ -90,9 +90,7 @@ export default function Shops() {
                            <span className="text-primary/20 font-black text-5xl italic">{vendor.name[0]}</span>
                         </div>
                       )}
-                      {vendor.is_premium && (
-                        <Badge className="absolute top-2 right-2 bg-primary">Premium</Badge>
-                      )}
+                      <Badge className="absolute top-2 right-2 bg-primary">Verified</Badge>
                       {vendor.category && (
                         <div className="absolute top-2 left-2">
                           <Badge variant="secondary">{vendor.category}</Badge>

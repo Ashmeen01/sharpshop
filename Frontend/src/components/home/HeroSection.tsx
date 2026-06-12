@@ -22,7 +22,7 @@ const slides = [
   },
   {
     badge: 'New Arrivals',
-    title: 'Premium',
+    title: 'Standard',
     highlight: 'Men\'s Wear',
     description: 'Transform your look with our bespoke suits, casual wears, and exclusive sneakers collections.',
     image: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1920&h=1080&fit=crop',

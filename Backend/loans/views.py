@@ -1,3 +1,4 @@
+from vendors.permissions import IsInventoryEnabled
 import io
 from decimal import Decimal
 from rest_framework import viewsets, permissions, status
@@ -16,7 +17,7 @@ from .services import create_loan, add_loan_repayment
 
 class BorrowerViewSet(viewsets.ModelViewSet):
     serializer_class = BorrowerSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         vendor = get_vendor(self.request.user)
@@ -32,7 +33,7 @@ class BorrowerViewSet(viewsets.ModelViewSet):
 
 class LoanTransactionViewSet(viewsets.ModelViewSet):
     serializer_class = LoanTransactionSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInventoryEnabled]
 
     def get_queryset(self):
         vendor = get_vendor(self.request.user)
@@ -92,7 +93,7 @@ class LoanTransactionViewSet(viewsets.ModelViewSet):
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.IsAuthenticated, IsInventoryEnabled])
 def loan_analytics(request):
     vendor = get_vendor(request.user)
     if not vendor:

@@ -41,7 +41,7 @@ export default function SignIn() {
   const [adIndex, setAdIndex] = useState(0);
   const [imageIndex, setImageIndex] = useState(0);
   const adverts = [
-    "New: Standard & Premium plans now active!",
+    "New: Standard & Standard plans now active!",
     "Vendors: Get 20% off your first month.",
     "African Hub: Scaling businesses globally."
   ];

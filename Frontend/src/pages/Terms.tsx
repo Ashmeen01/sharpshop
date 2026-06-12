@@ -45,7 +45,7 @@ export default function Terms() {
             <section className="mb-8">
               <h2 className="text-xl font-medium mb-4">4. Payments</h2>
               <p className="text-muted-foreground">
-                Payment processing is handled through WhatsApp and manual bank transfers for free accounts. Premium accounts may use integrated online payments. SharpShop is not responsible for payment disputes between buyers and sellers.
+                Payment processing is handled through WhatsApp and manual bank transfers for free accounts. Standard accounts may use integrated online payments. SharpShop is not responsible for payment disputes between buyers and sellers.
               </p>
             </section>
 
