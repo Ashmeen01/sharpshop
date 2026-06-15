@@ -263,8 +263,8 @@ export default function AdminVendors() {
             </Button>
           </div>
           
-          <div className="w-full">
-            <table className="w-full table-fixed text-sm">
+          <div className="w-full overflow-x-auto">
+            <table className="w-full table-fixed text-sm min-w-[800px]">
               <thead>
                 <tr className="border-b border-border/60 bg-white">
                   <th className="text-left px-3 py-3 text-[11px] font-semibold text-slate-600 border-r border-border/30 w-8">#</th>

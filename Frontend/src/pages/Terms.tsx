@@ -18,14 +18,14 @@ export default function Terms() {
             <section className="mb-8">
               <h2 className="text-xl font-medium mb-4">1. Acceptance of Terms</h2>
               <p className="text-muted-foreground">
-                By accessing and using SharpShop, you agree to be bound by these Terms of Service. If you do not agree with any part of these terms, you may not use our platform.
+                By accessing and using Starnoor, you agree to be bound by these Terms of Service. If you do not agree with any part of these terms, you may not use our platform.
               </p>
             </section>
 
             <section className="mb-8">
               <h2 className="text-xl font-medium mb-4">2. Use of Platform</h2>
               <p className="text-muted-foreground mb-4">
-                You may use SharpShop for lawful purposes only. You agree not to:
+                You may use Starnoor for lawful purposes only. You agree not to:
               </p>
               <ul className="list-disc list-inside text-muted-foreground space-y-2">
                 <li>Sell illegal or prohibited items</li>
@@ -38,14 +38,14 @@ export default function Terms() {
             <section className="mb-8">
               <h2 className="text-xl font-medium mb-4">3. Seller Responsibilities</h2>
               <p className="text-muted-foreground">
-                Sellers are responsible for their products, pricing, and customer service. SharpShop is a platform that connects buyers and sellers but does not guarantee any transactions.
+                Sellers are responsible for their products, pricing, and customer service. Starnoor is a platform that connects buyers and sellers but does not guarantee any transactions.
               </p>
             </section>
 
             <section className="mb-8">
               <h2 className="text-xl font-medium mb-4">4. Payments</h2>
               <p className="text-muted-foreground">
-                Payment processing is handled through WhatsApp and manual bank transfers for free accounts. Standard accounts may use integrated online payments. SharpShop is not responsible for payment disputes between buyers and sellers.
+                Payment processing is handled through WhatsApp and manual bank transfers for free accounts. Standard accounts may use integrated online payments. Starnoor is not responsible for payment disputes between buyers and sellers.
               </p>
             </section>
 
@@ -66,7 +66,7 @@ export default function Terms() {
             <section className="mb-8">
               <h2 className="text-xl font-medium mb-4">7. Contact</h2>
               <p className="text-muted-foreground">
-                For questions about these terms, contact us at legal@sharpshop-sales.com
+                For questions about these terms, contact us at legal@starnoor-sales.com
               </p>
             </section>
           </div>

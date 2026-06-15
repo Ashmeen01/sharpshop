@@ -1,0 +1,23 @@
+# Normalize line endings to LF in the repo; convert to CRLF on checkout on Windows
+* text=auto eol=lf
+
+# Force binary — never modify
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.svg binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.mp4 binary
+*.mp3 binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.lockb binary

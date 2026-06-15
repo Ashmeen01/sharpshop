@@ -41,7 +41,7 @@ class MonnifyGateway(PaymentGateway):
         if self.is_sandbox:
             logger.info(f"[Monnify Sandbox] Initialized payment {reference} for {amount}")
             # Return a mock payment cashier redirect URL pointing back to verification screen
-            return f"http://localhost:5173/payment/verify/{reference}?mock=true"
+            return f"http://localhost:8080/payment/verify/{reference}?mock=true"
 
         token = self._get_access_token()
         if not token:

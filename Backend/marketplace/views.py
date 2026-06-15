@@ -95,6 +95,7 @@ def public_product_list(request):
         savings = p.get_savings()
         result.append({
             'id': p.id,
+            'slug': p.slug,
             'name': p.name,
             'price': str(deal_price),
             'original_price': str(p.price),
@@ -110,7 +111,11 @@ def public_product_list(request):
             'images': [request.build_absolute_uri(img.image.url) for img in imgs],
             'vendor_name': p.vendor.business_name,
             'vendor_id': p.vendor.id,
+            'vendor_slug': p.shop.slug if p.shop else None,
+            'brand': p.brand.name if p.brand else None,
+            'brand_slug': p.brand.slug if p.brand else None,
             'category': p.category.name if p.category else None,
+            'category_slug': p.category.slug if p.category else None,
             'rating': getattr(p, 'avg_rating', 0.0),
             'reviews_count': getattr(p, 'reviews_count', 0),
         })
@@ -136,8 +141,14 @@ def public_product_detail(request, product_id):
     savings = product.get_savings()
     return Response({
         'id': product.id,
+        'slug': product.slug,
         'name': product.name,
         'description': product.description,
+        'gtin': product.gtin,
+        'mpn': product.mpn,
+        'condition': product.condition,
+        'brand': product.brand.name if product.brand else None,
+        'brand_slug': product.brand.slug if product.brand else None,
         'price': str(deal_price),
         'original_price': str(product.price),
         'savings_amount': str(savings),
@@ -153,6 +164,7 @@ def public_product_detail(request, product_id):
 
         'vendor_name': product.vendor.business_name,
         'vendor_id': product.vendor.id,
+        'vendor_slug': product.shop.slug if product.shop else None,
         'images': [request.build_absolute_uri(img.image.url) for img in product.images.all()],
         'videos': [{'id': vid.id, 'video': vid.video} for vid in product.videos.all()],
         'variants': [{

@@ -125,7 +125,7 @@ export default function MostSoldItem() {
             {/* UNIQUE HORIZONTAL TOOLBAR */}
             <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 px-4 md:px-8 py-6 md:py-8 border-b border-slate-100 bg-white">
               
-              {/* DATE RANGE SELECTOR (SHARPSHOP STYLE) */}
+              {/* DATE RANGE SELECTOR (STARNOOR STYLE) */}
               <div className="flex flex-col gap-3 w-full lg:w-auto">
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-primary" />

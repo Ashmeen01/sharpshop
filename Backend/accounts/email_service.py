@@ -19,7 +19,7 @@ def send_otp_email(user_name, email, otp):
         f"If you did not request a password reset, ignore this email."
     )
     
-    from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'noreply@sharpshop.com'
+    from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'noreply@starnoor.com'
     
     try:
         send_mail(

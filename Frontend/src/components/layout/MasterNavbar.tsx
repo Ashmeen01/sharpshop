@@ -66,9 +66,8 @@ export function MasterNavbar() {
       <div className="container-main">
         <div className="flex h-16 items-center justify-between gap-4">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 shrink-0">
-            <img src="/logo.png" alt="SharpShop Logo" className="w-8 h-8 object-contain" />
-            <span className="font-medium text-xl hidden sm:block">SharpShop</span>
+          <Link to="/" className="flex items-center shrink-0">
+            <img src="/starnoor.webp" alt="Starnoor Logo" className="w-14 h-14 object-contain" />
           </Link>
 
           {/* Expanded Search */}
@@ -118,11 +117,7 @@ export function MasterNavbar() {
 
             <div className="hidden sm:flex items-center gap-2">
               {user ? (
-                <div 
-                  onMouseEnter={() => setIsDropdownOpen(true)}
-                  onMouseLeave={() => setIsDropdownOpen(false)}
-                  className="relative"
-                >
+                <div className="relative">
                   <DropdownMenu open={isDropdownOpen} onOpenChange={setIsDropdownOpen}>
                     <DropdownMenuTrigger asChild>
                       <div className="flex items-center gap-2 cursor-pointer group px-2 py-1 rounded-full hover:bg-white/10 transition-all">
@@ -151,8 +146,6 @@ export function MasterNavbar() {
                       className="w-64 p-2 rounded-2xl shadow-2xl border-border/50 bg-white" 
                       align="end" 
                       sideOffset={8}
-                      onMouseEnter={() => setIsDropdownOpen(true)}
-                      onMouseLeave={() => setIsDropdownOpen(false)}
                     >
                       <div className="px-3 py-3 mb-2 bg-slate-50 rounded-xl">
                         <p className="text-sm font-medium text-primary truncate">{user.full_name}</p>

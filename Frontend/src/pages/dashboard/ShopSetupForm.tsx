@@ -131,7 +131,7 @@ export default function ShopSetupForm({ onUpdate }: { onUpdate: () => void }) {
                             <div className="space-y-2">
                                 <Label className="text-xs uppercase font-medium text-muted-foreground ml-1">Store Website <span className="font-normal text-[10px] lowercase text-muted-foreground">(Optional)</span></Label>
                                 <Input 
-                                    placeholder="e.g. https://sharpshop.ng/styles" 
+                                    placeholder="e.g. https://starnoor.ng/styles" 
                                     value={storeWebsite} 
                                     onChange={(e) => setStoreWebsite(e.target.value)} 
                                     className="bg-background"

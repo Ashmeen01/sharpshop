@@ -1,10 +1,15 @@
 from rest_framework import serializers
-from products.models import Product, Category, ProductImage, ProductVariant, ProductVideo, ProductReview
+from products.models import Product, Category, Brand, ProductImage, ProductVariant, ProductVideo, ProductReview
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ['id', 'name', 'slug', 'description']
+
+class BrandSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Brand
+        fields = ['id', 'name', 'slug', 'description', 'logo']
 
 class ProductImageSerializer(serializers.ModelSerializer):
     class Meta:
@@ -35,6 +40,7 @@ class ProductSerializer(serializers.ModelSerializer):
     variants = ProductVariantSerializer(many=True, read_only=True)
     reviews = ProductReviewSerializer(many=True, read_only=True)
     category_name = serializers.ReadOnlyField(source='category.name')
+    brand_name = serializers.ReadOnlyField(source='brand.name')
     inventory_category_name = serializers.ReadOnlyField(source='inventory_category.name')
     vendor_name = serializers.ReadOnlyField(source='vendor.business_name')
     shop_name = serializers.ReadOnlyField(source='shop.shop_name')
@@ -42,9 +48,10 @@ class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = [
-            'id', 'vendor', 'shop', 'category', 'category_name', 'inventory_category', 'inventory_category_name', 'vendor_name', 
-            'shop_name', 'name', 'barcode', 'slug', 'description', 'price', 'quantity', 'reorder_level', 'discount_percentage',
+            'id', 'vendor', 'shop', 'category', 'category_name', 'brand', 'brand_name', 'inventory_category', 'inventory_category_name', 'vendor_name', 
+            'shop_name', 'name', 'barcode', 'gtin', 'mpn', 'condition', 'slug', 'description', 'price', 'quantity', 'reorder_level', 'discount_percentage',
             'is_master_visible', 'is_active', 'product_type', 'source', 'images', 'videos', 'variants', 'reviews',
             'created_at', 'updated_at'
         ]
         read_only_fields = ['vendor', 'shop', 'slug', 'created_at', 'updated_at']
+

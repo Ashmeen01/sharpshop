@@ -15,6 +15,7 @@ interface Product {
   discount?: number;
   rating?: number;
   reviews_count?: number;
+  slug?: string;
 }
 
 export function FeaturedProducts() {
@@ -99,10 +100,11 @@ export function FeaturedProducts() {
             <ProductCard 
               key={product.id} 
               id={product.id.toString()}
+              slug={product.slug}
               name={product.name}
               price={parseFloat(product.price)}
               image={product.image}
-              previewImages={product.images}
+              previewImages={product.images ? product.images.map(img => typeof img === 'string' ? img : img.image) : []}
               vendorId={product.vendor_id.toString()}
               vendorName={product.vendor_name}
               isPremium={true} 

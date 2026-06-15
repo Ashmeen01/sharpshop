@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { apiCall } from '@/lib/api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCart } from '@/contexts/CartContext';
+import { SEO } from '@/components/seo/SEO';
 
 interface CategoryType {
   id: number;
@@ -212,6 +213,11 @@ export default function Category() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEO 
+        title={`${categoryName} | Starnoor`}
+        description={`Explore our collection of ${categoryName.toLowerCase()} on Starnoor. Find the best products from verified sellers.`}
+        canonicalUrl={`/category/${selectedCategory}`}
+      />
       <MasterNavbar />
       <main className="flex-1 bg-secondary/10">
         <div className="container-main py-8">

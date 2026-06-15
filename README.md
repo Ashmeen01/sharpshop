@@ -1,6 +1,6 @@
-# SharpShop
+# Starnoor
 
-SharpShop is a comprehensive multi-vendor SaaS e-commerce platform. It empowers vendors to create and manage their own online storefronts, subscribe to platform services, and manage their products. The platform includes dedicated, feature-rich dashboards for both vendors and master administrators.
+Starnoor is a comprehensive multi-vendor SaaS e-commerce platform. It empowers vendors to create and manage their own online storefronts, subscribe to platform services, and manage their products. The platform includes dedicated, feature-rich dashboards for both vendors and master administrators.
 
 ## Tech Stack
 

@@ -1,5 +1,6 @@
 import uuid
 import logging
+from datetime import timedelta
 from django.utils import timezone
 from django.conf import settings
 
@@ -42,16 +43,17 @@ class PaymentCore:
     # ─────────────────────────────────────────────
 
     @classmethod
-    def initialize(cls, payment_type, entity_id, gateway, user, request):
+    def initialize(cls, payment_type, entity_id, gateway, user, request, proof_attachment=None):
         """
         Creates a Payment record and returns a checkout URL from the gateway.
 
         Args:
             payment_type (str): 'ORDER_PAYMENT' or 'SUBSCRIPTION_PAYMENT'
-            entity_id (int): order.id or subscription_plan.id
+            entity_id (int): order.id or subscription_plan.id (ignored for subscription now)
             gateway (str): 'MONNIFY', 'OPAY', or 'MANUAL'
             user: authenticated Django user
             request: DRF request (used to build callback URL)
+            proof_attachment: File object for MANUAL payments
 
         Returns:
             dict: {
@@ -62,7 +64,7 @@ class PaymentCore:
             }
         """
         from orders.models import Order
-        from subscriptions.models import SubscriptionPlan, VendorSubscription
+        from subscriptions.models import PlatformSettings, VendorSubscription
 
         gateway = gateway.upper().strip()
         order = None
@@ -79,28 +81,31 @@ class PaymentCore:
             prefix = 'ORD'
 
         elif payment_type == 'SUBSCRIPTION_PAYMENT':
-            try:
-                plan = SubscriptionPlan.objects.get(id=entity_id)
-            except SubscriptionPlan.DoesNotExist:
-                raise ValueError(f"Subscription plan {entity_id} not found.")
+            settings_obj = PlatformSettings.objects.first()
+            if not settings_obj:
+                settings_obj = PlatformSettings.objects.create()
+                
             vendor = getattr(user, 'vendor_profile', None)
             if not vendor:
                 raise ValueError("Only vendors can purchase subscriptions.")
-            amount = plan.price
+                
+            amount = settings_obj.renewal_amount if vendor.has_completed_first_payment else settings_obj.first_payment_amount
             prefix = 'SUB'
 
             # Create or retrieve pending subscription
             subscription, _ = VendorSubscription.objects.get_or_create(
                 vendor=vendor,
-                plan=plan,
+                status='Pending',
                 defaults={
                     'customer': user,
-                    'status': 'Pending',
                     'amount_paid': 0,
                 }
             )
         else:
             raise ValueError(f"Invalid payment_type: '{payment_type}'")
+
+        if gateway == 'MANUAL' and not proof_attachment:
+            raise ValueError("Proof of payment is required for manual bank transfers.")
 
         reference = cls.generate_reference(prefix)
 
@@ -118,7 +123,6 @@ class PaymentCore:
             metadata['order_id'] = order.id
         if subscription:
             metadata['subscription_id'] = subscription.id
-            metadata['plan_id'] = plan.id
             metadata['vendor_id'] = vendor.id
 
         # Create the Payment record (PENDING)
@@ -134,6 +138,7 @@ class PaymentCore:
             currency='NGN',
             reference=reference,
             status='PENDING',
+            proof_attachment=proof_attachment
         )
 
         # Manual gateway — no external API call
@@ -143,7 +148,7 @@ class PaymentCore:
                 'checkout_url': None,
                 'reference': reference,
                 'is_manual': True,
-                'account_details': getattr(settings, 'MANUAL_PAYMENT_ACCOUNT', '8035932192 Aminu Rabiu Opay'),
+                'account_details': getattr(settings, 'MANUAL_PAYMENT_ACCOUNT', 'Company Account'),
                 'amount': str(amount),
             }
 
@@ -260,21 +265,13 @@ class PaymentCore:
 
     @classmethod
     def _activate_subscription(cls, payment):
-        from subscriptions.models import SubscriptionPlan, VendorSubscription
+        from subscriptions.models import VendorSubscription
 
         vendor = payment.vendor
         customer = payment.user
 
-        # Resolve plan from subscription FK or metadata fallback
-        plan = None
-        if payment.subscription and payment.subscription.plan:
-            plan = payment.subscription.plan
-        else:
-            # Fallback: match plan by price
-            plan = SubscriptionPlan.objects.filter(price=payment.amount).first()
-
-        if not plan:
-            logger.error(f"[PaymentCore] Cannot resolve plan for payment {payment.reference}")
+        if not vendor:
+            logger.error(f"[PaymentCore] Cannot resolve vendor for payment {payment.reference}")
             return
 
         # Get or create the subscription
@@ -282,7 +279,7 @@ class PaymentCore:
             sub = payment.subscription
         else:
             sub, _ = VendorSubscription.objects.get_or_create(
-                vendor=vendor, plan=plan,
+                vendor=vendor,
                 defaults={'customer': customer, 'status': 'Pending', 'amount_paid': 0}
             )
 
@@ -290,13 +287,18 @@ class PaymentCore:
         sub.amount_paid = payment.amount
         sub.status = 'Active'
         sub.start_date = timezone.now()
-        sub.expiry_date = timezone.now() + timezone.timedelta(days=30)
+        sub.expiry_date = timezone.now() + timedelta(days=30)
         sub.save()
+        
+        vendor.is_shop_active = True
+        vendor.subscription_status = 'Active'
+        vendor.has_completed_first_payment = True
+        vendor.save()
 
         # Create subscription transaction record
         SubscriptionTransaction.objects.create(
             vendor=vendor,
-            plan_name=plan.name,
+            plan_name='Platform Subscription',
             amount=payment.amount,
             starts_at=sub.start_date,
             expires_at=sub.expiry_date,
@@ -320,7 +322,7 @@ class PaymentCore:
                 transaction_id=payment.reference,
                 amount=f"{float(payment.amount):,.2f}",
                 payment_method=payment.gateway.capitalize(),
-                details=f"Subscription Plan: {plan.name}",
+                details=f"Platform Subscription",
             )
         except Exception as e:
             logger.error(f"[PaymentCore] Receipt email failed: {e}")
@@ -528,7 +530,7 @@ class PaymentCore:
             entity_id = old_payment.order.id
             ptype = 'ORDER_PAYMENT'
         elif old_payment.payment_type in ('SUBSCRIPTION_PAYMENT', 'subscription') and old_payment.subscription:
-            entity_id = old_payment.subscription.plan_id
+            entity_id = old_payment.subscription.id
             ptype = 'SUBSCRIPTION_PAYMENT'
         else:
             raise ValueError("Cannot determine entity for retry.")

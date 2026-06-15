@@ -145,7 +145,7 @@ export default function SignUp() {
       }
 
       setFormSuccess("Registration successful! Automatic login complete. Re-routing...");
-      showToast.success('Account Created! 🎉', 'Welcome to SharpShop. Redirecting you now...');
+      showToast.success('Account Created! 🎉', 'Welcome to Starnoor. Redirecting you now...');
       
       // Small delay so they can read the success message before redirect
       setTimeout(() => { 
@@ -271,7 +271,7 @@ export default function SignUp() {
                                     value={firstName} 
                                     onChange={(e) => setFirstName(e.target.value)} 
                                     required={role === 'customer'}
-                                    placeholder="Alameen"
+                                    placeholder="Enter First Name"
                                   />
                                 </div>
                               </div>
@@ -286,7 +286,7 @@ export default function SignUp() {
                                     value={lastName} 
                                     onChange={(e) => setLastName(e.target.value)} 
                                     required={role === 'customer'}
-                                    placeholder="Rabiu"
+                                    placeholder="Enter Last Name"
                                   />
                                 </div>
                               </div>
@@ -302,7 +302,7 @@ export default function SignUp() {
                                   value={email} 
                                   onChange={(e) => setEmail(e.target.value)} 
                                   required={role === 'customer'}
-                                  placeholder="alameenrabiu@gmail.com"
+                                  placeholder="email@example.com"
                                 />
                               </div>
                             </div>

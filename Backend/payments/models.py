@@ -49,6 +49,8 @@ class Payment(models.Model):
     gateway_response = models.JSONField(null=True, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True)
     
+    proof_attachment = models.FileField(upload_to='payment_proofs/', null=True, blank=True)
+    
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

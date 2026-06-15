@@ -40,11 +40,11 @@ export function TopHeader() {
             <span className="sm:hidden">Call</span>
           </a>
           <a
-            href="mailto:alameenrabiu99@gmail.com"
+            href="mailto:starnoor@support.com"
             className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
           >
             <Mail className="h-3 w-3" />
-            <span className="hidden sm:inline">alameenrabiu99@gmail.com</span>
+            <span className="hidden sm:inline">starnoor@support.com</span>
             <span className="sm:hidden">Email</span>
           </a>
         </div>

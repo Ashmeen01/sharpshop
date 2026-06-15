@@ -34,14 +34,14 @@ class EmailService:
 
             # Inline CID Logo Attachment
             # Resolves the local/localhost missing logo block in external email clients (e.g. Gmail)
-            logo_path = os.path.join(settings.BASE_DIR.parent, 'Frontend', 'public', 'logo.png')
+            logo_path = os.path.join(settings.BASE_DIR.parent, 'Frontend', 'public', 'starnoor.webp')
             if os.path.exists(logo_path):
                 try:
                     with open(logo_path, 'rb') as f:
                         logo_data = f.read()
                     mime_image = MIMEImage(logo_data)
                     mime_image.add_header('Content-ID', '<logo>')
-                    mime_image.add_header('Content-Disposition', 'inline', filename='logo.png')
+                    mime_image.add_header('Content-Disposition', 'inline', filename='starnoor.webp')
                     msg.attach(mime_image)
                 except Exception as img_err:
                     logger.error(f"Failed to attach inline logo: {str(img_err)}")
@@ -160,7 +160,7 @@ class EmailService:
             'start_date': start_date,
             'expiry_date': expiry_date,
             'status': 'Active',
-            'dashboard_url': 'http://localhost:5173/dashboard'
+            'dashboard_url': 'http://localhost:8080/dashboard'
         }
         return cls._send_html_email(subject, 'emails/subscription_activated.html', context, [email])
 
@@ -174,7 +174,7 @@ class EmailService:
         context = {
             'user_name': user_name,
             'is_vendor': is_vendor,
-            'dashboard_url': 'http://localhost:5173/dashboard' if is_vendor else 'http://localhost:5173/marketplace',
+            'dashboard_url': 'http://localhost:8080/dashboard' if is_vendor else 'http://localhost:8080/marketplace',
         }
         return cls._send_html_email(subject, 'emails/welcome.html', context, [email])
 
@@ -196,7 +196,7 @@ class EmailService:
             'payment_method': payment_method,
             'details': details,
             'payment_date': timezone.now().strftime('%d %b %Y, %I:%M %p'),
-            'dashboard_url': 'http://localhost:5173/dashboard',
+            'dashboard_url': 'http://localhost:8080/dashboard',
         }
         return cls._send_html_email(subject, 'emails/receipt.html', context, [email])
 
@@ -220,6 +220,6 @@ class EmailService:
             'order_number': order_number,
             'status': status,
             'details': details,
-            'order_url': f'http://localhost:5173/orders/{order_number}',
+            'order_url': f'http://localhost:8080/orders/{order_number}',
         }
         return cls._send_html_email(subject, 'emails/order_status.html', context, [email])

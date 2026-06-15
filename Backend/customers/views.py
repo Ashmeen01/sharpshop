@@ -581,7 +581,7 @@ def draw_footer_details(c, y, center_x):
     y -= 4 * mm
     
     c.setFillColor(HexColor("#888888"))
-    c.drawCentredString(center_x, y, "Developed by SharpShop AI (09018184010)")
+    c.drawCentredString(center_x, y, "Developed by Starnoor AI (09018184010)")
     
     return y
 

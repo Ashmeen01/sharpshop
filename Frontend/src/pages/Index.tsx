@@ -5,10 +5,15 @@ import { HeroSection } from '@/components/home/HeroSection';
 import { FeaturedProducts } from '@/components/products/FeaturedProducts';
 import { FeaturedVendors } from '@/components/home/FeaturedVendors';
 import { CTASection } from '@/components/home/CTASection';
+import { SEO } from '@/components/seo/SEO';
 
 const Index = () => {
   return (
     <div className="min-h-screen flex flex-col">
+      <SEO 
+        title="Starnoor | Online Shopping for Fashion, Electronics, Groceries & More" 
+        canonicalUrl="/"
+      />
       <TopHeader />
       <MasterNavbar />
       <main className="flex-1">

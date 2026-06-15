@@ -13,7 +13,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       expand={false}
       closeButton
       toastOptions={{
-        duration: 4500,
+        duration: 1500,
         unstyled: false,
         classNames: {
           toast: [

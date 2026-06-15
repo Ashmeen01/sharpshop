@@ -8,6 +8,8 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { CartProvider } from "@/contexts/CartContext";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
+import { HelmetProvider } from 'react-helmet-async';
 
 // Pages
 import Index from "./pages/Index";
@@ -86,8 +88,9 @@ import AdminPayments from "./pages/admin/AdminPayments";
 const queryClient = new QueryClient();
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <ThemeProvider>
+  <HelmetProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
       <AuthProvider>
         <CartProvider>
           <TooltipProvider>
@@ -102,7 +105,7 @@ const App = () => (
                     <Route path="/signin" element={<SignIn />} />
                     <Route path="/signup" element={<SignUp />} />
                     <Route path="/category/:slug" element={<Category />} />
-                    <Route path="/product/:id" element={<Product />} />
+                    <Route path="/product/:slug" element={<Product />} />
                     <Route path="/cart" element={<Cart />} />
                     <Route path="/checkout" element={<Checkout />} />
                     <Route path="/shops" element={<Shops />} />
@@ -115,7 +118,7 @@ const App = () => (
                     <Route path="/privacy" element={<Privacy />} />
                     <Route path="/about" element={<About />} />
                     <Route path="/shop/:shopId" element={<SubShop />} />
-                    <Route path="/shop/:shopId/product/:id" element={<SubShopProduct />} />
+                    <Route path="/shop/:shopId/product/:slug" element={<SubShopProduct />} />
                     <Route path="/shop/:shopId/cart" element={<SubShopCart />} />
                     <Route path="/shop/:shopId/checkout" element={<SubShopCheckout />} />
                     <Route path="/my-orders" element={<MyOrders />} />
@@ -186,12 +189,14 @@ const App = () => (
                   </Routes>
                 </PageTransition>
               </ErrorBoundary>
+              <WhatsAppButton />
             </BrowserRouter>
           </TooltipProvider>
         </CartProvider>
       </AuthProvider>
     </ThemeProvider>
   </QueryClientProvider>
+  </HelmetProvider>
 );
 
 export default App;

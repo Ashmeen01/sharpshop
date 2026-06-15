@@ -32,7 +32,7 @@ const SAMPLE_CONTACTS: Contact[] = [
 
 const SAMPLE_MESSAGES: Record<number, Message[]> = {
   1: [
-    { id: 1, sender: 'other', text: 'Hello! Welcome to SharpShop support. How can we help you today?', time: '9:40 AM' },
+    { id: 1, sender: 'other', text: 'Hello! Welcome to Starnoor support. How can we help you today?', time: '9:40 AM' },
     { id: 2, sender: 'me', text: 'Hi, I have a question about my recent order.', time: '9:41 AM', status: 'read' },
     { id: 3, sender: 'other', text: 'Sure, please go ahead! We are happy to assist.', time: '9:41 AM' },
   ],

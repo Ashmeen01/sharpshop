@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ShoppingBag, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { apiCall } from '@/lib/api';
+import { formatDistanceToNow } from 'date-fns';
 
 const slides = [
   {
@@ -28,10 +30,79 @@ const slides = [
     image: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1920&h=1080&fit=crop',
     imageAlt: 'Men fashion styling',
   },
+  {
+    badge: 'Daily Essentials',
+    title: 'Fresh from the',
+    highlight: 'Supermarket',
+    description: 'Get your daily groceries, household items, and provisions delivered directly to your doorstep.',
+    image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=1920&h=1080&fit=crop',
+    imageAlt: 'Supermarket aisle',
+  },
+  {
+    badge: 'Farm Fresh',
+    title: 'Quality Organic',
+    highlight: 'Produce',
+    description: 'Shop for fresh fruits, vegetables, and organic farm produce directly from verified sellers.',
+    image: 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=1920&h=1080&fit=crop',
+    imageAlt: 'Fresh produce',
+  },
+  {
+    badge: 'Luxury Items',
+    title: 'Premium Quality',
+    highlight: 'Leather Bags',
+    description: 'Elevate your style with genuine leather handbags, wallets, and travel accessories.',
+    image: 'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?w=1920&h=1080&fit=crop',
+    imageAlt: 'Leather bags',
+  },
+  {
+    badge: 'Footwear',
+    title: 'Exclusive Designer',
+    highlight: 'Sneakers & Shoes',
+    description: 'Step out in style with our wide selection of sneakers, formal shoes, and casual footwear.',
+    image: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=1920&h=1080&fit=crop',
+    imageAlt: 'Shoes and sneakers',
+  },
+  {
+    badge: 'Tech & Gadgets',
+    title: 'Latest Smart',
+    highlight: 'Electronics',
+    description: 'Discover the newest smartphones, laptops, audio gear, and smart home devices.',
+    image: 'https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1920&h=1080&fit=crop',
+    imageAlt: 'Electronics and tech',
+  },
+  {
+    badge: 'Living Space',
+    title: 'Modern Home',
+    highlight: 'Furniture',
+    description: 'Furnish your home with elegant living room sets, bedroom furniture, and decor items.',
+    image: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=1920&h=1080&fit=crop',
+    imageAlt: 'Home furniture',
+  },
+  {
+    badge: 'Self Care',
+    title: 'Beauty &',
+    highlight: 'Cosmetics',
+    description: 'Enhance your natural beauty with top-tier makeup, skincare, and fragrance products.',
+    image: 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?w=1920&h=1080&fit=crop',
+    imageAlt: 'Beauty cosmetics',
+  }
 ];
+
+interface RecentOrder {
+  amount: string;
+  vendor_name: string;
+  checkout_type: string;
+  created_at: string | null;
+}
 
 export function HeroSection() {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [stats, setStats] = useState({
+    active_sellers: 0,
+    products_listed: 0,
+    satisfaction: 0
+  });
+  const [recentOrder, setRecentOrder] = useState<RecentOrder | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -40,7 +111,44 @@ export function HeroSection() {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const statsData = await apiCall('/marketplace/stats/', 'GET');
+        setStats(statsData);
+      } catch (err) {
+        console.error("Failed to fetch marketplace stats:", err);
+      }
+    };
+
+    const fetchRecentOrder = async () => {
+      try {
+        const orderData = await apiCall('/marketplace/recent-order/', 'GET');
+        setRecentOrder(orderData);
+      } catch (err) {
+        // Will fail naturally with 404 if db has no orders
+        console.error("Failed to fetch recent order:", err);
+      }
+    };
+
+    fetchStats();
+    fetchRecentOrder();
+  }, []);
+
   const slide = slides[currentSlide];
+
+  const formatNumber = (num: number) => {
+    return new Intl.NumberFormat('en-US').format(num);
+  };
+
+  const getTimeAgo = () => {
+    if (!recentOrder || !recentOrder.created_at) return "just now";
+    try {
+      return formatDistanceToNow(new Date(recentOrder.created_at), { addSuffix: true });
+    } catch {
+      return "recently";
+    }
+  };
 
   return (
     <section className="relative w-full h-[600px] flex items-center overflow-hidden">
@@ -56,7 +164,7 @@ export function HeroSection() {
           <img
             src={slideItem.image}
             alt={slideItem.imageAlt}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover object-top md:object-center"
           />
         </div>
       ))}
@@ -93,44 +201,48 @@ export function HeroSection() {
             </div>
             <div className="mt-10 flex items-center gap-8">
               <div>
-                <p className="text-2xl md:text-3xl font-medium text-white">2,500+</p>
+                <p className="text-2xl md:text-3xl font-medium text-white">{formatNumber(stats.active_sellers)}</p>
                 <p className="text-xs md:text-sm text-white/70">Active Sellers</p>
               </div>
               <div className="h-10 w-px bg-white/30"></div>
               <div>
-                <p className="text-2xl md:text-3xl font-medium text-white">50,000+</p>
+                <p className="text-2xl md:text-3xl font-medium text-white">{formatNumber(stats.products_listed)}</p>
                 <p className="text-xs md:text-sm text-white/70">Products Listed</p>
               </div>
               <div className="h-10 w-px bg-white/30 hidden sm:block"></div>
               <div className="hidden sm:block">
-                <p className="text-2xl md:text-3xl font-medium text-white">98%</p>
+                <p className="text-2xl md:text-3xl font-medium text-white">{stats.satisfaction}%</p>
                 <p className="text-xs md:text-sm text-white/70">Satisfaction</p>
               </div>
             </div>
           </div>
 
           <div className="hidden lg:flex flex-col justify-end items-end h-full">
-             <div className="bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/20 shadow-2xl relative animate-slide-up mb-8">
-               <div className="flex items-center gap-3">
-                 <div className="w-10 h-10 rounded-full bg-success/20 flex items-center justify-center">
-                   <ShoppingBag className="h-5 w-5 text-green-400" />
-                 </div>
-                 <div>
-                   <p className="font-medium text-sm text-white">New Order Processed!</p>
-                   <p className="text-xs text-white/80">₦45,000 via vendor checkout just now</p>
+             {recentOrder && (
+               <div className="bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/20 shadow-2xl relative animate-slide-up mb-8">
+                 <div className="flex items-center gap-3">
+                   <div className="w-10 h-10 rounded-full bg-success/20 flex items-center justify-center">
+                     <ShoppingBag className="h-5 w-5 text-green-400" />
+                   </div>
+                   <div>
+                     <p className="font-medium text-sm text-white">New Order Processed!</p>
+                     <p className="text-xs text-white/80">
+                       ₦{formatNumber(Number(recentOrder.amount))} via {recentOrder.vendor_name} {getTimeAgo()}
+                     </p>
+                   </div>
                  </div>
                </div>
-             </div>
+             )}
           </div>
         </div>
 
         {/* Slide indicators */}
-        <div className="absolute bottom-6 left-0 right-0 flex justify-center gap-2 z-20">
+        <div className="absolute bottom-6 left-0 right-0 flex justify-center gap-2 z-20 overflow-x-auto px-4 py-2 custom-scrollbar">
           {slides.map((_, index) => (
             <button
               key={index}
               onClick={() => setCurrentSlide(index)}
-              className={`h-2.5 rounded-full transition-all duration-300 ${
+              className={`h-2.5 rounded-full transition-all duration-300 flex-shrink-0 mx-1 ${
                 index === currentSlide ? 'w-8 bg-primary' : 'w-2.5 bg-white/50 hover:bg-white/80'
               }`}
             />

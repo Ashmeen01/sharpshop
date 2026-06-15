@@ -19,7 +19,7 @@ class OPayGateway(PaymentGateway):
     def initialize_payment(self, reference, amount, email, callback_url, metadata=None):
         if self.is_sandbox:
             logger.info(f"[OPay Sandbox] Initialized payment {reference} for {amount}")
-            return f"http://localhost:5173/payment/verify/{reference}?mock=true"
+            return f"http://localhost:8080/payment/verify/{reference}?mock=true"
 
         endpoint = f"{self.base_url}/api/v1/international/cashier/create"
         headers = {

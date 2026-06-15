@@ -19,7 +19,7 @@ export function CTASection() {
               Ready to start selling?
             </h2>
             <p className="text-lg opacity-90 mb-8">
-              Join thousands of successful sellers on SharpShop. Create your online shop today and reach customers across Nigeria.
+              Join thousands of successful sellers on Starnoor. Create your online shop today and reach customers across Nigeria.
             </p>
             <ul className="space-y-3 mb-8">
               {benefits.map((benefit, index) => (
@@ -46,7 +46,7 @@ export function CTASection() {
                     <div className="w-12 h-12 rounded-full bg-primary-foreground/20"></div>
                     <div>
                       <p className="font-medium">Your Shop Name</p>
-                      <p className="text-sm opacity-75">yourshop.sharpshop.com</p>
+                      <p className="text-sm opacity-75">yourshop.starnoor.com</p>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">

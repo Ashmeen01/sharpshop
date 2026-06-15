@@ -32,7 +32,7 @@ _BRAND_COLOR = HexColor('#042D53')
 
 def _get_vendor_branding(vendor):
     """Return (store_name, store_address, store_phone, logo_path)."""
-    store_name = vendor.business_name or 'SharpShop'
+    store_name = vendor.business_name or 'Starnoor'
     store_address = vendor.address or ''
     store_phone = vendor.phone or ''
     logo_path = None

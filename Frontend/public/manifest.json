@@ -1,6 +1,6 @@
 {
-  "name": "SharpShop",
-  "short_name": "SharpShop",
+  "name": "Starnoor",
+  "short_name": "Starnoor",
   "description": "Your trusted marketplace for quality products from verified sellers",
   "start_url": "/",
   "display": "standalone",
@@ -8,14 +8,14 @@
   "theme_color": "#16a34a",
   "icons": [
     {
-      "src": "/placeholder.svg",
+      "src": "/starnoor.webp",
       "sizes": "192x192",
-      "type": "image/svg+xml"
+      "type": "image/webp"
     },
     {
-      "src": "/placeholder.svg",
+      "src": "/starnoor.webp",
       "sizes": "512x512",
-      "type": "image/svg+xml"
+      "type": "image/webp"
     }
   ]
 }

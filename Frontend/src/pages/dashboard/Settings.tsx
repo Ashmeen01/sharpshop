@@ -19,11 +19,6 @@ interface ShopSettings {
   description: string;
   logo: string | null;
   is_active: boolean;
-  store_name: string;
-  store_phone: string;
-  store_email: string;
-  store_address: string;
-  store_logo: string | null;
   store_website: string;
   store_tagline: string;
 }
@@ -34,8 +29,6 @@ export default function Settings() {
   const [shopData, setShopData] = useState<ShopSettings | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
-  const [storeLogoFile, setStoreLogoFile] = useState<File | null>(null);
-  const [storeLogoPreview, setStoreLogoPreview] = useState<string | null>(null);
 
   const fetchShopSettings = async () => {
     setLoading(true);
@@ -54,17 +47,10 @@ export default function Settings() {
           description: details.description,
           logo: details.logo,
           is_active: status.shop_is_active,
-          store_name: details.store_name || details.name,
-          store_phone: details.store_phone || details.phone,
-          store_email: details.store_email || details.email,
-          store_address: details.store_address || details.address,
           store_website: details.store_website || '',
           store_tagline: details.store_tagline || '',
-          store_logo: details.store_logo || details.logo,
         });
         if (details.logo) setLogoPreview(details.logo);
-        if (details.store_logo) setStoreLogoPreview(details.store_logo);
-        else if (details.logo) setStoreLogoPreview(details.logo);
       }
     } catch (err) {
       console.error("Failed to load settings", err);
@@ -90,26 +76,25 @@ export default function Settings() {
       formData.append('description', shopData?.description || '');
       formData.append('is_active', String(shopData?.is_active));
       
-      // Append store fields
-      formData.append('store_name', shopData?.store_name || '');
-      formData.append('store_phone', shopData?.store_phone || '');
-      formData.append('store_email', shopData?.store_email || '');
-      formData.append('store_address', shopData?.store_address || '');
+      // Auto-sync PDF branding fields to match Business Identity
+      formData.append('store_name', shopData?.name || '');
+      formData.append('store_phone', shopData?.phone || '');
+      formData.append('store_email', shopData?.email || '');
+      formData.append('store_address', shopData?.address || '');
+      
       formData.append('store_website', shopData?.store_website || '');
       formData.append('store_tagline', shopData?.store_tagline || '');
       
       if (logoFile) {
         formData.append('logo', logoFile);
-      }
-      if (storeLogoFile) {
-        formData.append('store_logo', storeLogoFile);
+        formData.append('store_logo', logoFile); // Sync logo for PDFs
       }
 
       await apiCall('/vendors/shop/create/', 'PATCH', formData);
-      toast.success('Shop settings updated successfully');
+      toast.success('Business identity updated successfully');
       fetchShopSettings();
     } catch (error) {
-      toast.error('Failed to update shop');
+      toast.error('Failed to update business identity');
     } finally {
       setIsSaving(false);
     }
@@ -122,18 +107,6 @@ export default function Settings() {
       const reader = new FileReader();
       reader.onloadend = () => {
         setLogoPreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleStoreLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setStoreLogoFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setStoreLogoPreview(reader.result as string);
       };
       reader.readAsDataURL(file);
     }
@@ -184,14 +157,14 @@ export default function Settings() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <Card className="lg:col-span-2 border-border/50 shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg font-medium text-primary">Store Identity</CardTitle>
-                <CardDescription>Update your public store information.</CardDescription>
+                <CardTitle className="text-lg font-medium text-primary">Business Identity</CardTitle>
+                <CardDescription>Update your public business information. This will be used across your store, PDFs, invoices, and reports.</CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleSaveShop} className="space-y-4">
                   <div className="flex flex-col md:flex-row gap-6 items-start">
                     <div className="space-y-4 shrink-0">
-                      <Label>Store Logo</Label>
+                      <Label>Business Logo</Label>
                       <div className="relative group">
                         <div className="w-32 h-32 rounded-2xl bg-slate-100 border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden transition-all group-hover:border-primary/50">
                           {logoPreview ? (
@@ -220,25 +193,47 @@ export default function Settings() {
                     </div>
                     <div className="flex-1 space-y-4 w-full">
                       <div className="space-y-2">
-                        <Label htmlFor="shopName">Store Name</Label>
+                        <Label htmlFor="shopName">Business Name</Label>
                         <Input 
                           id="shopName" 
-                          placeholder="e.g. Maimoon Phone Repair & Accessories"
+                          placeholder="e.g. Enter Business Name"
                           value={shopData?.name || ''} 
                           onChange={e => setShopData({...shopData, name: e.target.value})}
                           className="h-11"
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="email">Public Email</Label>
+                        <Label htmlFor="storeTagline">Business Tagline (Optional)</Label>
                         <Input 
-                          id="email" 
-                          type="email"
-                          placeholder="shop@example.com"
-                          value={shopData?.email || ''} 
-                          onChange={e => setShopData({...shopData, email: e.target.value})}
+                          id="storeTagline" 
+                          placeholder="e.g. Quality and affordable electronics"
+                          value={shopData?.store_tagline || ''} 
+                          onChange={e => setShopData({...shopData, store_tagline: e.target.value})}
                           className="h-11"
                         />
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="email">Business Email</Label>
+                          <Input 
+                            id="email" 
+                            type="email"
+                            placeholder="shop@example.com"
+                            value={shopData?.email || ''} 
+                            onChange={e => setShopData({...shopData, email: e.target.value})}
+                            className="h-11"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="storeWebsite">Business Website (Optional)</Label>
+                          <Input 
+                            id="storeWebsite" 
+                            placeholder="e.g. https://starnoor.ng/my-store"
+                            value={shopData?.store_website || ''} 
+                            onChange={e => setShopData({...shopData, store_website: e.target.value})}
+                            className="h-11"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -270,7 +265,7 @@ export default function Settings() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="address">Location Address</Label>
+                    <Label htmlFor="address">Business Address</Label>
                     <Input 
                       id="address" 
                       value={shopData?.address || ''} 
@@ -278,123 +273,13 @@ export default function Settings() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="description">Store Bio</Label>
+                    <Label htmlFor="description">Business Bio</Label>
                     <Textarea 
                       id="description" 
                       rows={4} 
                       value={shopData?.description || ''} 
                       onChange={e => setShopData({...shopData, description: e.target.value})}
                     />
-                  </div>
-
-                  <div className="border-t border-slate-200 my-6 pt-6 space-y-6">
-                    <div>
-                      <h3 className="text-sm font-semibold text-primary uppercase tracking-wider flex items-center gap-2">
-                        <Store className="w-4 h-4" /> Invoice & PDF Branding Settings
-                      </h3>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Customize how your business appears on PDF receipts, invoices, statements, and reports.
-                      </p>
-                    </div>
-
-                    <div className="flex flex-col md:flex-row gap-6 items-start">
-                      <div className="space-y-4 shrink-0">
-                        <Label>PDF Store Logo</Label>
-                        <div className="relative group">
-                          <div className="w-32 h-32 rounded-2xl bg-slate-100 border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden transition-all group-hover:border-primary/50">
-                            {storeLogoPreview ? (
-                              <img src={storeLogoPreview} alt="PDF Logo" className="w-full h-full object-cover" />
-                            ) : (
-                              <Upload className="h-8 w-8 text-slate-400" />
-                            )}
-                          </div>
-                          <input 
-                            type="file" 
-                            id="store-logo-upload" 
-                            className="hidden" 
-                            accept="image/*"
-                            onChange={handleStoreLogoChange}
-                          />
-                          <Button 
-                            type="button"
-                            variant="secondary" 
-                            size="sm" 
-                            className="absolute -bottom-2 -right-2 h-8 w-8 rounded-full p-0 shadow-lg"
-                            onClick={() => document.getElementById('store-logo-upload')?.click()}
-                          >
-                            <Upload className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                      <div className="flex-1 space-y-4 w-full">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div className="space-y-2">
-                            <Label htmlFor="storeName">PDF Store Name</Label>
-                            <Input 
-                              id="storeName" 
-                              placeholder="If different from Store Name"
-                              value={shopData?.store_name || ''} 
-                              onChange={e => setShopData({...shopData, store_name: e.target.value})}
-                              className="h-11"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="storeTagline">Store Tagline</Label>
-                            <Input 
-                              id="storeTagline" 
-                              placeholder="e.g. Quality and affordable electronics"
-                              value={shopData?.store_tagline || ''} 
-                              onChange={e => setShopData({...shopData, store_tagline: e.target.value})}
-                              className="h-11"
-                            />
-                          </div>
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="storeWebsite">Store Website</Label>
-                          <Input 
-                            id="storeWebsite" 
-                            placeholder="e.g. https://sharpshop.ng/my-store"
-                            value={shopData?.store_website || ''} 
-                            onChange={e => setShopData({...shopData, store_website: e.target.value})}
-                            className="h-11"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="storePhone">PDF Support Phone</Label>
-                        <Input 
-                          id="storePhone" 
-                          placeholder="Phone shown on PDFs"
-                          value={shopData?.store_phone || ''} 
-                          onChange={e => setShopData({...shopData, store_phone: e.target.value})}
-                          className="h-11"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="storeEmail">PDF Support Email</Label>
-                        <Input 
-                          id="storeEmail" 
-                          type="email"
-                          placeholder="Email shown on PDFs"
-                          value={shopData?.store_email || ''} 
-                          onChange={e => setShopData({...shopData, store_email: e.target.value})}
-                          className="h-11"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="storeAddress">PDF Address</Label>
-                        <Input 
-                          id="storeAddress" 
-                          placeholder="Address shown on PDFs"
-                          value={shopData?.store_address || ''} 
-                          onChange={e => setShopData({...shopData, store_address: e.target.value})}
-                          className="h-11"
-                        />
-                      </div>
-                    </div>
                   </div>
 
                   <Button type="submit" className="font-medium h-12 px-8" disabled={isSaving}>

@@ -103,7 +103,7 @@ export default function Contact() {
                     <Mail className="h-6 w-6 text-primary mt-1" />
                     <div>
                       <h3 className="font-medium mb-1">Email</h3>
-                      <p className="text-muted-foreground">support@sharpshop.com</p>
+                      <p className="text-muted-foreground">support@starnoor.com</p>
                     </div>
                   </div>
                 </CardContent>

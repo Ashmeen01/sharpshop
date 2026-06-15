@@ -63,10 +63,10 @@ export function Footer() {
           {/* Logo & Description */}
           <div className="col-span-1 sm:col-span-2 md:col-span-1">
             <Link to="/" className="flex items-center gap-2 mb-4 shrink-0">
-              <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center overflow-hidden">
-                <img src="/logo.png" alt="SharpShop Logo" className="w-full h-full object-contain" />
+              <div className="w-14 h-14 rounded-xl bg-white p-1.5 flex items-center justify-center overflow-hidden shadow-sm">
+                <img src="/starnoor.webp" alt="Starnoor Logo" className="w-full h-full object-contain" />
               </div>
-              <span className="font-medium text-xl text-white">SharpShop</span>
+              <span className="font-medium text-xl text-white">Starnoor</span>
             </Link>
             <p className="text-sm text-primary-foreground/80">
               Your trusted marketplace for quality products from verified sellers.
@@ -124,7 +124,7 @@ export function Footer() {
             {isSubscribed ? (
               <div className="bg-white/10 rounded-xl p-4 border border-white/10">
                 <p className="text-xs font-semibold text-white">✓ Registered Subscriber</p>
-                <p className="text-[11px] text-primary-foreground/70 mt-1">Thank you for subscribing to SharpShop updates.</p>
+                <p className="text-[11px] text-primary-foreground/70 mt-1">Thank you for subscribing to Starnoor updates.</p>
               </div>
             ) : (
               <form onSubmit={handleSubscribe} className="space-y-2">
@@ -156,14 +156,13 @@ export function Footer() {
 
         <div className="mt-12 pt-8 border-t border-primary-foreground/20 flex flex-col sm:flex-row justify-between items-center gap-4">
           <p className="text-sm text-primary-foreground/80">
-            © {new Date().getFullYear()} SharpShop. All rights reserved.
+            © {new Date().getFullYear()} Starnoor. All rights reserved.
           </p>
           <div className="flex items-center gap-4">
             <span className="text-sm text-primary-foreground/80">Powered by</span>
-            <span className="font-medium text-white flex items-center gap-1.5">
-              <img src="/logo.png" alt="Logo" className="w-5 h-5 object-contain inline-block bg-white p-0.5 rounded" />
-              SharpShop
-            </span>
+            <a href="https://kyminnovations.vercel.app/" target="_blank" rel="noopener noreferrer" className="font-medium text-white hover:underline flex items-center gap-1.5">
+              Kymetra Innovations
+            </a>
           </div>
         </div>
       </div>

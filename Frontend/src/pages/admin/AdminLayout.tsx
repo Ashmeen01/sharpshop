@@ -85,7 +85,7 @@ export default function AdminLayout() {
                   <Shield className="h-4 w-4 text-primary-foreground" />
                 </div>
                 <div>
-                  <span className="font-medium text-sm">SharpShop</span>
+                  <span className="font-medium text-sm">Starnoor</span>
                   <span className="text-xs text-muted-foreground block">Master Admin</span>
                 </div>
               </Link>

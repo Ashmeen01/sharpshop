@@ -126,7 +126,7 @@ export default function SignIn() {
                 />
               ))}
               <div className="relative z-10 p-12 text-center text-white">
-                <h1 className="text-5xl font-medium tracking-tight mb-4 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)]">SharpShop</h1>
+                <h1 className="text-5xl font-medium tracking-tight mb-4 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)]">Starnoor</h1>
                 <p className="text-lg text-white/90 font-medium drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)] max-w-sm mx-auto">
                   The ultimate multi-vendor system to scale your business globally.
                 </p>

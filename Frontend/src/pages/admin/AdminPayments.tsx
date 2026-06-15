@@ -20,13 +20,13 @@ interface Payment {
   payment_type?: string;
   provider?: string;
   plan_name?: string;
+  proof_url?: string;
 }
 
 export default function AdminPayments() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'orders' | 'subscriptions'>('orders');
   const [viewPayment, setViewPayment] = useState<Payment | null>(null);
   const [statusPayment, setStatusPayment] = useState<Payment | null>(null);
   const [newStatus, setNewStatus] = useState('');
@@ -34,7 +34,10 @@ export default function AdminPayments() {
   const fetchPayments = async () => {
     try {
       const data = await apiCall('/payments/admin/list/', 'GET');
-      setPayments(data);
+      const paymentsArray = Array.isArray(data) 
+        ? data 
+        : (Array.isArray(data?.results) ? data.results : (Array.isArray(data?.data) ? data.data : []));
+      setPayments(paymentsArray || []);
     } catch (err) {
       toast.error('Failed to load payments');
     } finally {
@@ -50,11 +53,10 @@ export default function AdminPayments() {
   const itemsPerPage = 10;
 
   // Split into independent lists
-  const orderPayments = payments.filter(p => p.payment_type === 'order');
-  const subscriptionPayments = payments.filter(p => p.payment_type === 'subscription');
+  const subscriptionPayments = payments.filter(p => (p.payment_type || '').toLowerCase().includes('subscription'));
 
   // Filter based on active tab
-  const activePayments = activeTab === 'orders' ? orderPayments : subscriptionPayments;
+  const activePayments = subscriptionPayments;
 
   const filteredPayments = activePayments.filter(p =>
     (p.reference || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -72,7 +74,7 @@ export default function AdminPayments() {
   const handleStatusUpdate = async () => {
     if (!statusPayment || newStatus !== 'Paid') return;
     try {
-      await apiCall(`/payments/admin/verify/${statusPayment.reference}/`, 'POST');
+      await apiCall(`/payments/admin/verify-manual/${statusPayment.reference}/`, 'POST');
       toast.success('Payment verified and service activated!');
       fetchPayments();
       setStatusPayment(null);
@@ -107,7 +109,7 @@ export default function AdminPayments() {
               <Input 
                 value={searchQuery} 
                 onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }} 
-                placeholder={activeTab === 'orders' ? 'Search orders...' : 'Search subscriptions...'} 
+                placeholder="Search subscriptions..." 
                 className="pl-9 h-10 bg-slate-50 border-slate-100 rounded-sm focus-visible:ring-1 focus-visible:ring-primary/20 text-xs w-full" 
               />
             </div>
@@ -121,28 +123,12 @@ export default function AdminPayments() {
             </div>
           </div>
 
-          {/* Payment Report Tab Selectors */}
+          {/* Payment Report Tab Selectors Removed as requested */}
           <div className="flex justify-center border-b border-border/30 pt-6">
             <div className="flex gap-8">
               <button 
                 type="button"
-                className={`pb-4 text-xs font-black uppercase tracking-widest transition-all ${
-                  activeTab === 'orders' 
-                    ? 'border-b-2 border-primary text-primary' 
-                    : 'text-slate-400 hover:text-slate-700'
-                }`}
-                onClick={() => { setActiveTab('orders'); setCurrentPage(1); }}
-              >
-                Order Payments
-              </button>
-              <button 
-                type="button"
-                className={`pb-4 text-xs font-black uppercase tracking-widest transition-all ${
-                  activeTab === 'subscriptions' 
-                    ? 'border-b-2 border-primary text-primary' 
-                    : 'text-slate-400 hover:text-slate-700'
-                }`}
-                onClick={() => { setActiveTab('subscriptions'); setCurrentPage(1); }}
+                className="pb-4 text-xs font-black uppercase tracking-widest transition-all border-b-2 border-primary text-primary"
               >
                 Subscription Payments
               </button>
@@ -234,6 +220,14 @@ export default function AdminPayments() {
               <div><p className="text-muted-foreground font-medium uppercase text-[10px]">Method</p><Badge variant="outline" className="uppercase">{viewPayment.provider}</Badge></div>
               <div><p className="text-muted-foreground font-medium uppercase text-[10px]">Status</p><Badge className={`text-white uppercase ${statusColor(viewPayment.status)}`}>{viewPayment.status}</Badge></div>
               <div><p className="text-muted-foreground font-medium uppercase text-[10px]">Date</p><p className="font-medium">{new Date(viewPayment.created_at).toLocaleString()}</p></div>
+              {viewPayment.proof_url && (
+                <div className="col-span-2 mt-2">
+                  <p className="text-muted-foreground font-medium uppercase text-[10px] mb-1">Proof of Payment</p>
+                  <a href={viewPayment.proof_url} target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline flex items-center gap-2">
+                    <Eye className="w-4 h-4" /> View Attachment
+                  </a>
+                </div>
+              )}
             </div>
           )}
         </DialogContent>

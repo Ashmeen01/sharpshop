@@ -144,10 +144,14 @@ def verify_payment(request):
         )
 
     payment_data = PaymentSerializer(result['payment']).data
-    http_status = status.HTTP_200_OK if result['verified'] else status.HTTP_402_PAYMENT_REQUIRED
+    
+    # For manual payments awaiting verification, don't return 402, return 200 with pending status
+    is_pending_manual = not result['verified'] and payment_data.get('gateway') == 'MANUAL' and payment_data.get('status') == 'PENDING'
+    http_status = status.HTTP_200_OK if (result['verified'] or is_pending_manual) else status.HTTP_402_PAYMENT_REQUIRED
 
     return Response({
         'verified': result['verified'],
+        'status': 'pending' if is_pending_manual else ('paid' if result['verified'] else 'failed'),
         'message': result['message'],
         'payment': payment_data,
     }, status=http_status)
@@ -685,10 +689,10 @@ def admin_verify_manual(request, reference):
 
     try:
         payment = Payment.objects.select_related('user', 'order', 'subscription', 'vendor').get(
-            reference=reference, gateway='MANUAL'
+            reference=reference
         )
     except Payment.DoesNotExist:
-        return Response({'error': 'Manual payment not found.'}, status=status.HTTP_404_NOT_FOUND)
+        return Response({'error': 'Payment not found.'}, status=status.HTTP_404_NOT_FOUND)
 
     if payment.status == 'SUCCESS':
         return Response({'message': 'Payment already verified.'})
@@ -801,3 +805,113 @@ def admin_webhook_logs(request):
 
     qs = WebhookLog.objects.order_by('-created_at')[:200]
     return Response(WebhookLogSerializer(qs, many=True).data)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SUBSCRIPTION INITIATE (used by vendor subscription flow)
+# POST /api/payments/subscription/initiate/
+# ─────────────────────────────────────────────────────────────────────────────
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def subscription_initiate(request):
+    """
+    Initiates a subscription payment for the authenticated vendor.
+    The backend determines the correct amount (first-time vs renewal).
+    Frontend only sends provider and optional proof_attachment.
+
+    Request body (multipart/form-data or JSON):
+        provider        — 'monnify', 'opay', or 'manual'
+        proof_attachment — file (required when provider == 'manual')
+    """
+    user = request.user
+
+    if not hasattr(user, 'vendor_profile'):
+        return Response({'error': 'Only vendors can subscribe to a plan.'}, status=status.HTTP_403_FORBIDDEN)
+
+    provider = (request.data.get('provider') or 'monnify').upper()
+    proof_attachment = request.FILES.get('proof_attachment') if provider == 'MANUAL' else None
+
+    if provider == 'MANUAL' and not proof_attachment:
+        return Response({'error': 'Proof of payment is required for manual bank transfers.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        result = PaymentCore.initialize(
+            payment_type='SUBSCRIPTION_PAYMENT',
+            entity_id=None,
+            gateway=provider,
+            user=user,
+            request=request,
+            proof_attachment=proof_attachment,
+        )
+    except ValueError as exc:
+        return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    except Exception as exc:
+        logger.error(f"[subscription_initiate] Error: {exc}")
+        return Response({'error': 'Subscription initialization failed. Please try again.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    payment_data = PaymentSerializer(result['payment']).data
+
+    if result.get('is_manual'):
+        return Response({
+            'status': 'pending_verification',
+            'provider': 'manual',
+            'reference': result['reference'],
+            'is_manual': True,
+            'account_details': result.get('account_details'),
+            'amount': result.get('amount'),
+            'message': 'Your proof of payment has been submitted. Awaiting admin verification.',
+            'payment': payment_data,
+        }, status=status.HTTP_201_CREATED)
+
+    return Response({
+        'status': 'success',
+        'provider': provider.lower(),
+        'reference': result['reference'],
+        'checkout_url': result['checkout_url'],
+        'is_manual': False,
+        'payment': payment_data,
+    }, status=status.HTTP_201_CREATED)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ADMIN — LIST MANUAL PAYMENTS (with proof attachments)
+# GET /api/payments/admin/manual-payments/
+# ─────────────────────────────────────────────────────────────────────────────
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def admin_list_manual_payments(request):
+    """
+    Staff-only: Lists all manual bank transfer payments awaiting verification.
+    Includes proof_attachment URLs for admin review.
+    """
+    if not _is_staff(request.user):
+        return Response({'error': 'Staff access required.'}, status=status.HTTP_403_FORBIDDEN)
+
+    qs = Payment.objects.select_related('user', 'vendor').order_by('-created_at')
+
+    filter_status = request.query_params.get('status', 'ALL')
+    if filter_status.upper() != 'ALL':
+        qs = qs.filter(status=filter_status.upper())
+
+    data = []
+    for p in qs:
+        proof_url = None
+        if p.proof_attachment:
+            proof_url = request.build_absolute_uri(p.proof_attachment.url)
+        data.append({
+            'id': p.id,
+            'reference': p.reference,
+            'status': p.status,
+            'amount': str(p.amount),
+            'payment_type': p.payment_type,
+            'user_email': p.user.email if p.user else None,
+            'vendor_name': p.vendor.business_name if p.vendor else None,
+            'provider': p.gateway,
+            'proof_url': proof_url,
+            'created_at': p.created_at.isoformat(),
+            'paid_at': p.paid_at.isoformat() if p.paid_at else None,
+        })
+
+    return Response({'count': len(data), 'results': data})

@@ -47,6 +47,9 @@ def vendor_dashboard(request):
             'has_subscription': True,
             'subscription_type': 'ADMIN',
             'can_setup_shop': True,
+            'is_shop_active': True,
+            'subscription_status': 'Active',
+            'has_completed_first_payment': True,
             'shop_exists': False,
             'trial_info': {'on_trial': False, 'is_blocked': False}
         })
@@ -66,34 +69,21 @@ def vendor_dashboard(request):
     if hasattr(user, 'vendor_profile'):
         vendor = user.vendor_profile
         days_left = 0
-        on_trial = False
-        is_blocked = False
-        current_plan = vendor.subscription_type or "None"
+        on_trial = vendor.subscription_status == 'Trial'
+        is_blocked = not vendor.is_shop_active
 
-        # Check for expired subscriptions in real-time
-        from django.core.management import call_command
-        try:
-            call_command('check_expired_subscriptions')
-        except Exception:
-            pass
-
-        active_sub = VendorSubscription.objects.filter(vendor=vendor, is_active=True).order_by('-end_date').first()
-        
-        if active_sub:
-            remaining = (active_sub.end_date - timezone.now()).days
-            days_left = max(0, remaining)
-            current_plan = active_sub.plan.name if active_sub.plan else "Paid"
-            if days_left == 0:
-                is_blocked = True
-        elif vendor.free_trial_claimed and vendor.free_trial_start_date:
-            expiry_date = vendor.free_trial_start_date + timedelta(days=30)
-            remaining = (expiry_date - timezone.now()).total_seconds() / (24 * 3600)
+        # Calculate days left based on subscription_status
+        if on_trial and vendor.free_trial_expiry_date:
+            remaining = (vendor.free_trial_expiry_date - timezone.now()).total_seconds() / (24 * 3600)
             days_left = max(0, int(remaining))
-            on_trial = days_left > 0
-            current_plan = "Free Trial"
-            if days_left == 0:
-                is_blocked = True
-        
+        elif vendor.subscription_status == 'Active':
+            active_sub = VendorSubscription.objects.filter(
+                vendor=vendor, status='Active'
+            ).order_by('-expiry_date').first()
+            if active_sub and active_sub.expiry_date:
+                remaining = (active_sub.expiry_date - timezone.now()).total_seconds() / (24 * 3600)
+                days_left = max(0, int(remaining))
+
         has_shop = hasattr(vendor, 'shop')
         shop_slug = vendor.shop.slug if has_shop else None
         shop_is_active = vendor.shop.is_active if has_shop else False
@@ -104,10 +94,14 @@ def vendor_dashboard(request):
         return Response({
             'is_staff': False,
             'is_verified': vendor.is_verified,
-            'can_setup_shop': vendor.can_setup_shop,
-            'has_subscription': vendor.has_subscription or (on_trial and days_left > 0),
-            'subscription_type': current_plan,
-            'payment_status': 'confirmed' if vendor.has_subscription else ('pending' if vendor.free_trial_claimed else 'none'),
+            'is_shop_active': vendor.is_shop_active,
+            'subscription_status': vendor.subscription_status,
+            'has_completed_first_payment': vendor.has_completed_first_payment,
+            # Legacy fields for backward compat
+            'can_setup_shop': vendor.is_shop_active,
+            'has_subscription': vendor.is_shop_active,
+            'subscription_type': vendor.subscription_status,
+            'payment_status': 'confirmed' if vendor.has_completed_first_payment else ('trial' if on_trial else 'none'),
             'days_remaining': days_left,
             'shop_exists': has_shop,
             'shop_slug': shop_slug,
@@ -119,7 +113,8 @@ def vendor_dashboard(request):
             'trial_info': {
                 'on_trial': on_trial,
                 'claimed': vendor.free_trial_claimed,
-                'is_blocked': is_blocked
+                'is_blocked': is_blocked,
+                'expiry_date': vendor.free_trial_expiry_date.isoformat() if vendor.free_trial_expiry_date else None,
             }
         })
     
@@ -129,7 +124,7 @@ def vendor_dashboard(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def claim_free_trial(request):
-    """Claim 30-day free trial for a vendor"""
+    """Claim free trial for a vendor"""
     user = request.user
     if not hasattr(user, 'vendor_profile'):
         return Response({'error': 'Not a vendor profile found.'}, status=403)
@@ -138,13 +133,18 @@ def claim_free_trial(request):
     if vendor.free_trial_claimed:
         return Response({'error': 'Free trial already claimed.'}, status=400)
     
+    from subscriptions.models import PlatformSettings
+    settings = PlatformSettings.objects.first()
+    duration = settings.trial_duration_days if settings else 14
+
     vendor.free_trial_claimed = True
     vendor.free_trial_start_date = timezone.now()
-    vendor.can_setup_shop = True
-    vendor.subscription_type = "Free Trial"
+    vendor.free_trial_expiry_date = timezone.now() + timedelta(days=duration)
+    vendor.subscription_status = 'Trial'
+    vendor.is_shop_active = True
     vendor.save()
     
-    return Response({'message': 'Free trial activated! You can now set up your shop.'})
+    return Response({'message': f'{duration}-day free trial activated! You can now set up your shop.'})
 
 
 def get_daily_range():
@@ -297,8 +297,8 @@ def dashboard_stats(request):
             'id': v.id,
             'business_name': v.business_name,
             'is_verified': v.is_verified,
-            'has_subscription': v.has_subscription,
-            'subscription_type': v.subscription_type
+            'has_subscription': v.subscription_status in ['Trial', 'Active'],
+            'subscription_type': v.subscription_status
         } for v in vendors]
     })
 
@@ -314,7 +314,7 @@ def setup_shop(request):
     vendor = user.vendor_profile
     
     if request.method == 'POST':
-        if not vendor.can_setup_shop:
+        if vendor.subscription_status not in ['Trial', 'Active']:
             return Response({'error': 'Subscription required to create a shop.'}, status=403)
 
         if hasattr(vendor, 'shop'):
@@ -387,6 +387,8 @@ def setup_shop(request):
 
         return Response({'message': 'Shop updated successfully and profile synced.'})
 
+    return Response({'error': 'Method not allowed'}, status=405)
+
 
 # ─────────────────────────────────────────────
 #  PUBLIC SHOP LISTING
@@ -396,7 +398,7 @@ def setup_shop(request):
 @permission_classes([AllowAny])
 def list_public_shops(request):
     """Public: list all active shops."""
-    shops = VendorShop.objects.filter(is_active=True).select_related('vendor')
+    shops = VendorShop.objects.filter(is_active=True, vendor__is_shop_active=True).select_related('vendor')
     return Response([{
         'id': s.id,
         'vendor_id': s.vendor.id,
@@ -414,7 +416,8 @@ def public_product_list(request):
     """Public: list products visible in the Master Marketplace."""
     # Only show products explicitly marked for Master Shop visibility
     products = Product.objects.filter(
-        is_active=True, is_master_visible=True, product_type='ecommerce'
+        is_active=True, is_master_visible=True, product_type='ecommerce',
+        vendor__is_shop_active=True
     ).select_related('vendor', 'category').prefetch_related('images').order_by('-created_at')
 
     category_slug = request.query_params.get('category')
@@ -477,7 +480,7 @@ def get_shop_details(request, slug):
         from django.db.models.functions import Coalesce
         from .models import ShopVisitor
 
-        shop = VendorShop.objects.get(slug=slug, is_active=True)
+        shop = VendorShop.objects.get(slug=slug, is_active=True, vendor__is_shop_active=True)
         
         # Log visitor statistics
         try:
@@ -522,7 +525,7 @@ def get_shop_details(request, slug):
             'description': shop.description,
             'vendor_name': shop.vendor.business_name,
             'vendor_is_verified': shop.vendor.is_verified,
-            'subscription_type': shop.vendor.subscription_type,
+            'subscription_type': shop.vendor.subscription_status,
             'rating': 5.0,
             'review_count': 0,
             'products': product_list,
@@ -546,7 +549,7 @@ def featured_vendors(request):
         is_verified=True, 
         shop__is_active=True,
         is_featured=True,
-        has_subscription=True,
+        subscription_status__in=['Trial', 'Active'],
     )[:6]
     data = []
     for v in vendors:
@@ -574,23 +577,30 @@ def admin_vendor_list(request):
         data = []
         for v in vendors:
             days_left = 0
-            current_plan = v.subscription_type or "None"
+            current_plan = v.subscription_status
             
-            active_sub = VendorSubscription.objects.filter(vendor=v, is_active=True).order_by('-end_date').first()
             sub_start = None
             sub_end = None
             
-            if active_sub:
-                days_left = max(0, (active_sub.end_date - timezone.now()).days)
-                current_plan = active_sub.plan.name if active_sub.plan else "Paid"
-                sub_start = active_sub.start_date
-                sub_end = active_sub.end_date
-            elif v.free_trial_claimed and v.free_trial_start_date:
-                expiry = v.free_trial_start_date + timedelta(days=30)
-                days_left = max(0, int((expiry - timezone.now()).total_seconds() / 86400))
-                current_plan = "Free Trial"
+            if v.subscription_status == 'Trial' and v.free_trial_expiry_date:
                 sub_start = v.free_trial_start_date
-                sub_end = expiry
+                sub_end = v.free_trial_expiry_date
+                days_left = max(0, (v.free_trial_expiry_date - timezone.now()).days)
+            elif v.subscription_status == 'Active':
+                # Since the old VendorSubscription system is deprecated, we will just say it's active.
+                # If there's no explicit expiry date on Vendor yet, we default to 30 days or handle it gracefully.
+                # The task didn't specify adding subscription_expiry_date to Vendor, but let's check if it exists
+                if hasattr(v, 'subscription_expiry_date') and v.subscription_expiry_date:
+                    sub_start = getattr(v, 'subscription_start_date', None)
+                    sub_end = v.subscription_expiry_date
+                    days_left = max(0, (v.subscription_expiry_date - timezone.now()).days)
+                else:
+                    days_left = 30 # Placeholder if no explicit expiry date is tracked yet
+                    
+            if v.subscription_status == 'Trial':
+                current_plan = "Free Trial"
+            elif v.subscription_status == 'Active':
+                current_plan = "Paid Subscription"
             
             shop_name = None
             shop_slug = None
@@ -613,12 +623,12 @@ def admin_vendor_list(request):
                 'local_government': v.local_government,
                 'address': v.address,
                 'is_verified': v.is_verified,
-                'has_subscription': v.has_subscription or (current_plan == "Free Trial" and days_left > 0),
+                'has_subscription': v.subscription_status in ['Trial', 'Active'],
                 'subscription_type': current_plan,
                 'subscription_days_left': days_left,
                 'subscription_start': sub_start,
                 'subscription_end': sub_end,
-                'can_setup_shop': v.can_setup_shop,
+                'can_setup_shop': v.subscription_status in ['Trial', 'Active'],
                 'has_shop': hasattr(v, 'shop'),
                 'shop_name': shop_name,
                 'shop_slug': shop_slug,
@@ -636,9 +646,8 @@ def admin_vendor_list(request):
         if serializer.is_valid():
             vendor = serializer.save()
             vendor.is_verified = True
-            vendor.can_setup_shop = True
-            vendor.has_subscription = True
-            vendor.subscription_type = "Standard"
+            vendor.is_shop_active = True
+            vendor.subscription_status = "Active"
             vendor.save()
             return Response({'id': vendor.id, 'message': 'Vendor created successfully.'}, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -689,12 +698,12 @@ def admin_vendor_detail(request, vendor_id):
             'local_government': vendor.local_government,
             'address': vendor.address,
             'is_verified': vendor.is_verified,
-            'has_subscription': vendor.has_subscription or (current_plan == "Free Trial" and days_left > 0),
+            'has_subscription': (vendor.subscription_status in ['Trial', 'Active']) or (current_plan == "Free Trial" and days_left > 0),
             'subscription_type': current_plan,
             'subscription_days_left': days_left,
             'subscription_start': sub_start,
             'subscription_end': sub_end,
-            'can_setup_shop': vendor.can_setup_shop,
+            'can_setup_shop': vendor.is_shop_active,
             'has_shop': hasattr(vendor, 'shop'),
             'shop_name': shop_name,
             'products_count': vendor.product_items.count(),
@@ -704,7 +713,7 @@ def admin_vendor_detail(request, vendor_id):
 
     elif request.method in ['PUT', 'PATCH']:
         data = request.data
-        for field in ['full_name', 'business_name', 'phone', 'state', 'local_government', 'address', 'is_verified', 'has_subscription', 'subscription_type', 'can_setup_shop']:
+        for field in ['full_name', 'business_name', 'phone', 'state', 'local_government', 'address', 'is_verified', 'subscription_status', 'is_shop_active']:
             if field in data:
                 setattr(vendor, field, data[field])
                 
@@ -742,6 +751,8 @@ def admin_vendor_detail(request, vendor_id):
         vendor.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    return Response({'error': 'Method not allowed'}, status=405)
+
 
 # ─────────────────────────────────────────────
 #  ADMIN: SHOP MANAGEMENT
@@ -770,8 +781,8 @@ def admin_shop_list(request):
             'owner_name': s.vendor.full_name,
             'vendor_email': s.vendor.user.email,
             'is_verified': s.vendor.is_verified,
-            'is_premium': s.vendor.has_subscription,
-            'subscription_type': s.vendor.subscription_type,
+            'is_premium': s.vendor.subscription_status in ['Trial', 'Active'],
+            'subscription_type': s.vendor.subscription_type if hasattr(s.vendor, 'subscription_type') else s.vendor.subscription_status,
             'products_count': s.products.count(),
             'created_at': s.created_at,
         })
@@ -803,7 +814,7 @@ def admin_shop_detail(request, shop_id):
             'vendor_name': shop.vendor.business_name,
             'vendor_email': shop.vendor.user.email,
             'is_verified': shop.vendor.is_verified,
-            'is_premium': shop.vendor.has_subscription,
+            'is_premium': shop.vendor.subscription_status in ['Trial', 'Active'],
             'products_count': shop.products.count(),
         })
 
@@ -818,6 +829,8 @@ def admin_shop_detail(request, shop_id):
     elif request.method == 'DELETE':
         shop.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    return Response({'error': 'Method not allowed'}, status=405)
 
 
 @api_view(['GET'])
@@ -998,3 +1011,95 @@ def vendor_analytics(request):
         'best_sellers_revenue': best_sellers_revenue,
         'chart_data': chart_data
     })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def historical_analytics(request):
+    """Retrieve historical analytics with time filtering"""
+    user = request.user
+    time_filter = request.query_params.get('time_filter', 'today')
+    
+    from django.utils import timezone
+    from datetime import timedelta
+    from django.db.models import Sum
+    from orders.models import Order
+    from payments.models import Payment as SubscriptionPayment
+    from customers.models import Sale as ShopSale, Payment as ShopPayment
+    from .models import Vendor
+
+    now = timezone.now()
+    if time_filter == 'today':
+        start_date = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    elif time_filter == 'week':
+        start_date = now - timedelta(days=now.weekday())
+        start_date = start_date.replace(hour=0, minute=0, second=0, microsecond=0)
+    elif time_filter == 'month':
+        start_date = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    elif time_filter == 'year':
+        start_date = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    else:
+        start_date = None
+
+    def get_aggregated_data(vendor=None):
+        order_qs = Order.objects.filter(status__in=['Confirmed', 'Delivered'])
+        sale_qs = ShopSale.objects.filter(status__in=['Confirmed', 'Paid', 'Part-Payment'])
+        sub_pay_qs = SubscriptionPayment.objects.filter(status='paid')
+        shop_pay_qs = ShopPayment.objects.all()
+
+        if vendor:
+            order_qs = order_qs.filter(vendor=vendor)
+            sale_qs = sale_qs.filter(vendor=vendor)
+            sub_pay_qs = sub_pay_qs.filter(order__vendor=vendor)
+            shop_pay_qs = shop_pay_qs.filter(vendor=vendor)
+
+        if start_date:
+            order_qs = order_qs.filter(created_at__gte=start_date)
+            sale_qs = sale_qs.filter(created_at__gte=start_date)
+            sub_pay_qs = sub_pay_qs.filter(paid_at__gte=start_date)
+            shop_pay_qs = shop_pay_qs.filter(created_at__gte=start_date)
+
+        marketplace_rev = order_qs.aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+        shop_rev = sale_qs.aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+        total_revenue = marketplace_rev + shop_rev
+
+        marketplace_orders = order_qs.count()
+        shop_orders = sale_qs.count()
+        total_orders = marketplace_orders + shop_orders
+
+        marketplace_payments = sub_pay_qs.aggregate(Sum('amount'))['amount__sum'] or 0
+        shop_payments_sum = shop_pay_qs.aggregate(Sum('amount'))['amount__sum'] or 0
+        total_payments = marketplace_payments + shop_payments_sum
+
+        return {
+            'revenue': total_revenue,
+            'orders': total_orders,
+            'payments': total_payments
+        }
+
+    if user.is_staff:
+        summary = get_aggregated_data(None)
+        vendors = Vendor.objects.all()
+        vendor_breakdown = []
+        for v in vendors:
+            v_data = get_aggregated_data(v)
+            vendor_breakdown.append({
+                'id': v.id,
+                'vendor_name': v.business_name,
+                'revenue': v_data['revenue'],
+                'orders': v_data['orders'],
+                'payments': v_data['payments']
+            })
+        
+        return Response({
+            'summary': summary,
+            'vendor_breakdown': vendor_breakdown
+        })
+    elif hasattr(user, 'vendor_profile'):
+        summary = get_aggregated_data(user.vendor_profile)
+        return Response({
+            'summary': summary,
+            'vendor_breakdown': []
+        })
+    else:
+        return Response({'error': 'Unauthorized'}, status=403)

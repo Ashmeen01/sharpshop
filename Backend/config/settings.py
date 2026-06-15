@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
+    'django.contrib.sitemaps',
     'cloudinary_storage',
     'django.contrib.staticfiles',
     'cloudinary',
@@ -58,6 +59,7 @@ INSTALLED_APPS = [
     'marketplace',
     'products',
     'inventory',
+    'seo',
     'customers',
     'store',
     'logistics',
@@ -171,7 +173,7 @@ STORAGES = {
 }
 
 # CORS configurations
-CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:5173,http://localhost:8080').split(',')
+CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:8080').split(',')
 CORS_ALLOW_ALL_ORIGINS = DEBUG  # Allows all origins only in development
 
 # Default primary key field type
@@ -227,10 +229,10 @@ OPAY_SECRET_KEY = os.getenv('OPAY_SECRET_KEY', '')
 OPAY_BASE_URL = os.getenv('OPAY_BASE_URL', 'https://sandboxapi.opaycheckout.com')
 
 # Frontend base URL (used for callback/receipt URLs)
-FRONTEND_BASE_URL = os.getenv('FRONTEND_BASE_URL', 'http://localhost:5173')
+FRONTEND_BASE_URL = os.getenv('FRONTEND_BASE_URL', 'http://localhost:8080')
 
 # Manual payment bank account details shown to customers
-MANUAL_PAYMENT_ACCOUNT = os.getenv('MANUAL_PAYMENT_ACCOUNT', '8035932192 Aminu Rabiu Opay')
+MANUAL_PAYMENT_ACCOUNT = os.getenv('MANUAL_PAYMENT_ACCOUNT', 'Acc. Name: Kymetra Innovations LTD, Acc. No. 0134157161 Bank name. Sterling Bank. Acc. Name Aminu Rabiu, Acc No. 8035932192 Wallet Opay')
 
 # Email Configuration
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
@@ -246,7 +248,7 @@ if DEBUG and not EMAIL_HOST_USER:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 # Sharp Shop Email Branding Settings
-SHARPSHOP_LOGO_URL = os.getenv('SHARPSHOP_LOGO_URL', 'http://localhost:5173/logo.png')
+STARNOOR_LOGO_URL = os.getenv('STARNOOR_LOGO_URL', 'http://localhost:8080/starnoor.webp')
 
 # ──────────────────────────────────────────────────────────
 # SMS Provider Configuration
@@ -265,7 +267,7 @@ TWILIO_PHONE_NUMBER = os.getenv('TWILIO_PHONE_NUMBER', '')
 
 # Termii
 TERMII_API_KEY = os.getenv('TERMII_API_KEY', '')
-TERMII_SENDER_ID = os.getenv('TERMII_SENDER_ID', 'SharpShop')
+TERMII_SENDER_ID = os.getenv('TERMII_SENDER_ID', 'Starnoor')
 
 # Africa's Talking
 AT_USERNAME = os.getenv('AT_USERNAME', '')
@@ -292,6 +294,6 @@ if not DEBUG:
 
 # Central Software Branding Configuration (Phase 2)
 SOFTWARE_NAME = os.getenv('SOFTWARE_NAME', 'Sharp Shop')
-SOFTWARE_LOGO = os.path.join(BASE_DIR, 'media', 'sharpshop_logo.png')
-SOFTWARE_WEBSITE = os.getenv('SOFTWARE_WEBSITE', 'https://sharpshop.com')
-SOFTWARE_SUPPORT_EMAIL = os.getenv('SOFTWARE_SUPPORT_EMAIL', 'support@sharpshop.com')
+SOFTWARE_LOGO = os.getenv('SOFTWARE_LOGO_PATH', str(BASE_DIR.parent / 'Frontend' / 'public' / 'starnoor.webp'))
+SOFTWARE_WEBSITE = os.getenv('SOFTWARE_WEBSITE', 'https://starnoor.com')
+SOFTWARE_SUPPORT_EMAIL = os.getenv('SOFTWARE_SUPPORT_EMAIL', 'support@starnoor.com')

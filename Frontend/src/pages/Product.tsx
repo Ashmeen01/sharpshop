@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useCart } from '@/contexts/CartContext';
 import { ProductCard } from '@/components/products/ProductCard';
+import { SEO } from '@/components/seo/SEO';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiCall } from '@/lib/api';
 import { normaliseColorName, colorNameToHex } from '@/lib/colorNames';
@@ -37,8 +38,13 @@ interface ProductVideo {
 
 interface ProductType {
   id: number;
+  slug?: string;
   name: string;
   description: string;
+  brand?: string;
+  gtin?: string;
+  mpn?: string;
+  condition?: string;
   price: number;
   vendor_id: string;
   vendor_name: string;
@@ -112,7 +118,7 @@ function ReviewCard({ review }: { review: Review }) {
 }
 
 export default function Product({ hideNavs = false, backLink = '/' }: { hideNavs?: boolean, backLink?: string } = {}) {
-  const { id } = useParams();
+  const { slug } = useParams();
   const [product, setProduct] = useState<ProductType | null>(null);
   const [relatedProducts, setRelatedProducts] = useState<ProductType[]>([]);
   const [loading, setLoading] = useState(true);
@@ -139,7 +145,7 @@ export default function Product({ hideNavs = false, backLink = '/' }: { hideNavs
   useEffect(() => {
     const fetchProductData = async () => {
       try {
-        const data = await apiCall(`/marketplace/products/public/${id}/`, 'GET');
+        const data = await apiCall(`/marketplace/products/public/${slug}/`, 'GET');
         setProduct(data);
         
         if (data.variants && data.variants.length > 0) {
@@ -150,7 +156,7 @@ export default function Product({ hideNavs = false, backLink = '/' }: { hideNavs
         // Fetch related products by category
         if (data.category_slug) {
           const related = await apiCall(`/marketplace/products/public/?category=${data.category_slug}`, 'GET');
-          setRelatedProducts(related.filter((p: ProductType) => p.id !== data.id).slice(0, 4));
+          setRelatedProducts(related.filter((p: ProductType) => p.slug !== data.slug).slice(0, 4));
         }
       } catch (error: unknown) {
         showToast.error('Failed to load product details');
@@ -159,7 +165,7 @@ export default function Product({ hideNavs = false, backLink = '/' }: { hideNavs
       }
     };
     fetchProductData();
-  }, [id]);
+  }, [slug]);
 
   useEffect(() => {
     if (isAutoPlaying && product?.images?.length > 1) {
@@ -270,9 +276,9 @@ export default function Product({ hideNavs = false, backLink = '/' }: { hideNavs
       if (reviewImage) formData.append('image', reviewImage);
       if (reviewVideo) formData.append('video', reviewVideo);
 
-      await apiCall(`/marketplace/products/public/${id}/review/`, 'POST', formData);
+      await apiCall(`/marketplace/products/public/${slug}/review/`, 'POST', formData);
       // Refresh product data
-      const data = await apiCall(`/marketplace/products/public/${id}/`, 'GET');
+      const data = await apiCall(`/marketplace/products/public/${slug}/`, 'GET');
       setProduct(data);
       setIsReviewing(false);
       setComment('');
@@ -317,6 +323,40 @@ export default function Product({ hideNavs = false, backLink = '/' }: { hideNavs
 
   return (
     <div className="min-h-screen flex flex-col">
+      {product && (
+        <SEO 
+          title={`${product.name} | Starnoor`}
+          description={product.description?.substring(0, 160)}
+          canonicalUrl={`/product/${product.slug}`}
+          ogImage={typeof product.images[0] === 'string' ? product.images[0] : product.images[0]?.image}
+          ogType="product"
+          structuredData={{
+            "@context": "https://schema.org/",
+            "@type": "Product",
+            "name": product.name,
+            "image": typeof product.images[0] === 'string' ? product.images[0] : product.images[0]?.image,
+            "description": product.description,
+            "sku": product.mpn,
+            "mpn": product.mpn,
+            "brand": {
+              "@type": "Brand",
+              "name": product.brand || product.vendor_name
+            },
+            "offers": {
+              "@type": "Offer",
+              "url": `https://starnoor.com/product/${product.slug}`,
+              "priceCurrency": "NGN",
+              "price": product.price,
+              "itemCondition": product.condition === 'new' ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
+              "availability": product.quantity > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+              "seller": {
+                "@type": "Organization",
+                "name": product.vendor_name
+              }
+            }
+          }}
+        />
+      )}
       {!hideNavs && <MasterNavbar />}
       <main className="flex-1 bg-secondary/20">
         <div className="container-main py-8">

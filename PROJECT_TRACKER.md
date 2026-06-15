@@ -1,6 +1,6 @@
-# SharpShop Project Tracker
+# Starnoor Project Tracker
 
-This document tracks the progress, completed features, and pending milestones for the SharpShop Multi-Vendor SaaS E-commerce Platform.
+This document tracks the progress, completed features, and pending milestones for the Starnoor Multi-Vendor SaaS E-commerce Platform.
 
 ## 📊 Overall Progress: ~92% Complete
 
@@ -40,7 +40,7 @@ We have successfully built the core foundation, vendor workflows, master admin c
 ### 4. Public Marketplace & Customer Experience
 
 - [x] **Master Shop Front:** Displays featured products and premium/trial vendor products.
-- [x] **Vendor Specific Shops (SubShops):** Dedicated pages for individual vendors (e.g., `sharpshop.com/shop/vendor-slug`).
+- [x] **Vendor Specific Shops (SubShops):** Dedicated pages for individual vendors (e.g., `starnoor.com/shop/vendor-slug`).
 - [x] **Product Discovery:** Search functionality, category filtering, and deals.
 - [x] **Shopping Cart & Checkout:** Add to cart functionality and live checkout flow.
 - [x] **Product Details & Reviews:** View product variants, images, video modal (30s clips), and user reviews.

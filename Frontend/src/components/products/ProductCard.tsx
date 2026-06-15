@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 
 interface ProductCardProps {
   id: string | number;
+  slug?: string;
   name: string;
   price: number;
   image: string;
@@ -27,6 +28,7 @@ interface ProductCardProps {
 
 export function ProductCard({
   id,
+  slug,
   name,
   price,
   image,
@@ -107,7 +109,7 @@ export function ProductCard({
 
   return (
     <Card className="group overflow-hidden card-hover border-border/50">
-      <Link to={shopSlug ? `/shop/${shopSlug}/product/${id}` : `/product/${id}`}>
+      <Link to={shopSlug ? `/shop/${shopSlug}/product/${slug || id}` : `/product/${slug || id}`}>
         <div
           className="relative aspect-square overflow-hidden bg-secondary"
           onMouseEnter={() => setIsHovered(true)}

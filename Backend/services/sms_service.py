@@ -81,7 +81,7 @@ class TermiiSMSProvider(SMSProvider):
 
     def send(self, to: str, body: str) -> bool:
         api_key = getattr(settings, 'TERMII_API_KEY', '')
-        sender_id = getattr(settings, 'TERMII_SENDER_ID', 'SharpShop')
+        sender_id = getattr(settings, 'TERMII_SENDER_ID', 'Starnoor')
 
         if not api_key:
             logger.error("Termii API key is not configured. Check TERMII_API_KEY in settings.")

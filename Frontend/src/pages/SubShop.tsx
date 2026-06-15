@@ -4,6 +4,7 @@ import { MessageCircle, Sun, Moon, Star, Search, Menu, X, ShoppingCart, ChevronD
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { SEO } from '@/components/seo/SEO';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useCart } from '@/contexts/CartContext';
 import { ProductCard } from '@/components/products/ProductCard';
@@ -264,6 +265,13 @@ export default function SubShop() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <SEO 
+        title={`${shop.name} | Starnoor`}
+        description={shop.description || `Shop the latest products from ${shop.name} on Starnoor.`}
+        canonicalUrl={`/shop/${shop.slug || shopId}`}
+        ogImage={shop.logo || undefined}
+        ogType="profile"
+      />
       {/* Temu-style Compact Header */}
       <header className="sticky top-0 z-50 w-full bg-primary text-primary-foreground">
         {/* Top bar */}
@@ -307,7 +315,7 @@ export default function SubShop() {
               </Link>
               
               {/* Dashboard Link (Vendors Only) */}
-              {isVendor && (
+              {isVendor && userInfo?.shop_slug === shop?.slug && (
                 <Link to="/dashboard">
                   <Button variant="ghost" size="sm" className="hidden md:flex text-primary-foreground hover:bg-primary-foreground/10 h-9 font-medium text-xs">
                     <Laptop className="h-3.5 w-3.5 mr-1" /> Dashboard
@@ -518,6 +526,7 @@ export default function SubShop() {
                       <ProductCard
                         key={product.id}
                         {...product}
+                        slug={product.slug}
                         price={parseFloat(product.price)}
                         image={typeof product.images[0] === 'string' ? product.images[0] : product.images[0]?.image}
                         vendorId={shop.id.toString()}

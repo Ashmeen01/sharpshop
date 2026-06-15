@@ -84,7 +84,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         # Auto-generate a placeholder email from phone number if not provided
         email = validated_data.get('email') or ''
         if not email and phone:
-            email = f"{phone}@sharpshop.local"
+            email = f"{phone}@starnoor.local"
         
         user = User.objects.create_user(  # type: ignore
             email=email,

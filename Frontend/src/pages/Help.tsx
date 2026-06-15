@@ -22,7 +22,7 @@ const faqs = [
   },
   {
     question: 'What is the difference between Free and Standard plans?',
-    answer: 'Free plan lets you sell on your own sub-domain shop with WhatsApp checkout. Standard plan adds the ability to sell on the main SharpShop shop and accept online payments.',
+    answer: 'Free plan lets you sell on your own sub-domain shop with WhatsApp checkout. Standard plan adds the ability to sell on the main Starnoor shop and accept online payments.',
   },
   {
     question: 'How do payments work?',

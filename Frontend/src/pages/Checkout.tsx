@@ -85,12 +85,26 @@ export default function Checkout() {
       }
 
       // Handle Automatic/Manual Payment for the first created order
-      // (Assuming multi-vendor split for now, we pay for the first one or we'd need a multi-order payment link)
       const firstOrder = createdOrders[0];
-      const paymentData = await apiCall('/payments/order/initiate/', 'POST', {
-          order_id: firstOrder.id,
-          provider: paymentMethod
-      });
+      
+      let paymentData;
+      if (paymentMethod === 'manual') {
+          if (!(formData as any).proofFile) {
+              toast.error('Please upload your payment proof for the manual transfer.');
+              setIsProcessing(false);
+              return;
+          }
+          const fd = new FormData();
+          fd.append('order_id', firstOrder.id);
+          fd.append('provider', paymentMethod);
+          fd.append('proof_attachment', (formData as any).proofFile);
+          paymentData = await apiCall('/payments/order/initiate/', 'POST', fd);
+      } else {
+          paymentData = await apiCall('/payments/order/initiate/', 'POST', {
+              order_id: firstOrder.id,
+              provider: paymentMethod
+          });
+      }
 
       if (paymentData.checkout_url) {
           window.location.href = paymentData.checkout_url;
@@ -172,6 +186,49 @@ export default function Checkout() {
                       onChange={setPaymentMethod} 
                       showWhatsApp={true}
                     />
+
+                    {paymentMethod === 'manual' && (
+                        <div className="space-y-4 mt-4 p-4 bg-amber-50 border border-amber-200 rounded-xl animate-in fade-in slide-in-from-top-2 duration-300">
+                            <h4 className="text-sm font-bold text-amber-900 mb-2">Manual Bank Transfer Details</h4>
+                            <div className="text-xs sm:text-sm text-amber-800 space-y-1 font-medium mb-4">
+                                <p>Acc. Name: Kymetra Innovations LTD</p>
+                                <p>Acc. No: 0134157161</p>
+                                <p>Bank: Sterling Bank</p>
+                                <div className="border-t border-amber-200 my-2 pt-2" />
+                                <p>Acc. Name: Aminu Rabiu</p>
+                                <p>Acc. No: 8035932192</p>
+                                <p>Wallet: Opay</p>
+                            </div>
+                            
+                            <div className="space-y-2">
+                                <Label className="text-xs sm:text-sm font-semibold text-slate-700">Upload Proof of Payment</Label>
+                                <div className="border-2 border-dashed border-slate-300 bg-white rounded-xl p-3 sm:p-4 text-center hover:bg-slate-50 transition-colors">
+                                    <input 
+                                        type="file" 
+                                        className="hidden" 
+                                        id="order-proof-upload"
+                                        onChange={(e) => {
+                                            const file = e.target.files?.[0];
+                                            if (file) {
+                                                setFormData(prev => ({ ...prev, proofFile: file }));
+                                            }
+                                        }}
+                                    />
+                                    <label htmlFor="order-proof-upload" className="cursor-pointer flex flex-col items-center gap-2">
+                                        <div className="text-xs sm:text-sm">
+                                            {(formData as any).proofFile ? (
+                                                <span className="font-semibold text-slate-900 break-all">{(formData as any).proofFile.name}</span>
+                                            ) : (
+                                                <>
+                                                    <span className="text-primary font-semibold hover:underline">Click to upload</span> your receipt/screenshot
+                                                </>
+                                            )}
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                   </CardContent>
                 </Card>
               </div>

@@ -104,6 +104,7 @@ export default function Search() {
                         name={product.name}
                         price={parseFloat(product.price)}
                         image={product.image}
+                        slug={product.slug}
                         vendorId={product.vendor_id}
                         vendorName={product.vendor_name}
                       />

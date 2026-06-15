@@ -10,8 +10,8 @@ import { useToast } from '@/hooks/use-toast';
 export default function AdminSettings() {
   const { toast } = useToast();
   const [settings, setSettings] = useState({
-    platformName: 'SharpShop',
-    platformEmail: 'admin@sharpshop-sales.com',
+    platformName: 'Starnoor',
+    platformEmail: 'admin@starnoor-sales.com',
     supportWhatsapp: '2348001234567',
     platformFee: '3',
     allowNewSignups: true,

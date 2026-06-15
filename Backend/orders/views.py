@@ -310,7 +310,7 @@ def update_order_status(request, order_id):
         # Send order status email to customer (non-blocking)
         try:
             customer = order.customer
-            if customer and customer.email and not customer.email.endswith('@sharpshop.local'):
+            if customer and customer.email and not customer.email.endswith('@starnoor.local'):
                 from services.email_service import EmailService
                 user_name = customer.full_name or customer.email.split('@')[0]
                 order_number = f"ORD-{str(order.id).zfill(5)}"

@@ -13,13 +13,23 @@ class Vendor(models.Model):
     is_featured = models.BooleanField(default=False)
     
     # Subscription status tracking
-    has_subscription = models.BooleanField(default=False)
-    subscription_type = models.CharField(max_length=20, blank=True, null=True)
-    can_setup_shop = models.BooleanField(default=False)
+    has_completed_first_payment = models.BooleanField(default=False)
+    is_shop_active = models.BooleanField(default=False)
+    
+    SUBSCRIPTION_STATUS_CHOICES = (
+        ('Trial', 'Trial'),
+        ('Pending Verification', 'Pending Verification'),
+        ('Active', 'Active'),
+        ('Expired', 'Expired'),
+        ('Suspended', 'Suspended'),
+        ('Inactive', 'Inactive'),
+    )
+    subscription_status = models.CharField(max_length=25, choices=SUBSCRIPTION_STATUS_CHOICES, default='Inactive')
     
     # Free trial tracking
     free_trial_claimed = models.BooleanField(default=False)
     free_trial_start_date = models.DateTimeField(null=True, blank=True)
+    free_trial_expiry_date = models.DateTimeField(null=True, blank=True)
 
     # Business/System Configuration Modes
     BUSINESS_MODE_CHOICES = [

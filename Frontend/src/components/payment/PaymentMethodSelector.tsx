@@ -46,7 +46,7 @@ export function PaymentMethodSelector({ value, onChange, showWhatsApp }: Payment
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-sm text-slate-800 dark:text-slate-200">Manual Bank Transfer</p>
-          <p className="text-xs text-muted-foreground truncate">Pay to OPay: 8035932192 (Aminu Rabiu)</p>
+          <p className="text-xs text-muted-foreground truncate">Direct transfer – details shared after selection</p>
         </div>
         {value === 'manual' && <div className="h-2.5 w-2.5 rounded-full bg-primary shrink-0" />}
       </button>

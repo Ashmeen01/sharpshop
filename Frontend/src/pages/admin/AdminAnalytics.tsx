@@ -1,168 +1,158 @@
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { TrendingUp, TrendingDown, Users, Store, Package, ShoppingCart } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
+import { Activity, DollarSign, ShoppingCart, Wallet, RefreshCw } from 'lucide-react';
+import { apiCall } from '@/lib/api';
 
-const monthlyData = [
-  { month: 'Jan', shops: 45, orders: 234, revenue: 2340000 },
-  { month: 'Feb', shops: 52, orders: 289, revenue: 2890000 },
-  { month: 'Mar', shops: 61, orders: 345, revenue: 3450000 },
-  { month: 'Apr', shops: 78, orders: 412, revenue: 4120000 },
-  { month: 'May', shops: 95, orders: 523, revenue: 5230000 },
-  { month: 'Jun', shops: 112, orders: 634, revenue: 6340000 },
-];
+type Period = 'today' | 'week' | 'month' | 'year' | 'all';
 
-const topShops = [
-  { name: 'Beauty Glow', revenue: 4100000, orders: 312 },
-  { name: 'Home Essentials', revenue: 3200000, orders: 234 },
-  { name: 'TechZone Store', revenue: 2450000, orders: 156 },
-  { name: 'Fashion Hub', revenue: 890000, orders: 45 },
-  { name: 'Sports Max', revenue: 780000, orders: 67 },
-];
-
-const topCategories = [
-  { name: 'Electronics', products: 450, percentage: 28 },
-  { name: 'Fashion', products: 380, percentage: 24 },
-  { name: 'Home & Garden', products: 290, percentage: 18 },
-  { name: 'Beauty', products: 250, percentage: 16 },
-  { name: 'Sports', products: 180, percentage: 14 },
-];
+const PERIOD_LABELS: Record<Period, string> = {
+  today: "Today",
+  week: "This Week",
+  month: "This Month",
+  year: "This Year",
+  all: "All Time",
+};
 
 export default function AdminAnalytics() {
-  const currentMonth = monthlyData[monthlyData.length - 1];
-  const previousMonth = monthlyData[monthlyData.length - 2];
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [period, setPeriod] = useState<Period>('today');
 
-  const shopGrowth = ((currentMonth.shops - previousMonth.shops) / previousMonth.shops * 100).toFixed(1);
-  const orderGrowth = ((currentMonth.orders - previousMonth.orders) / previousMonth.orders * 100).toFixed(1);
-  const revenueGrowth = ((currentMonth.revenue - previousMonth.revenue) / previousMonth.revenue * 100).toFixed(1);
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const res = await apiCall(`/vendors/dashboard/history/?time_filter=${period}`, 'GET');
+      setData(res);
+    } catch (err) {
+      console.error('Failed to fetch analytics:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, [period]);
+
+  const fmt = (n: number) => `₦${(n || 0).toLocaleString()}`;
+
+  if (loading && !data) {
+    return (
+      <div className="h-[60vh] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-sm font-medium text-muted-foreground animate-pulse tracking-widest uppercase">Loading Analytics...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const summary = data?.summary || { revenue: 0, orders: 0, payments: 0 };
+  const breakdown = data?.vendor_breakdown || [];
 
   return (
-    <div className="space-y-6">
-      {/* Header Removed */}
-      <div className="flex justify-center">
-        <Button variant="link" className="text-primary font-medium uppercase tracking-widest text-xs underline decoration-2 underline-offset-4">
-          Detailed Analytics Report
-        </Button>
-      </div>
-
-      {/* Growth Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between mb-2">
-              <Store className="h-5 w-5 text-primary" />
-              <span className="text-sm flex items-center gap-1 text-green-500">
-                <TrendingUp className="h-4 w-4" />
-                +{shopGrowth}%
-              </span>
-            </div>
-            <p className="text-3xl font-medium">{currentMonth.shops}</p>
-            <p className="text-sm text-muted-foreground">Total Shops (This Month)</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between mb-2">
-              <ShoppingCart className="h-5 w-5 text-primary" />
-              <span className="text-sm flex items-center gap-1 text-green-500">
-                <TrendingUp className="h-4 w-4" />
-                +{orderGrowth}%
-              </span>
-            </div>
-            <p className="text-3xl font-medium">{currentMonth.orders}</p>
-            <p className="text-sm text-muted-foreground">Orders (This Month)</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between mb-2">
-              <TrendingUp className="h-5 w-5 text-primary" />
-              <span className="text-sm flex items-center gap-1 text-green-500">
-                <TrendingUp className="h-4 w-4" />
-                +{revenueGrowth}%
-              </span>
-            </div>
-            <p className="text-3xl font-medium">₦{(currentMonth.revenue / 1000000).toFixed(1)}M</p>
-            <p className="text-sm text-muted-foreground">Revenue (This Month)</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Monthly Trend */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Monthly Growth</CardTitle>
-          <CardDescription>Platform growth over the last 6 months</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {monthlyData.map((data, idx) => (
-              <div key={data.month} className="flex items-center gap-4">
-                <span className="w-10 text-sm font-medium">{data.month}</span>
-                <div className="flex-1 h-8 bg-secondary rounded-lg overflow-hidden">
-                  <div 
-                    className="h-full bg-primary rounded-lg transition-all"
-                    style={{ width: `${(data.revenue / 6340000) * 100}%` }}
-                  />
-                </div>
-                <span className="w-24 text-sm text-right">₦{(data.revenue / 1000000).toFixed(1)}M</span>
-              </div>
+    <div className="space-y-6 max-w-[1600px] mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-primary tracking-tight flex items-center gap-2">
+            <Activity className="h-6 w-6" />
+            Historical Analytics
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1 font-medium">
+            Platform performance records and vendor analysis.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {/* Period Selector */}
+          <div className="flex bg-slate-100 rounded-xl p-1 gap-1">
+            {(Object.keys(PERIOD_LABELS) as Period[]).map(p => (
+              <button
+                key={p}
+                onClick={() => setPeriod(p)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-200 ${
+                  period === p
+                    ? 'bg-white text-primary shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {PERIOD_LABELS[p]}
+              </button>
             ))}
           </div>
-        </CardContent>
-      </Card>
+          <Button variant="outline" size="icon" onClick={fetchData} className="h-9 w-9">
+            <RefreshCw className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
 
-      {/* Top Shops & Categories */}
-      <div className="grid md:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Top Performing Shops</CardTitle>
-            <CardDescription>By revenue this month</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {topShops.map((shop, idx) => (
-                <div key={shop.name} className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs flex items-center justify-center font-medium">
-                      {idx + 1}
-                    </span>
-                    <div>
-                      <p className="font-medium">{shop.name}</p>
-                      <p className="text-xs text-muted-foreground">{shop.orders} orders</p>
-                    </div>
-                  </div>
-                  <span className="font-medium">₦{(shop.revenue / 1000000).toFixed(1)}M</span>
-                </div>
-              ))}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="bg-primary/5">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between mb-2">
+              <DollarSign className="h-5 w-5 text-primary" />
             </div>
+            <p className="text-3xl font-medium">{fmt(summary.revenue)}</p>
+            <p className="text-sm text-muted-foreground">Total Revenue ({PERIOD_LABELS[period]})</p>
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Top Categories</CardTitle>
-            <CardDescription>By number of products</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {topCategories.map((cat) => (
-                <div key={cat.name} className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span className="font-medium">{cat.name}</span>
-                    <span className="text-muted-foreground">{cat.products} products ({cat.percentage}%)</span>
-                  </div>
-                  <div className="h-2 bg-secondary rounded-full overflow-hidden">
-                    <div 
-                      className="h-full bg-primary rounded-full"
-                      style={{ width: `${cat.percentage}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+        <Card className="bg-blue-50">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between mb-2">
+              <ShoppingCart className="h-5 w-5 text-blue-500" />
             </div>
+            <p className="text-3xl font-medium">{summary.orders}</p>
+            <p className="text-sm text-muted-foreground">Total Orders ({PERIOD_LABELS[period]})</p>
+          </CardContent>
+        </Card>
+        <Card className="bg-emerald-50">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between mb-2">
+              <Wallet className="h-5 w-5 text-emerald-500" />
+            </div>
+            <p className="text-3xl font-medium">{fmt(summary.payments)}</p>
+            <p className="text-sm text-muted-foreground">Total Payments ({PERIOD_LABELS[period]})</p>
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Vendor Market Analysis</CardTitle>
+          <CardDescription>Breakdown of revenue, orders, and payments per vendor for the selected period.</CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-slate-50">
+                <TableHead className="pl-6">Vendor Name</TableHead>
+                <TableHead className="text-right">Revenue Generated</TableHead>
+                <TableHead className="text-right">Orders Completed</TableHead>
+                <TableHead className="text-right pr-6">Payments Collected</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {breakdown.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                    No records found for this period.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                breakdown.map((vendor: any) => (
+                  <TableRow key={vendor.id}>
+                    <TableCell className="pl-6 font-medium">{vendor.vendor_name}</TableCell>
+                    <TableCell className="text-right text-primary font-semibold">{fmt(vendor.revenue)}</TableCell>
+                    <TableCell className="text-right">{vendor.orders}</TableCell>
+                    <TableCell className="text-right text-emerald-600 font-medium pr-6">{fmt(vendor.payments)}</TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }

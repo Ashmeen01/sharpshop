@@ -7,7 +7,7 @@ class ManualGateway(PaymentGateway):
     def initialize_payment(self, reference, amount, email, callback_url, metadata=None):
         logger.info(f"[Manual Payment] Initialized payment {reference} for {amount}")
         # Return standard manual instructions or checkout reference screen redirect
-        return f"http://localhost:5173/payment/verify/{reference}?provider=manual"
+        return f"http://localhost:8080/payment/verify/{reference}?provider=manual"
 
     def verify_payment(self, reference):
         # Verification for manual bank transfers is updated via the master admin dashboard.

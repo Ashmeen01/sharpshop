@@ -215,8 +215,8 @@ class NumberedCanvas(canvas.Canvas):
 
         # Fetch Branding settings
         soft_name = getattr(settings, 'SOFTWARE_NAME', 'Sharp Shop')
-        soft_email = getattr(settings, 'SOFTWARE_SUPPORT_EMAIL', 'support@sharpshop.com')
-        soft_web = getattr(settings, 'SOFTWARE_WEBSITE', 'https://sharpshop.com')
+        soft_email = getattr(settings, 'SOFTWARE_SUPPORT_EMAIL', 'support@starnoor.com')
+        soft_web = getattr(settings, 'SOFTWARE_WEBSITE', 'https://starnoor.com')
 
         # Retrieve dynamic store name passed to SimpleDocTemplate
         store_branding_str = ""

@@ -12,7 +12,7 @@ async function getFiles(dir) {
 }
 
 async function fixTables() {
-  const files = await getFiles('c:/SharpShop/Frontend/src/pages');
+  const files = await getFiles('c:/Starnoor/Frontend/src/pages');
   let fixedCount = 0;
 
   for (const file of files) {

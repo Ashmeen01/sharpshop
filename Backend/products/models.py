@@ -15,6 +15,17 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
+class Brand(models.Model):
+    name = models.CharField(max_length=100)
+    slug = models.SlugField(unique=True)
+    description = models.TextField(blank=True, null=True)
+    logo = models.ImageField(upload_to='brands/', blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
 class Product(models.Model):
     SOURCE_CHOICES = [
         ('dashboard', 'Dashboard'),
@@ -29,11 +40,24 @@ class Product(models.Model):
     vendor = models.ForeignKey(Vendor, on_delete=models.deletion.CASCADE, related_name='product_items')
     shop = models.ForeignKey(VendorShop, on_delete=models.deletion.CASCADE, related_name='products')
     category = models.ForeignKey(Category, on_delete=models.deletion.SET_NULL, null=True, related_name='products')
+    brand = models.ForeignKey(Brand, on_delete=models.deletion.SET_NULL, null=True, blank=True, related_name='products')
     inventory_category = models.ForeignKey('inventory.InventoryCategory', on_delete=models.deletion.SET_NULL, null=True, blank=True, related_name='inventory_products')
     name = models.CharField(max_length=255)
+    
+    # Identifiers
     barcode = models.CharField(max_length=100, blank=True, null=True)
+    gtin = models.CharField(max_length=100, blank=True, null=True, help_text="Global Trade Item Number (UPC, EAN, JAN, ISBN)")
+    mpn = models.CharField(max_length=100, blank=True, null=True, help_text="Manufacturer Part Number")
+    
+    # SEO & Details
     slug = models.SlugField(max_length=255, blank=True)
     description = models.TextField()
+    CONDITION_CHOICES = [
+        ('new', 'New'),
+        ('used', 'Used'),
+        ('refurbished', 'Refurbished'),
+    ]
+    condition = models.CharField(max_length=20, choices=CONDITION_CHOICES, default='new')
     price = models.DecimalField(max_digits=12, decimal_places=2)
     # Managed by Batch system in 'inventory'
     quantity = models.PositiveIntegerField(default=0)

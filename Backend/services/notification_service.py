@@ -81,7 +81,7 @@ class NotificationService:
 
         # 2. Email Notification
         if email:
-            order_url = f"http://localhost:5173/my-orders"
+            order_url = f"http://localhost:8080/my-orders"
             send_func = lambda: EmailService.send_order_created_email(
                 user_name=user_name,
                 email=user.email,
@@ -128,7 +128,7 @@ class NotificationService:
 
         # 2. Email
         if email:
-            order_url = f"http://localhost:5173/my-orders"
+            order_url = f"http://localhost:8080/my-orders"
             send_func = lambda: EmailService.send_payment_received_email(
                 user_name=user_name,
                 email=user.email,
@@ -173,7 +173,7 @@ class NotificationService:
 
         # 2. Email
         if email:
-            track_url = f"http://localhost:5173/my-orders"
+            track_url = f"http://localhost:8080/my-orders"
             send_func = lambda: EmailService.send_vendor_approved_email(
                 user_name=user_name,
                 email=user.email,
@@ -217,7 +217,7 @@ class NotificationService:
 
         # 2. Email
         if email:
-            renew_url = f"http://localhost:5173/dashboard/billing"
+            renew_url = f"http://localhost:8080/dashboard/billing"
             send_func = lambda: EmailService.send_subscription_expired_email(
                 user_name=user_name,
                 email=user.email,
@@ -318,8 +318,8 @@ class NotificationService:
             cls.dispatch_notification(user, title, message, 'PAYMENT_FAILED', 'IN_APP', lambda: True, metadata)
 
         # 2. Email
-        if email and user.email and not user.email.endswith('@sharpshop.local'):
-            retry_url = f"http://localhost:5173/payment/retry/{reference}"
+        if email and user.email and not user.email.endswith('@starnoor.local'):
+            retry_url = f"http://localhost:8080/payment/retry/{reference}"
             send_func = lambda: EmailService.send_email(
                 subject="Payment Failed – Sharp Shop",
                 template_name='emails/payment_failed.html',
@@ -361,7 +361,7 @@ class NotificationService:
             cls.dispatch_notification(user, title, message, 'REFUND_COMPLETED', 'IN_APP', lambda: True, metadata)
 
         # 2. Email
-        if email and user.email and not user.email.endswith('@sharpshop.local'):
+        if email and user.email and not user.email.endswith('@starnoor.local'):
             send_func = lambda: EmailService.send_email(
                 subject="Refund Processed – Sharp Shop",
                 template_name='emails/refund_completed.html',
@@ -370,7 +370,7 @@ class NotificationService:
                     'refund_id': refund_id,
                     'amount': amount,
                     'payment_reference': reference,
-                    'support_url': 'http://localhost:5173/contact',
+                    'support_url': 'http://localhost:8080/contact',
                 },
                 recipient_list=[user.email],
             )

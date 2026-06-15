@@ -128,21 +128,21 @@ export default function Overview() {
 
   const statCards = [
     {
-      title: isStaff ? 'PLATFORM REVENUE' : 'REVENUE (DAILY)',
+      title: isStaff ? 'PLATFORM REVENUE (DAILY)' : 'REVENUE (DAILY)',
       value: `₦${stats?.total_revenue?.toLocaleString() || '0'}`,
       icon: DollarSign,
       color: 'text-primary',
       bg: 'bg-primary/10',
     },
     {
-      title: isStaff ? 'TOTAL ORDERS' : (isEshopEnabled ? 'ORDERS (DAILY)' : 'SALES (DAILY)'),
+      title: isStaff ? 'TOTAL ORDERS (DAILY)' : (isEshopEnabled ? 'ORDERS (DAILY)' : 'SALES (DAILY)'),
       value: stats?.total_orders || '0',
       icon: ShoppingCart,
       color: 'text-blue-500',
       bg: 'bg-blue-50',
     },
     {
-      title: isStaff ? 'PLATFORM PAYMENTS' : 'PAYMENTS (DAILY)',
+      title: isStaff ? 'PLATFORM PAYMENTS (DAILY)' : 'PAYMENTS (DAILY)',
       value: `₦${stats?.total_payments?.toLocaleString() || '0'}`,
       icon: Wallet,
       color: 'text-emerald-500',

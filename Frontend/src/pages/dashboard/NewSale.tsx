@@ -96,7 +96,7 @@ export default function NewSale() {
   useEffect(() => {
     fetchData();
     // Load from localStorage with validation
-    const savedCart = localStorage.getItem(`sharpshop_cart_${customerId}`);
+    const savedCart = localStorage.getItem(`starnoor_cart_${customerId}`);
     if (savedCart) {
       try {
         const parsed = JSON.parse(savedCart);
@@ -112,7 +112,7 @@ export default function NewSale() {
         }
       } catch (e) {
         console.error('Failed to parse saved cart', e);
-        localStorage.removeItem(`sharpshop_cart_${customerId}`);
+        localStorage.removeItem(`starnoor_cart_${customerId}`);
       }
     }
   }, [customerId, fetchData]);
@@ -120,7 +120,7 @@ export default function NewSale() {
   // Sync cart to localStorage
   useEffect(() => {
     if (!loading) {
-      localStorage.setItem(`sharpshop_cart_${customerId}`, JSON.stringify(cart));
+      localStorage.setItem(`starnoor_cart_${customerId}`, JSON.stringify(cart));
     }
   }, [cart, customerId, loading]);
 
@@ -253,7 +253,7 @@ export default function NewSale() {
   const clearCart = () => {
     if (window.confirm('Are you sure you want to clear the cart?')) {
       setCart([]);
-      localStorage.removeItem(`sharpshop_cart_${customerId}`);
+      localStorage.removeItem(`starnoor_cart_${customerId}`);
       toast.info('Cart cleared');
     }
   };
@@ -293,7 +293,7 @@ export default function NewSale() {
         status: 'Confirmed'
       });
       toast.success('Sale recorded successfully');
-      localStorage.removeItem(`sharpshop_cart_${customerId}`);
+      localStorage.removeItem(`starnoor_cart_${customerId}`);
       navigate('/dashboard/billing');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to record sale';

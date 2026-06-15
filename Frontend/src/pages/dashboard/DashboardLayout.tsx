@@ -148,7 +148,7 @@ const menuGroups: MenuGroup[] = [
       { icon: BarChart3, label: 'Reports', path: '/dashboard/reports', roles: ['admin', 'vendor'] },
       { icon: Activity, label: 'Analytics', path: '/dashboard/vendor-analytics', roles: ['vendor'] },
       { icon: ShieldCheck, label: 'Subscriptions', path: '/dashboard/subscriptions', roles: ['admin'] },
-      { icon: SettingsIcon, label: 'Settings', path: '/dashboard/settings', roles: ['admin', 'vendor'] },
+      { icon: SettingsIcon, label: 'Settings', path: '/dashboard/settings', roles: ['vendor'] },
       { 
         icon: Users, 
         label: 'Admin Controls', 
@@ -179,11 +179,16 @@ export default function DashboardLayout() {
     subscription_plan: string | null;
     shop_name?: string;
     is_staff?: boolean;
+    // New subscription fields
+    is_shop_active?: boolean;
+    subscription_status?: string;
+    has_completed_first_payment?: boolean;
+    // Legacy compat fields
     has_subscription?: boolean;
     payment_status?: string;
     can_setup_shop?: boolean;
     shop_exists?: boolean;
-    trial_info?: { is_blocked: boolean };
+    trial_info?: { is_blocked: boolean; claimed?: boolean; on_trial?: boolean };
     shop_slug?: string;
   }
 
@@ -279,11 +284,17 @@ export default function DashboardLayout() {
     );
   }
 
-  if (!vendorStatus.has_subscription && vendorStatus.payment_status === 'none' && !vendorStatus.is_staff) {
+  // ── Access Control Logic ──────────────────────────────────────────────────
+  // A vendor with no subscription and no trial yet → show subscription page
+  const isExpired = vendorStatus.subscription_status === 'Expired' || vendorStatus.trial_info?.is_blocked;
+  const hasNoAccess = !vendorStatus.is_shop_active && vendorStatus.payment_status === 'none' && !vendorStatus.is_staff;
+  const isPendingVerification = vendorStatus.payment_status === 'pending' || vendorStatus.payment_status === 'rejected';
+
+  if (hasNoAccess && !vendorStatus.is_staff) {
     return <SubscriptionSelect onUpdate={fetchStatus} />;
   }
 
-  if (vendorStatus.payment_status === 'pending' || vendorStatus.payment_status === 'rejected') {
+  if (isPendingVerification && !vendorStatus.is_staff) {
     return <PendingVerification onUpdate={fetchStatus} />;
   }
 
@@ -291,7 +302,8 @@ export default function DashboardLayout() {
     return <ShopSetupForm onUpdate={fetchStatus} />;
   }
 
-  if (vendorStatus.trial_info?.is_blocked) {
+  // If subscription is expired: show subscription gate
+  if (isExpired && !vendorStatus.is_staff) {
     return <SubscriptionSelect onUpdate={fetchStatus} />;
   }
 
@@ -313,11 +325,11 @@ export default function DashboardLayout() {
             {/* Sidebar Logo Section */}
             <div className="flex items-center gap-3 px-6 h-16 border-b border-white/10 shrink-0">
               <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shrink-0 overflow-hidden">
-                <img src="/logo.png" alt="Logo" className="w-8 h-8 object-contain" />
+                <img src="/starnoor.webp" alt="Logo" className="w-8 h-8 object-contain" />
               </div>
               {!isSidebarCollapsed && (
                 <div className="flex flex-col leading-tight">
-                  <span className="font-medium text-lg tracking-tight uppercase">SharpShop</span>
+                  <span className="font-medium text-lg tracking-tight uppercase">Starnoor</span>
                   <span className="text-[10px] text-white/50 font-medium">QUALITY MARKETPLACE</span>
                 </div>
               )}
@@ -557,7 +569,7 @@ export default function DashboardLayout() {
 
           {/* Footer */}
           <footer className="py-4 px-8 border-t border-border bg-white text-center text-xs text-muted-foreground">
-            <p>© {new Date().getFullYear()} SharpShop. Developed by: <a href="https://kyminnivations.vercel.app" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">Kymetra Innovations</a></p>
+            <p>© {new Date().getFullYear()} Starnoor. Developed by: <a href="https://kyminnivations.vercel.app" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">Kymetra Innovations</a></p>
           </footer>
         </div>
       </div>

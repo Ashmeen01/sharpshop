@@ -37,7 +37,7 @@ class RegisterUserView(generics.CreateAPIView):
         # Send welcome email (non-blocking)
         try:
             user_name = user.full_name or user.email.split('@')[0]
-            if user.email and not user.email.endswith('@sharpshop.local'):
+            if user.email and not user.email.endswith('@starnoor.local'):
                 EmailService.send_welcome_email(
                     user_name=user_name,
                     email=user.email,
@@ -190,7 +190,7 @@ class ForgotPasswordView(APIView):
         # Send OTP email using Django email service
         try:
             user_name = user.full_name or user.email.split('@')[0]
-            reset_url = f"http://localhost:5173/forgot-password?email={user.email}&otp={otp_code}"
+            reset_url = f"http://localhost:8080/forgot-password?email={user.email}&otp={otp_code}"
             EmailService.send_password_reset_email(
                 user_name=user_name,
                 email=user.email,
@@ -343,7 +343,7 @@ class TestSendEmailView(APIView):
                 user_name="Alameen Rabiu",
                 email=recipient,
                 otp="12345",
-                reset_url="http://localhost:5173/forgot-password?email=alameenrabiu99@gmail.com&otp=12345"
+                reset_url="http://localhost:8080/forgot-password?email=alameenrabiu99@gmail.com&otp=12345"
             )
             return Response(
                 {"message": f"Sample branded email sent successfully to {recipient}."},

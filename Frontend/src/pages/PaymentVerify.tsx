@@ -18,8 +18,8 @@ export default function PaymentVerify() {
 
         const verify = async () => {
             try {
-                const data = await apiCall(`/payments/verify/${reference}/`, 'GET');
-                if (data.status === 'paid') {
+                const data = await apiCall(`/payments/verify/`, 'POST', { reference });
+                if (data.verified || data.status === 'paid') {
                     setStatus('success');
                     setMessage('Payment successful! Your order/subscription is now active.');
                     toast.success('Payment verified successfully');
@@ -54,7 +54,15 @@ export default function PaymentVerify() {
                          status === 'success' ? 'Payment Confirmed' : 
                          status === 'pending' ? 'Verification Pending' : 'Payment Failed'}
                     </h1>
-                    <p className="text-muted-foreground font-medium">{message}</p>
+                    <p className="text-muted-foreground font-medium">
+                        {status === 'pending' ? (
+                            <>
+                                Your manual payment is awaiting verification from the admin.<br/><br/>
+                                If you have any complaints, contact our support: <br/>
+                                <span className="font-bold text-slate-900">+2348035932192</span> | <span className="font-bold text-slate-900">alameenrabiu99@gmail.com</span>
+                            </>
+                        ) : message}
+                    </p>
                     
                     <div className="pt-4">
                         <Button onClick={() => navigate(status === 'success' || status === 'pending' ? '/my-orders?review=true' : '/')} className="w-full">

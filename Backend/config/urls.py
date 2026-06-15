@@ -29,7 +29,23 @@ from accounts.views import (
     AdminNotificationMetricsView,
 )
 
+from django.contrib.sitemaps.views import index, sitemap
+from seo.sitemaps import ProductSitemap, CategorySitemap, BrandSitemap, ShopSitemap, StaticViewSitemap
+from seo.views import robots_txt
+
+sitemaps_dict = {
+    'products': ProductSitemap,
+    'categories': CategorySitemap,
+    'brands': BrandSitemap,
+    'shops': ShopSitemap,
+    'static': StaticViewSitemap,
+}
+
 urlpatterns = [
+    path('robots.txt', robots_txt, name='robots_txt'),
+    path('sitemap.xml', index, {'sitemaps': sitemaps_dict}, name='django.contrib.sitemaps.views.index'),
+    path('sitemap-<section>.xml', sitemap, {'sitemaps': sitemaps_dict}, name='django.contrib.sitemaps.views.sitemap'),
+
     path('ashmeen-control/', admin.site.urls),
     path('api/test/send-email/', TestSendEmailView.as_view(), name='test_send_email'),
     path('api/auth/', include('accounts.urls')),

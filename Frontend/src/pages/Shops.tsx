@@ -6,6 +6,7 @@ import { Footer } from '@/components/layout/Footer';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { apiCall } from '@/lib/api';
+import { SEO } from '@/components/seo/SEO';
 
 interface Vendor {
   id: string | number;
@@ -45,6 +46,11 @@ export default function Shops() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEO 
+        title="Verified Shops & Brands | Starnoor"
+        description="Discover top-rated and verified shops on Starnoor. Browse through thousands of products from reliable sellers and top brands."
+        canonicalUrl="/shops"
+      />
       <MasterNavbar />
       <main className="flex-1 bg-secondary/20">
         <div className="container-main py-4">

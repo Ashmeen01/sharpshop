@@ -21,7 +21,7 @@ export default function About() {
               Empowering local commerce through <span className="bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">Verified Sellers</span>
             </h1>
             <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 font-medium leading-relaxed max-w-2xl mx-auto">
-              SharpShop is a secure, premium multi-vendor ecosystem that connects passionate merchants with valued customers, ensuring a seamless shopping experience for everyone.
+              Starnoor is a secure, premium multi-vendor ecosystem that connects passionate merchants with valued customers, ensuring a seamless shopping experience for everyone.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
               <Link to="/signup">
@@ -47,7 +47,7 @@ export default function About() {
                   Our Mission & Vision
                 </h2>
                 <p className="text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
-                  At SharpShop, we believe that trust is the cornerstone of commerce. We aim to revolutionize local retail by giving independent vendors a premium space to brand themselves, reach wider audiences, and engage in modern digital payments.
+                  At Starnoor, we believe that trust is the cornerstone of commerce. We aim to revolutionize local retail by giving independent vendors a premium space to brand themselves, reach wider audiences, and engage in modern digital payments.
                 </p>
                 <div className="space-y-4">
                   <div className="flex gap-4">
@@ -88,7 +88,7 @@ export default function About() {
         <section className="py-20 bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
           <div className="container-main">
             <div className="text-center max-w-2xl mx-auto mb-16 space-y-2">
-              <h2 className="text-3xl font-extrabold tracking-tight">Why Choose SharpShop?</h2>
+              <h2 className="text-3xl font-extrabold tracking-tight">Why Choose Starnoor?</h2>
               <p className="text-muted-foreground font-medium">Built with clean aesthetics, secure technology, and optimized seller support.</p>
             </div>
             
