@@ -26,7 +26,7 @@ def create_product(request):
         return Response({'error': 'Vendor profile required'}, status=status.HTTP_403_FORBIDDEN)
     
     # Step 7: Product Upload Restrictions
-    if not vendor.has_subscription and not user.is_staff:
+    if vendor.subscription_status not in ('Trial', 'Active') and not user.is_staff:
         return Response({'error': 'Subscription required before uploading products'}, status=status.HTTP_402_PAYMENT_REQUIRED)
     
     if not hasattr(vendor, 'shop'):
@@ -165,7 +165,7 @@ def upload_whatsapp(request):
     phone_number = request.data.get('phone_number')
     vendor = get_object_or_404(Vendor, phone=phone_number)
     
-    if not vendor.has_subscription:
+    if vendor.subscription_status not in ('Trial', 'Active'):
         return Response({'error': 'Subscription required before uploading products'}, status=status.HTTP_402_PAYMENT_REQUIRED)
     
     if not hasattr(vendor, 'shop'):
@@ -268,6 +268,63 @@ def create_category(request):
         serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+@api_view(['POST'])
+@permission_classes([permissions.IsAdminUser])
+def bulk_create_categories(request):
+    """Admin: bulk create multiple categories at once."""
+    from django.utils.text import slugify
+    categories_data = request.data.get('categories', [])
+    if not categories_data:
+        return Response({'error': 'No categories provided'}, status=status.HTTP_400_BAD_REQUEST)
+    
+    created = []
+    errors = []
+    for item in categories_data:
+        name = item.get('name', '').strip()
+        if not name:
+            continue
+        slug = slugify(name)
+        # Ensure slug uniqueness
+        base_slug = slug
+        counter = 1
+        while Category.objects.filter(slug=slug).exists():
+            slug = f"{base_slug}-{counter}"
+            counter += 1
+        
+        cat = Category.objects.create(
+            name=name,
+            slug=slug,
+            description=item.get('description', '') or ''
+        )
+        created.append(CategorySerializer(cat).data)
+    
+    return Response({'created': created, 'count': len(created)}, status=status.HTTP_201_CREATED)
+
+@api_view(['GET', 'PATCH', 'DELETE'])
+@permission_classes([permissions.IsAdminUser])
+def category_detail(request, category_id):
+    """Admin: retrieve, update, or delete a single category."""
+    from django.utils.text import slugify
+    category = get_object_or_404(Category, id=category_id)
+    
+    if request.method == 'GET':
+        return Response(CategorySerializer(category).data)
+    
+    if request.method == 'PATCH':
+        data = request.data.copy()
+        # Regenerate slug if name changed and no explicit slug provided
+        if 'name' in data and not data.get('slug'):
+            data['slug'] = slugify(data['name'])
+        serializer = CategorySerializer(category, data=data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+    if request.method == 'DELETE':
+        category.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated, IsEcommerceEnabled])

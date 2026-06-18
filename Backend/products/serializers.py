@@ -4,7 +4,7 @@ from products.models import Product, Category, Brand, ProductImage, ProductVaria
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
-        fields = ['id', 'name', 'slug', 'description']
+        fields = ['id', 'name', 'slug', 'description', 'is_active']
 
 class BrandSerializer(serializers.ModelSerializer):
     class Meta:
