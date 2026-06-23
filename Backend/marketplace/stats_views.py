@@ -12,7 +12,7 @@ from django.db.models import Avg
 @permission_classes([AllowAny])
 def marketplace_stats(request):
     """Public: get marketplace statistics."""
-    active_sellers = Vendor.objects.filter(shop_status='active').count()
+    active_sellers = Vendor.objects.filter(is_shop_active=True).count()
     products_listed = Product.objects.filter(is_active=True, product_type='ecommerce').count()
     
     avg_rating = ProductReview.objects.aggregate(avg=Avg('rating'))['avg']

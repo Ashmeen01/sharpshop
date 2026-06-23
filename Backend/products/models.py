@@ -81,7 +81,7 @@ class Product(models.Model):
         # 1. If vendor has ANY active subscription (Standard) or Trial -> is_master_visible = True
         # 2. If uploaded by admin -> is_master_visible = True
         # 3. Only ecommerce products go to the master shop
-        if (self.vendor.subscription_type in ['Standard', 'Normal', 'Free Trial', 'Trial'] or self.source == 'admin') and self.product_type == 'ecommerce':
+        if (self.vendor.subscription_status in ('Trial', 'Active') or self.source == 'admin') and self.product_type == 'ecommerce':
             self.is_master_visible = True
         else:
             self.is_master_visible = False

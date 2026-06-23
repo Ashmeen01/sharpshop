@@ -13,6 +13,9 @@ urlpatterns = [
     # ─── Subscription Flow ────────────────────────────────────────────────────
     path('subscription/initiate/',  views.subscription_initiate, name='subscription-initiate'),
 
+    # ─── Order Payment Flow ───────────────────────────────────────────────────
+    path('order/initiate/',         views.order_initiate,        name='order-initiate'),
+
     # ─── Payment List / Detail / History ─────────────────────────────────────
     path('',                        views.payment_list,          name='payment-list'),
     path('<int:payment_id>/',        views.payment_detail,        name='payment-detail'),

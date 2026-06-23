@@ -915,3 +915,92 @@ def admin_list_manual_payments(request):
         })
 
     return Response({'count': len(data), 'results': data})
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ORDER PAYMENT INITIATE
+# POST /api/payments/order/initiate/
+# ─────────────────────────────────────────────────────────────────────────────
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def order_initiate(request):
+    """
+    Initiates a payment for an existing order.
+    Called by the Checkout and SubShopCheckout pages.
+
+    Request body (JSON or multipart/form-data):
+        order_id         — ID of the order to pay for
+        provider         — 'monnify', 'opay', or 'manual'
+        proof_attachment — file (required when provider == 'manual')
+
+    Response:
+        checkout_url  — redirect URL for automatic gateways
+        reference     — payment reference (always present)
+        is_manual     — bool
+    """
+    from orders.models import Order
+
+    order_id = request.data.get('order_id')
+    provider = (request.data.get('provider') or 'monnify').upper()
+    proof_attachment = request.FILES.get('proof_attachment') if provider == 'MANUAL' else None
+
+    if not order_id:
+        return Response({'error': 'order_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if provider == 'MANUAL' and not proof_attachment:
+        return Response(
+            {'error': 'Proof of payment is required for manual bank transfers.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    try:
+        order = Order.objects.get(id=order_id)
+    except Order.DoesNotExist:
+        return Response({'error': 'Order not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+    # Ensure the requesting user owns this order (or is staff)
+    if not _is_staff(request.user) and order.customer != request.user:
+        return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
+    try:
+        result = PaymentCore.initialize(
+            payment_type='ORDER_PAYMENT',
+            entity_id=order.id,
+            gateway=provider,
+            user=request.user,
+            request=request,
+            proof_attachment=proof_attachment,
+        )
+    except ValueError as exc:
+        return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    except Exception as exc:
+        logger.error(f"[order_initiate] Error for order {order_id}: {exc}")
+        return Response(
+            {'error': 'Payment initialization failed. Please try again.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
+
+    payment_data = PaymentSerializer(result['payment']).data
+
+    if result.get('is_manual'):
+        return Response({
+            'status': 'pending_verification',
+            'provider': 'manual',
+            'reference': result['reference'],
+            'is_manual': True,
+            'account_details': result.get('account_details'),
+            'amount': result.get('amount'),
+            'message': 'Your proof of payment has been submitted. Awaiting admin verification.',
+            'payment': payment_data,
+        }, status=status.HTTP_201_CREATED)
+
+    return Response({
+        'status': 'success',
+        'provider': provider.lower(),
+        'reference': result['reference'],
+        'checkout_url': result.get('checkout_url'),
+        'is_manual': False,
+        'payment': payment_data,
+    }, status=status.HTTP_201_CREATED)
+
