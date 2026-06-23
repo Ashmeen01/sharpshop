@@ -11,8 +11,9 @@ const Index = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <SEO 
-        title="Starnoor | Online Shopping for Fashion, Electronics, Groceries & More" 
+        title="Starnoor | Sell Online, Buy Smart" 
         canonicalUrl="/"
+      description='Starnoor - Your trusted marketplace for quality products from verified sellers. Create your shop and start selling today.'
       />
       <TopHeader />
       <MasterNavbar />

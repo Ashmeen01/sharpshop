@@ -13,8 +13,8 @@ interface SEOProps {
 }
 
 export function SEO({
-  title = 'Starnoor | Online Shopping for Fashion, Electronics, Groceries & More',
-  description = 'Shop on Starnoor for fashion, clothing, shoes, bags, groceries, electronics, phone accessories, beauty products, home essentials, and thousands of quality products at competitive prices.',
+  title = 'Starnoor | Sell Online, Buy Smart',
+  description = 'Starnoor - Your trusted marketplace for quality products from verified sellers. Create your shop and start selling today.',
   canonicalUrl,
   ogImage = 'https://starnoor.com/starnoor.webp',
   ogType = 'website',
